@@ -28,7 +28,7 @@
     Settings2,
     LoaderCircle
   } from '@lucide/svelte'
-  import { autoCueEntry } from '$lib/autoCueMenu'
+  import { autoCueEntry } from '$lib/cueMenu'
   import { getApp } from '$lib/context'
   import { droppedPaths, isFileDrag } from '$lib/library/drop'
   import { PLAYLIST_TREE_DRAG_TYPE } from '$lib/library.svelte'

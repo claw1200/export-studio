@@ -136,6 +136,12 @@ export interface Cue {
   rgb?: string | null
 }
 
+/** A track's cues after an edit to several tracks at once. */
+export interface TrackCues {
+  id: string
+  cues: Cue[]
+}
+
 export interface Beatgrid {
   times: number[]
   beats: number[]

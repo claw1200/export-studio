@@ -21,7 +21,7 @@ import {
   Trash2
 } from '@lucide/svelte'
 import type { CueSort } from '../../../preload/autoCue'
-import { autoCueEntry, cuePaletteEntry } from './autoCueMenu'
+import { autoCueEntry, clearCuesEntry, cuePaletteEntry } from './cueMenu'
 import { TRACK_COLORS } from './format'
 import { matchesPreset, presetLabel } from './convertPresets'
 import { loadPresets } from './convertPresetStore'
@@ -42,6 +42,7 @@ export interface TrackMenuActions {
   remove: (tracks: Track[]) => void
   analyse: (tracks: Track[]) => void
   autoCue: (tracks: Track[], sort: CueSort) => void
+  clearCues: (tracks: Track[], sorts: CueSort[]) => void
   convert: (tracks: Track[], preset: ConvertPreset) => void
   exportZip: () => void
   shortcut: (id: TrackMenuShortcut) => string | undefined
@@ -226,6 +227,7 @@ export function trackMenu(library: Library, decks: Decks, tracks: Track[], actio
     },
     !device && autoCueEntry(locked, (sort) => actions.autoCue(tracks, sort)),
     !device && cuePaletteEntry(library.cuePalette, ids),
+    !device && clearCuesEntry(locked, (sorts) => actions.clearCues(tracks, sorts)),
     !device && {
       label: 'Convert file type',
       icon: FileAudio,

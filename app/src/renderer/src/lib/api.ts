@@ -5,6 +5,7 @@ import type {
   BeatgridSaved,
   Cue,
   CueMove,
+  TrackCues,
   ConvertMode,
   ConvertPreset,
   ConvertResult,
@@ -28,6 +29,7 @@ import type {
   Phrase
 } from './types'
 import type { SectionStart } from '../../../preload/analysis'
+import type { CueSort } from '../../../preload/autoCue'
 import type { DeviceSettings, SyncDecisions, SyncInspection } from '../../../preload/engine'
 
 const call = window.api.call
@@ -52,6 +54,8 @@ export const api = {
   addMemoryCue: (id: string, ms: number, endMs: number | null = null) =>
     call<Cue[]>('cue.addMemory', { id, ms, endMs }),
   deleteCue: (id: string, cueId: string) => call<Cue[]>('cue.delete', { id, cueId }),
+  clearCues: (ids: string[], sorts: CueSort[]) =>
+    call<TrackCues[]>('cue.clear', { ids, memory: sorts.includes('memory'), hot: sorts.includes('hot') }),
   setCueColor: (id: string, cueId: string, colorIndex: number | null) =>
     call<Cue[]>('cue.setColor', { id, cueId, colorIndex }),
   setPhrases: (id: string, phrases: SectionStart[]) => call<Phrase[]>('track.setPhrases', { id, phrases }),

@@ -78,6 +78,7 @@ const WRITES: CommandHandlers = {
       ((p?.kinds as unknown[]) ?? []).map(Number),
       ((p?.startsMs as unknown[]) ?? []).map(Number)
     ),
+  'cue.clear': (lib, p) => lib.cueClear(list(p?.ids), Boolean(p?.memory), Boolean(p?.hot)),
   'cue.delete': (lib, p) => lib.cueDelete(text(p?.id), text(p?.cueId)),
   'cue.setColor': (lib, p) =>
     lib.cueSetColor(text(p?.id), text(p?.cueId), p?.colorIndex == null ? null : Number(p.colorIndex)),

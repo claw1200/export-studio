@@ -56,7 +56,7 @@
   autoCue.onFinished(({ id, cues }) => {
     if (!cues) return
     browserPreviews.noteCues(id, cues as Cue[])
-    for (const player of decks.withTrack(id)) void player.refreshDetail()
+    decks.refreshTrack(id)
   })
   autoCue.onBatchDone(({ done, skipped, failed, error }) => {
     if (error) return library.notify(error, 'error')
@@ -70,7 +70,7 @@
     if (!track) return
     browserPreviews.forget([track.id])
     library.updateRows([track])
-    for (const player of decks.withTrack(track.id)) void player.refreshDetail()
+    decks.refreshTrack(track.id)
   })
   analysis.onBatchDone((analysed, failed, error) => {
     if (!failed) return

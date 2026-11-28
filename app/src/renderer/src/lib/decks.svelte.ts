@@ -70,6 +70,11 @@ export class Decks {
     return this.players.filter((player) => player.track?.id === trackId)
   }
 
+  /** Reloads the cues, grid and phrases of every deck holding the track, after they change elsewhere. */
+  refreshTrack(trackId: string): void {
+    for (const player of this.withTrack(trackId)) void player.refreshDetail()
+  }
+
   /** Points each deck holding a file from outside the collection at that file's new collection row. */
   adoptImported(tracks: readonly Track[]): void {
     const byPath = new Map(tracks.map((track) => [pathKey(track.path), track]))

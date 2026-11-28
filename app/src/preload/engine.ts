@@ -139,6 +139,7 @@ export interface EngineCommandParams {
   'cue.setHot': { id: string; kind: number; ms: number; endMs?: number | null }
   'cue.addMemory': { id: string; ms: number; endMs?: number | null }
   'cue.placeAuto': { id: string; hot: boolean; kinds: number[]; startsMs: number[] }
+  'cue.clear': { ids: string[]; memory: boolean; hot: boolean }
   'cue.delete': { id: string; cueId: string }
   'cue.setColor': { id: string; cueId: string; colorIndex?: number | null }
   'playlist.add': { id: string; trackIds: string[] }

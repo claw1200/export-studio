@@ -117,6 +117,13 @@ pub struct LibraryInfo {
     pub writable: bool,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackCues {
+    pub id: String,
+    pub cues: Vec<es_index::detail::Cue>,
+}
+
 #[derive(Debug)]
 pub struct RemovedTracks {
     pub ids: Vec<String>,
@@ -473,6 +480,18 @@ impl LibraryService {
     ) -> Result<Vec<es_index::detail::Cue>> {
         self.edit(|tx| tx.replace_auto_cues(id, hot, cues))?;
         self.cues(id)
+    }
+
+    pub fn cue_clear(&mut self, ids: &[String], sorts: &[rb_library::CueSort]) -> Result<Vec<TrackCues>> {
+        self.edit(|tx| {
+            for id in ids {
+                for &sort in sorts {
+                    tx.clear_cues(id, sort)?;
+                }
+            }
+            Ok(())
+        })?;
+        ids.iter().map(|id| Ok(TrackCues { id: id.clone(), cues: self.cues(id)? })).collect()
     }
 
     pub fn cue_delete(&mut self, id: &str, cue_id: &str) -> Result<Vec<es_index::detail::Cue>> {

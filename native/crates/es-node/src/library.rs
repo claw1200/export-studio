@@ -193,6 +193,7 @@ enum Op {
     CueSetHot(String, i64, i64, Option<i64>),
     CueAddMemory(String, i64, Option<i64>),
     CuePlaceAuto { id: String, hot: bool, cues: Vec<rb_library::AutoCue> },
+    CueClear(Vec<String>, Vec<rb_library::CueSort>),
     CueDelete(String, String),
     CueSetColor(String, String, Option<i64>),
     TrackUpdate(Vec<String>, String, bool),
@@ -239,6 +240,7 @@ impl Run {
             Op::CueSetHot(..) => "cue.setHot",
             Op::CueAddMemory(..) => "cue.addMemory",
             Op::CuePlaceAuto { .. } => "cue.placeAuto",
+            Op::CueClear(_, _) => "cue.clear",
             Op::CueDelete(_, _) => "cue.delete",
             Op::CueSetColor(_, _, _) => "cue.setColor",
             Op::TrackDetail(_) => "track.detail",
@@ -516,6 +518,7 @@ impl Run {
                 let sections = section_starts(input.get("phrases"));
                 return json_of(&service.track_set_phrases(id, &sections).map_err(failure)?);
             }
+            Op::CueClear(ids, sorts) => return json_of(&service.cue_clear(ids, sorts).map_err(failure)?),
             Op::CueDelete(id, cue_id) => return json_of(&service.cue_delete(id, cue_id).map_err(failure)?),
             Op::CueSetColor(id, cue_id, color) => {
                 return json_of(&service.cue_set_color(id, cue_id, *color).map_err(failure)?);
@@ -722,6 +725,13 @@ impl RekordboxLibrary {
     #[napi(ts_return_type = "Promise<unknown>")]
     pub fn track_set_phrases(&self, id: String, body: String) -> AsyncTask<Run> {
         self.run(Op::SetPhrases(id, body))
+    }
+
+    /// Delete every memory cue and loop, every hot cue, or both, from each track.
+    #[napi(ts_return_type = "Promise<unknown>")]
+    pub fn cue_clear(&self, ids: Vec<String>, memory: bool, hot: bool) -> AsyncTask<Run> {
+        let sorts = [(memory, rb_library::CueSort::Memory), (hot, rb_library::CueSort::Hot)];
+        self.run(Op::CueClear(ids, sorts.into_iter().filter(|(chosen, _)| *chosen).map(|(_, sort)| sort).collect()))
     }
 
     #[napi(ts_return_type = "Promise<unknown>")]

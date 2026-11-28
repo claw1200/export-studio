@@ -1,4 +1,4 @@
-import { BookmarkMinus, BookmarkPlus, WandSparkles } from '@lucide/svelte'
+import { BookmarkMinus, BookmarkPlus, Eraser, WandSparkles } from '@lucide/svelte'
 import type { CueSort } from '../../../preload/autoCue'
 import type { CuePalette } from './cuePalette.svelte'
 import type { MenuEntry } from './menu'
@@ -13,6 +13,25 @@ export function autoCueEntry(locked: boolean, run: (sort: CueSort) => void): Men
       { label: 'Memory cues', onselect: () => run('memory') },
       { label: 'Hot cues', onselect: () => run('hot') }
     ]
+  }
+}
+
+/** Which cues a clear takes, in words: "memory cues", "hot cues", or both. */
+export function cueSortsName(sorts: CueSort[]): string {
+  return sorts.length > 1 ? 'memory and hot cues' : `${sorts[0]} cues`
+}
+
+/** "Clear cues" with a choice of memory cues, hot cues or both. */
+export function clearCuesEntry(locked: boolean, clear: (sorts: CueSort[]) => void): MenuEntry {
+  const choices: CueSort[][] = [['memory'], ['hot'], ['memory', 'hot']]
+  return {
+    label: 'Clear cues',
+    icon: Eraser,
+    disabled: locked,
+    items: choices.map((sorts) => {
+      const name = cueSortsName(sorts)
+      return { label: `${name[0].toUpperCase()}${name.slice(1)}…`, danger: true, onselect: () => clear(sorts) }
+    })
   }
 }
 
