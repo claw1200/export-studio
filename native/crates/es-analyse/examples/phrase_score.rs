@@ -45,7 +45,6 @@ struct Start {
 
 struct Scored {
     title: String,
-    genre: String,
     theirs: Vec<Start>,
     ours: Vec<Section>,
     end_beat: BeatIndex,
@@ -127,7 +126,6 @@ fn score(share: &Path, track: &Track) -> Result<Scored, String> {
         .collect();
     Ok(Scored {
         title,
-        genre: track.genre.clone(),
         theirs,
         ours: sections_on(&mono, f64::from(SAMPLE_RATE), &beats),
         end_beat: usize::from(structure.end_beat).min(beats.len()),
@@ -280,21 +278,6 @@ fn report(tracks: &[Scored]) {
         let total: usize = row.iter().sum();
         let cells: String = row.iter().map(|&n| format!("{:>10}", percent(n, total))).collect();
         println!("{:<11}{cells}", kind.name());
-    }
-
-    let mut genres: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
-    for track in tracks {
-        let genre = if track.genre.trim().is_empty() { "(no genre)" } else { track.genre.trim() };
-        genres.entry(genre).or_default().push(track.score());
-    }
-    println!("\n== By genre ==");
-    for (genre, scores) in &genres {
-        println!(
-            "  {:<28} {:>3} tracks  score {:.3}",
-            genre,
-            scores.len(),
-            scores.iter().sum::<f64>() / scores.len() as f64
-        );
     }
 
     let mut by_score: Vec<&Scored> = tracks.iter().collect();
