@@ -16,6 +16,10 @@ use es_analyse::{analyse_samples, decode_mono, Options, SAMPLE_RATE};
 use rayon::prelude::*;
 use serde_json::Value;
 
+#[path = "tunings/mod.rs"]
+mod tunings;
+use tunings::settings;
+
 #[path = "survey/mod.rs"]
 mod survey;
 use survey::{nearest_beat, share, survey_grid, Score, BEATS_PER_BAR, SURVEY_ON_BEAT_MS};
@@ -196,35 +200,6 @@ fn report_baselines(tracks: &[Track]) {
     println!("{}", phrases.line("rekordbox phrase starts"));
     println!("{}", changes.line("rekordbox phrase kind changes"));
     println!("{}", ours.line("ours, default tuning"));
-}
-
-type Setting = Vec<(String, Tuning)>;
-
-fn settings(base: &Tuning) -> Vec<Setting> {
-    let vary = |name: &'static str, values: &[f64], set: fn(&mut Tuning, f64)| -> Setting {
-        values
-            .iter()
-            .map(|&value| {
-                let mut tuning = *base;
-                set(&mut tuning, value);
-                (format!("{name} {value}"), tuning)
-            })
-            .collect()
-    };
-    let kernels = [[2, 4], [4, 8], [4, 16], [2, 8], [8, 16]]
-        .iter()
-        .map(|&widths| (format!("kernels {widths:?}"), Tuning { kernel_half_widths: widths, ..*base }))
-        .collect();
-    vec![
-        vary("threshold", &[0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5], |t, v| t.boundary_threshold = v),
-        vary("uncommon length", &[0.0, 0.25, 0.5, 1.0], |t, v| t.uncommon_length_cost = v),
-        vary("odd length", &[0.5, 1.0, 1.5, 2.0, 3.0], |t, v| t.odd_length_cost = v),
-        kernels,
-        vary("timbre", &[0.0, 0.5, 1.0, 2.0], |t, v| t.timbre_weight = v),
-        vary("harmony", &[0.5, 1.0, 2.0, 3.0], |t, v| t.harmony_weight = v),
-        vary("rhythm", &[0.0, 0.5, 1.0, 2.0], |t, v| t.rhythm_weight = v),
-        vary("loudness", &[0.0, 0.5, 1.0, 2.0], |t, v| t.loudness_weight = v),
-    ]
 }
 
 fn tune(tracks: &[Track]) -> Tuning {

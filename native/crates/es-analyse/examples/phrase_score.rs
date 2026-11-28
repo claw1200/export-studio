@@ -1,22 +1,63 @@
 //! Scores our sections against the phrases set by hand on the tracks of the "phrase examples"
 //! playlist. Each track is compared only with itself: its own phrases against the sections we find
-//! on its own grid. Reads a snapshot of the installed library and changes nothing.
-//! `cargo run --release -p es-analyse --example phrase_score`
+//! on its own grid. A quarter of the tracks are held out: only their totals are shown, so tuning
+//! against the rest can be checked for overfitting. Reads a snapshot of the installed library and
+//! changes nothing. See `PHRASE_TUNING.md` beside this crate's manifest.
+//! `cargo run --release -p es-analyse --example phrase_score [-- <title words> | --search]`: with
+//! title words, prints those tracks' phrases beside ours; with `--search`, looks for a better tuning.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
-use es_analyse::structure::{sections_on, BeatIndex, Section, SectionKind};
+use es_analyse::structure::{segment, BeatFeatures, BeatIndex, Section, SectionKind, Tuning};
 use es_analyse::{decode_mono, Beat, SAMPLE_RATE};
 use rayon::prelude::*;
 use rb_anlz::decode::{self, Tags};
 use rb_anlz::phrase::{self, Mood, PhraseKind, SongStructure};
 use rb_library::{Library, PlaylistKind, Track};
 
+#[path = "tunings/mod.rs"]
+mod tunings;
+use tunings::settings;
+
 const PLAYLIST: &str = "phrase examples";
 const BEATS_PER_BAR: usize = 4;
 /// How far a start may be from the hand-set one and still be found.
 const TOLERANCES: [(&str, usize); 2] = [("exact", 0), ("within a bar", BEATS_PER_BAR)];
+const HELD_OUT_ONE_IN: u64 = 4;
+/// How much a setting must raise the exact start F1 for the search to take it.
+const SEARCH_MIN_GAIN: f64 = 0.001;
+
+/// The labels a track is judged on: up and down are too often a matter of taste to tell apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LabelGroup {
+    Intro,
+    BuildOrBreakdown,
+    Drop,
+    Outro,
+}
+
+impl LabelGroup {
+    const ALL: [Self; 4] = [Self::Intro, Self::BuildOrBreakdown, Self::Drop, Self::Outro];
+
+    fn of(kind: SectionKind) -> Self {
+        match kind {
+            SectionKind::Intro => Self::Intro,
+            SectionKind::Build | SectionKind::Breakdown => Self::BuildOrBreakdown,
+            SectionKind::Drop => Self::Drop,
+            SectionKind::Outro => Self::Outro,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Intro => "intro",
+            Self::BuildOrBreakdown => "build/breakdown",
+            Self::Drop => "drop",
+            Self::Outro => "outro",
+        }
+    }
+}
 
 /// Where a hand-set phrase start sits: the first, a change of kind, or a split within one kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -45,10 +86,19 @@ struct Start {
 
 struct Scored {
     title: String,
+    held_out: bool,
     theirs: Vec<Start>,
     ours: Vec<Section>,
     end_beat: BeatIndex,
+    features: BeatFeatures,
     written_by_rekordbox: bool,
+}
+
+/// A fixed quarter of the tracks, chosen by id so adding tracks leaves the others where they were.
+fn held_out(id: &str) -> bool {
+    let fnv =
+        id.bytes().fold(0xcbf2_9ce4_8422_2325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3));
+    fnv % HELD_OUT_ONE_IN == 0
 }
 
 /// Whether rekordbox wrote these phrases rather than this app: the app writes only the high mood,
@@ -87,14 +137,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("{} tracks in \"{PLAYLIST}\"\n", tracks.len());
 
     let results: Vec<Result<Scored, String>> = tracks.par_iter().map(|track| score(&share, track)).collect();
-    let mut scored = Vec::new();
+    let mut scored: Vec<Scored> = Vec::new();
     for result in results {
         match result {
             Ok(track) => scored.push(track),
             Err(skipped) => println!("skipped {skipped}"),
         }
     }
-    report(&scored);
+    match std::env::args().nth(1).as_deref() {
+        Some("--search") => search(&mut scored),
+        Some(title_words) => timelines(&scored, title_words),
+        None => {
+            let (held, tuning): (Vec<Scored>, Vec<Scored>) = scored.into_iter().partition(|track| track.held_out);
+            summary("Tuning", &tuning);
+            summary("Held out", &held);
+            report(&tuning);
+        }
+    }
     Ok(())
 }
 
@@ -119,6 +178,7 @@ fn score(share: &Path, track: &Track) -> Result<Scored, String> {
         })
         .collect();
     let mono = decode_mono(Path::new(&track.folder_path)).map_err(|e| format!("{title}: {e}"))?;
+    let features = BeatFeatures::measure(&mono, f64::from(SAMPLE_RATE), &beats);
     let theirs = structure
         .phrases
         .iter()
@@ -126,11 +186,65 @@ fn score(share: &Path, track: &Track) -> Result<Scored, String> {
         .collect();
     Ok(Scored {
         title,
+        held_out: held_out(&track.id),
         theirs,
-        ours: sections_on(&mono, f64::from(SAMPLE_RATE), &beats),
+        ours: segment(&features, &Tuning::default()),
+        features,
         end_beat: usize::from(structure.end_beat).min(beats.len()),
         written_by_rekordbox: written_by_rekordbox(&structure),
     })
+}
+
+/// Each setting tried in turn, keeping whichever raises the tuning tracks' exact start F1 most,
+/// until none does. Held-out tracks are re-scored only to be shown beside it.
+fn search(tracks: &mut [Scored]) {
+    let mut best = Tuning::default();
+    let mut best_scores = retuned(tracks, &best);
+    println!("default: {}", best_scores.line());
+    for round in 1..=3 {
+        let mut improved = false;
+        for (label, candidate) in settings(&best).into_iter().flatten() {
+            let scores = retuned(tracks, &candidate);
+            if scores.tuning_f1 > best_scores.tuning_f1 + SEARCH_MIN_GAIN {
+                println!("round {round}, {label}: {}", scores.line());
+                best = candidate;
+                best_scores = scores;
+                improved = true;
+            }
+        }
+        if !improved {
+            break;
+        }
+    }
+    println!("\nbest: {best:#?}");
+}
+
+struct SearchScores {
+    tuning_f1: f64,
+    held_out_f1: f64,
+    tuning_group_agreement: f64,
+}
+
+impl SearchScores {
+    fn line(&self) -> String {
+        format!(
+            "start F1 {:.3}, held out {:.3}; label groups agree {:.3}",
+            self.tuning_f1, self.held_out_f1, self.tuning_group_agreement
+        )
+    }
+}
+
+fn retuned(tracks: &mut [Scored], tuning: &Tuning) -> SearchScores {
+    tracks.par_iter_mut().for_each(|track| track.ours = segment(&track.features, tuning));
+    let (held, tune): (Vec<&Scored>, Vec<&Scored>) = tracks.iter().partition(|track| track.held_out);
+    let mean = |set: &[&Scored], value: fn(&Scored) -> f64| {
+        set.iter().map(|t| value(t)).sum::<f64>() / set.len().max(1) as f64
+    };
+    SearchScores {
+        tuning_f1: mean(&tune, |t| t.boundary_f1(0)),
+        held_out_f1: mean(&held, |t| t.boundary_f1(0)),
+        tuning_group_agreement: mean(&tune, Scored::group_agreement),
+    }
 }
 
 /// Hand-set starts paired one to one with ours no further than `tolerance` beats away, nearest
@@ -197,6 +311,12 @@ impl Scored {
         kinds.iter().filter(|(theirs, ours)| theirs == ours).count() as f64 / kinds.len().max(1) as f64
     }
 
+    fn group_agreement(&self) -> f64 {
+        let kinds = self.beat_kinds();
+        let agree = kinds.iter().filter(|(theirs, ours)| LabelGroup::of(*theirs) == LabelGroup::of(*ours)).count();
+        agree as f64 / kinds.len().max(1) as f64
+    }
+
     fn score(&self) -> f64 {
         (self.boundary_f1(0) + self.label_agreement()) / 2.0
     }
@@ -214,23 +334,71 @@ fn percent(part: usize, whole: usize) -> String {
     format!("{:>5.1}%", 100.0 * part as f64 / whole.max(1) as f64)
 }
 
-fn report(tracks: &[Scored]) {
+/// Each label group's share of hand-set beats we label as another group, over every beat of the tracks.
+fn group_errors(tracks: &[Scored]) -> [(LabelGroup, f64); 4] {
+    LabelGroup::ALL.map(|group| {
+        let theirs: Vec<LabelGroup> = tracks
+            .iter()
+            .flat_map(Scored::beat_kinds)
+            .filter(|(theirs, _)| LabelGroup::of(*theirs) == group)
+            .map(|(_, ours)| LabelGroup::of(ours))
+            .collect();
+        let wrong = theirs.iter().filter(|&&ours| ours != group).count();
+        (group, wrong as f64 / theirs.len().max(1) as f64)
+    })
+}
+
+fn summary(name: &str, tracks: &[Scored]) {
     if tracks.is_empty() {
         return;
     }
     let mean = |value: fn(&Scored) -> f64| tracks.iter().map(value).sum::<f64>() / tracks.len() as f64;
-    println!("== Overall, {} tracks ==", tracks.len());
-    println!("track score (mean)          {:.3}", mean(Scored::score));
-    println!("boundary F1, exact (mean)   {:.3}", mean(|t| t.boundary_f1(0)));
-    println!("boundary F1, within a bar   {:.3}", mean(|t| t.boundary_f1(BEATS_PER_BAR)));
-    println!("label agreement (mean)      {:.3}", mean(Scored::label_agreement));
-    let theirs: usize = tracks.iter().map(|t| t.theirs.len()).sum();
-    let ours: usize = tracks.iter().map(|t| t.ours.len()).sum();
+    let per_track = |count: fn(&Scored) -> usize| tracks.iter().map(count).sum::<usize>() as f64 / tracks.len() as f64;
+    println!("== {name}, {} tracks ==", tracks.len());
+    println!("track score (mean)               {:.3}", mean(Scored::score));
+    println!("start F1, exact (mean)           {:.3}   target 0.85", mean(|t| t.boundary_f1(0)));
+    println!("start F1, within a bar           {:.3}", mean(|t| t.boundary_f1(BEATS_PER_BAR)));
+    println!("label agreement (mean)           {:.3}", mean(Scored::label_agreement));
+    println!("  build and breakdown as one     {:.3}", mean(Scored::group_agreement));
+    let errors = group_errors(tracks);
+    let cells: Vec<String> =
+        errors.iter().map(|(group, error)| format!("{} {:.1}%", group.name(), 100.0 * error)).collect();
+    println!("label error by group             {}   target each under 15%", cells.join(", "));
     println!(
-        "phrases per track           yours {:.1}, ours {:.1}",
-        theirs as f64 / tracks.len() as f64,
-        ours as f64 / tracks.len() as f64
+        "phrases per track                yours {:.1}, ours {:.1}\n",
+        per_track(|t| t.theirs.len()),
+        per_track(|t| t.ours.len())
     );
+}
+
+/// Each track whose title holds `filter`, phrase by phrase in bars from its first beat.
+fn timelines(tracks: &[Scored], filter: &str) {
+    let bar = |beat: BeatIndex| beat as f64 / BEATS_PER_BAR as f64;
+    for track in tracks.iter().filter(|t| t.title.to_lowercase().contains(&filter.to_lowercase())) {
+        println!("\n{}{}", track.title, if track.held_out { " (held out)" } else { "" });
+        let mut rows: Vec<(BeatIndex, String, String)> = Vec::new();
+        for start in &track.theirs {
+            rows.push((start.beat, start.kind.name().to_owned(), String::new()));
+        }
+        for section in &track.ours {
+            match rows.iter_mut().find(|row| row.0 == section.first_beat) {
+                Some(row) => row.2 = section.kind.name().to_owned(),
+                None => rows.push((section.first_beat, String::new(), section.kind.name().to_owned())),
+            }
+        }
+        rows.sort_by_key(|row| row.0);
+        println!("  {:>7}  {:<10} {:<10}", "bar", "yours", "ours");
+        for (beat, theirs, ours) in rows {
+            println!("  {:>7.2}  {theirs:<10} {ours:<10}", bar(beat));
+        }
+    }
+}
+
+fn report(tracks: &[Scored]) {
+    if tracks.is_empty() {
+        return;
+    }
+    let ours: usize = tracks.iter().map(|t| t.ours.len()).sum();
 
     println!("\n== Your phrase starts we found ==");
     println!("{:<18} {:>6} {:>8} {:>14}", "", "count", "exact", "within a bar");
@@ -278,6 +446,33 @@ fn report(tracks: &[Scored]) {
         let total: usize = row.iter().sum();
         let cells: String = row.iter().map(|&n| format!("{:>10}", percent(n, total))).collect();
         println!("{:<11}{cells}", kind.name());
+    }
+
+    println!("\n== Phrase lengths in bars: yours, ours ==");
+    let lengths = |starts: Vec<BeatIndex>, end: BeatIndex| -> Vec<usize> {
+        starts.iter().zip(starts.iter().skip(1).copied().chain([end])).map(|(a, b)| b.saturating_sub(*a)).collect()
+    };
+    let mut by_length: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    let bars_of = |beats: usize| {
+        if beats.is_multiple_of(BEATS_PER_BAR) {
+            format!("{:>5}", beats / BEATS_PER_BAR)
+        } else {
+            format!("{:>5.2}", beats as f64 / BEATS_PER_BAR as f64)
+        }
+    };
+    for track in tracks {
+        let theirs = lengths(track.their_beats(), track.end_beat);
+        let ours = lengths(track.our_beats(), track.end_beat);
+        // The last phrase runs to the track's end, so its length says nothing about phrasing.
+        for &beats in &theirs[..theirs.len().saturating_sub(1)] {
+            by_length.entry(bars_of(beats)).or_default().0 += 1;
+        }
+        for &beats in &ours[..ours.len().saturating_sub(1)] {
+            by_length.entry(bars_of(beats)).or_default().1 += 1;
+        }
+    }
+    for (bars, (theirs, ours)) in by_length.iter().filter(|(_, (t, o))| t + o >= 3) {
+        println!("  {bars}  {theirs:>4} {ours:>4}");
     }
 
     let mut by_score: Vec<&Scored> = tracks.iter().collect();

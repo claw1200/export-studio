@@ -3,13 +3,15 @@
 //! Every beat gets a profile of the bar that starts on it: its timbre, harmony, rhythm and loudness.
 //! A beat is a likely section start when the bars counted on from it sound unlike the bars counted
 //! back from it, while each side sounds like itself: Foote's checkerboard novelty over the bars'
-//! self-similarity. Counting bars from every beat, rather than from the grid's downbeats, keeps a
-//! downbeat that is off by a beat from moving every section with it.
+//! self-similarity, at widths from one bar to eight. Counting bars from every beat, rather than
+//! from the grid's downbeats, keeps a downbeat that is off by a beat from moving every section.
 //!
 //! The starts are then chosen together, by dynamic programming: each section's length is counted
-//! from the start before it, and lengths of 8, 16 and 32 bars cost nothing while others cost a
-//! little. A section of an odd length is taken when the music clearly changes there, and every
-//! section after it follows on from it rather than from a grid fixed for the whole track.
+//! from the start before it, and lengths of 8 and 16 bars cost nothing while others cost a little.
+//! Starts off the track's 4-bar phrase lattice cost a little more. A section of an odd length is
+//! taken when the music clearly changes there, and every section after it follows on from it.
+//!
+//! `PHRASE_TUNING.md` beside this crate's manifest records how this is scored and tuned.
 
 use serde::{Deserialize, Serialize};
 
@@ -30,6 +32,7 @@ const PHASE_VOTE_FROM: BeatIndex = 2 * BEATS_PER_BAR;
 const PHASE_VOTE_FLOOR: f64 = 1.0;
 const PHASE_VOTE_CAP: f64 = 3.0;
 const LONGEST_SECTION: Bars = 64;
+const LATTICE_BARS: Bars = 4;
 const FLAT_SPREAD: f64 = 1e-9;
 const QUIET_PERCENTILE: f64 = 0.1;
 const LOUD_PERCENTILE: f64 = 0.95;
@@ -77,13 +80,18 @@ pub struct Tuning {
     pub harmony_weight: f64,
     pub rhythm_weight: f64,
     pub loudness_weight: f64,
-    pub kernel_half_widths: [Bars; 2],
+    pub kernel_half_widths: &'static [Bars],
     /// Standard deviations of novelty a beat must stand above the track's typical beat to start a section.
     pub boundary_threshold: f64,
-    /// Novelty given up for a section of 4, 12, 24, 48 or 64 bars rather than 8, 16 or 32.
-    pub uncommon_length_cost: f64,
-    /// Novelty given up for a section of any other whole number of bars.
+    /// Novelty given up for a section of 4, 12, 20, 24 or 28 bars rather than 8 or 16.
+    pub four_bar_multiple_cost: f64,
+    pub thirty_two_bar_cost: f64,
+    /// Novelty given up for a section of 36 bars or more, which also caps how long the last one runs.
+    pub over_thirty_two_bar_cost: f64,
+    /// Novelty given up for a section whose length isn't a multiple of 4 bars.
     pub odd_length_cost: f64,
+    /// Novelty given up for a start off the track's 4-bar phrase lattice.
+    pub off_lattice_cost: f64,
     /// How far from the quietest section towards the most energetic a section must reach to be a drop.
     pub drop_energy: f64,
 }
@@ -95,10 +103,13 @@ impl Default for Tuning {
             harmony_weight: 2.0,
             rhythm_weight: 1.0,
             loudness_weight: 0.5,
-            kernel_half_widths: [4, 8],
-            boundary_threshold: 0.25,
-            uncommon_length_cost: 0.5,
+            kernel_half_widths: &[1, 2, 4, 8],
+            boundary_threshold: 0.5,
+            four_bar_multiple_cost: 1.0,
+            thirty_two_bar_cost: 1.0,
+            over_thirty_two_bar_cost: 3.0,
             odd_length_cost: 3.0,
+            off_lattice_cost: 1.0,
             drop_energy: 0.6,
         }
     }
@@ -149,6 +160,26 @@ impl BeatFeatures {
     pub fn beats(&self) -> Beats {
         self.on_downbeat.len()
     }
+
+    /// The standardised columns of each feature group, with the group's weight.
+    fn groups(&self, tuning: &Tuning) -> [(Vec<Vec<f64>>, f64); 4] {
+        [
+            (columns_of(&self.timbre), tuning.timbre_weight),
+            (columns_of(&self.harmony), tuning.harmony_weight),
+            (vec![standardise(&self.kick), standardise(&self.hats)], tuning.rhythm_weight),
+            (vec![standardise(&self.loudness)], tuning.loudness_weight),
+        ]
+    }
+}
+
+fn columns_of<const N: usize>(rows: &[[f64; N]]) -> Vec<Vec<f64>> {
+    (0..N).map(|i| standardise(&rows.iter().map(|row| row[i]).collect::<Vec<f64>>())).collect()
+}
+
+/// A group's columns weighted so the group weighs `weight` in a distance however many columns it has.
+fn weighted(columns: Vec<Vec<f64>>, weight: f64) -> Vec<(Vec<f64>, f64)> {
+    let share = weight / (columns.len() as f64).sqrt();
+    columns.into_iter().map(|column| (column, share)).collect()
 }
 
 /// The sections of `mono` on `grid`, with the default tuning.
@@ -164,20 +195,39 @@ pub fn segment(features: &BeatFeatures, tuning: &Tuning) -> Vec<Section> {
     name_sections(features, &starts, tuning)
 }
 
-fn novelty(distances: &Distances, tuning: &Tuning) -> Vec<f64> {
-    let summed = tuning
-        .kernel_half_widths
-        .iter()
-        .map(|&half_width| standardise(&distances.novelty(half_width)))
-        .fold(vec![0.0; distances.beats], |sum, part| sum.iter().zip(&part).map(|(a, b)| a + b).collect());
-    standardise(&summed)
+/// Each feature group's novelty on its own, summed by weight: an element coming in or dropping
+/// out stands out in its own group but is diluted among all the features together.
+fn novelty(features: &BeatFeatures, tuning: &Tuning) -> Vec<f64> {
+    let widest = tuning.kernel_half_widths.iter().copied().max().unwrap_or(1);
+    let reach = 2 * widest * BEATS_PER_BAR;
+    let summed = features.groups(tuning).into_iter().filter(|(_, weight)| *weight > 0.0).map(|(columns, weight)| {
+        let distances = Distances::between(&weighted(columns, 1.0), features.beats(), reach);
+        let widths = tuning.kernel_half_widths.iter().map(|&half_width| standardise(&distances.novelty(half_width)));
+        standardise(&sum_columns(widths, features.beats())).into_iter().map(|novelty| weight * novelty).collect()
+    });
+    standardise(&sum_columns(summed, features.beats()))
+}
+
+fn sum_columns(columns: impl Iterator<Item = Vec<f64>>, len: usize) -> Vec<f64> {
+    columns.fold(vec![0.0; len], |sum, column| sum.iter().zip(&column).map(|(a, b)| a + b).collect())
 }
 
 fn length_cost(bars: Bars, tuning: &Tuning) -> f64 {
     match bars {
-        8 | 16 | 32 => 0.0,
-        4 | 12 | 24 | 48 | 64 => tuning.uncommon_length_cost,
-        _ => tuning.odd_length_cost,
+        8 | 16 => 0.0,
+        32 => tuning.thirty_two_bar_cost,
+        _ if !bars.is_multiple_of(LATTICE_BARS) => tuning.odd_length_cost,
+        _ if bars > 32 => tuning.over_thirty_two_bar_cost,
+        _ => tuning.four_bar_multiple_cost,
+    }
+}
+
+/// The last section runs to wherever the track ends, so only running long counts against it.
+fn last_length_cost(bars: Bars, tuning: &Tuning) -> f64 {
+    if bars > 32 {
+        tuning.over_thirty_two_bar_cost
+    } else {
+        0.0
     }
 }
 
@@ -190,8 +240,12 @@ fn grid_phase(on_downbeat: &[bool]) -> Beats {
 /// shift of one beat. Every clear change then votes for the beat of the bar it peaks on, its vote
 /// capped so one outsized change can't outvote the rest.
 pub fn bar_phase_votes(features: &BeatFeatures) -> [f64; BEATS_PER_BAR] {
-    let tuning = Tuning::default();
-    bar_phase_votes_between(&Distances::between_beats(features, &tuning, 2 * BEATS_PER_BAR))
+    let columns: Vec<(Vec<f64>, f64)> = features
+        .groups(&Tuning::default())
+        .into_iter()
+        .flat_map(|(columns, weight)| weighted(columns, weight))
+        .collect();
+    bar_phase_votes_between(&Distances::between(&columns, features.beats(), 2 * BEATS_PER_BAR))
 }
 
 fn bar_phase_votes_between(distances: &Distances) -> [f64; BEATS_PER_BAR] {
@@ -219,41 +273,53 @@ pub fn bar_phase(on_downbeat: &[bool], votes: &[f64; BEATS_PER_BAR], trust: f64)
     }
 }
 
-/// The section starts that earn the most novelty, less what their lengths cost. The track's first
-/// beat always starts a section, and the others fall on the grid's downbeats; each section's length
-/// is counted from the start before it, so after an odd-length section the rest follow on from it.
+/// The section starts that earn the most novelty, less what their lengths and places cost. The
+/// track's first beat always starts a section and the others fall on the grid's downbeats. Each
+/// section's length is counted from the start before it, so after an odd-length section the rest
+/// follow on from it, and starts on the track's 4-bar phrase lattice cost nothing; every lattice
+/// is tried and the one that earns most is kept.
 fn section_starts(features: &BeatFeatures, tuning: &Tuning) -> Vec<BeatIndex> {
-    let widest = tuning.kernel_half_widths.iter().copied().max().unwrap_or(1);
-    let distances = Distances::between_beats(features, tuning, 2 * widest * BEATS_PER_BAR);
-    let novelty = novelty(&distances, tuning);
-    let lines: Vec<BeatIndex> =
-        (grid_phase(&features.on_downbeat)..features.beats()).step_by(BEATS_PER_BAR).filter(|&b| b > 0).collect();
-    let is_peak = |index: usize| {
-        let around = index.saturating_sub(1)..(index + 2).min(lines.len());
-        around.into_iter().all(|other| novelty[lines[other]] <= novelty[lines[index]])
-    };
+    let novelty = novelty(features, tuning);
+    let first_downbeat = grid_phase(&features.on_downbeat);
+    let lines: Vec<BeatIndex> = std::iter::once(0)
+        .chain((first_downbeat..features.beats()).step_by(BEATS_PER_BAR).filter(|&b| b > 0))
+        .collect();
+    let bar_of = |line: usize| lines[line].saturating_sub(first_downbeat) / BEATS_PER_BAR;
+    (0..LATTICE_BARS)
+        .map(|lattice_phase| {
+            let gain = |line: usize| {
+                let on_lattice = bar_of(line) % LATTICE_BARS == lattice_phase;
+                let lattice_cost = if on_lattice { 0.0 } else { tuning.off_lattice_cost };
+                novelty[lines[line]] - tuning.boundary_threshold - lattice_cost
+            };
+            best_starts(&lines, gain, tuning)
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, starts)| starts)
+        .unwrap_or_default()
+}
 
+/// The starts among `lines` that earn the most `gain`, less their lengths' costs, with what they earn.
+fn best_starts(lines: &[BeatIndex], gain: impl Fn(usize) -> f64, tuning: &Tuning) -> (f64, Vec<BeatIndex>) {
     let mut best = vec![f64::NEG_INFINITY; lines.len()];
-    let mut previous: Vec<Option<usize>> = vec![None; lines.len()];
-    for index in (0..lines.len()).filter(|&index| is_peak(index)) {
-        let gain = novelty[lines[index]] - tuning.boundary_threshold;
-        best[index] = gain;
-        for bars in 1..=LONGEST_SECTION.min(index) {
-            let before = index - bars;
-            let total = best[before] + gain - length_cost(bars, tuning);
-            if total > best[index] {
-                best[index] = total;
-                previous[index] = Some(before);
+    let mut previous = vec![0; lines.len()];
+    best[0] = 0.0;
+    for line in 1..lines.len() {
+        let gain = gain(line);
+        for bars in 1..=LONGEST_SECTION.min(line) {
+            let total = best[line - bars] + gain - length_cost(bars, tuning);
+            if total > best[line] {
+                best[line] = total;
+                previous[line] = line - bars;
             }
         }
     }
-
-    let last = (0..lines.len()).filter(|&index| best[index] > 0.0).max_by(|&a, &b| best[a].total_cmp(&best[b]));
-    let mut chosen: Vec<BeatIndex> =
-        std::iter::successors(last, |&index| previous[index]).map(|index| lines[index]).collect();
-    chosen.push(0);
-    chosen.reverse();
-    chosen
+    let closing = |line: usize| best[line] - last_length_cost(lines.len() - line, tuning);
+    let last = (0..lines.len()).max_by(|&a, &b| closing(a).total_cmp(&closing(b))).unwrap_or(0);
+    let mut starts: Vec<BeatIndex> =
+        std::iter::successors(Some(last), |&line| (line > 0).then(|| previous[line])).map(|line| lines[line]).collect();
+    starts.reverse();
+    (closing(last), starts)
 }
 
 /// Distances between the profiles of beats no further apart than `reach`.
@@ -264,30 +330,13 @@ struct Distances {
 }
 
 impl Distances {
-    fn between_beats(features: &BeatFeatures, tuning: &Tuning, reach: Beats) -> Self {
-        let beats = features.beats();
-        let mut columns: Vec<(Vec<f64>, f64)> = Vec::new();
-        let mut add_group = |group: Vec<Vec<f64>>, weight: f64| {
-            let share = weight / (group.len() as f64).sqrt();
-            columns.extend(group.into_iter().map(|column| (standardise(&column), share)));
-        };
-        add_group(
-            (0..BANDS).map(|band| features.timbre.iter().map(|beat| beat[band]).collect()).collect(),
-            tuning.timbre_weight,
-        );
-        add_group(
-            (0..12).map(|pitch| features.harmony.iter().map(|beat| beat[pitch]).collect()).collect(),
-            tuning.harmony_weight,
-        );
-        add_group(vec![features.kick.clone(), features.hats.clone()], tuning.rhythm_weight);
-        add_group(vec![features.loudness.clone()], tuning.loudness_weight);
-
+    fn between(columns: &[(Vec<f64>, f64)], beats: Beats, reach: Beats) -> Self {
         let mut values = vec![0.0; beats * reach];
         for a in 0..beats {
             for offset in 1..=reach.min(beats - 1 - a) {
                 let b = a + offset;
                 let squared: f64 =
-                    columns.iter().map(|(column, share)| (share * (column[a] - column[b])).powi(2)).sum();
+                    columns.iter().map(|(column, weight)| (weight * (column[a] - column[b])).powi(2)).sum();
                 values[a * reach + offset - 1] = squared.sqrt();
             }
         }
