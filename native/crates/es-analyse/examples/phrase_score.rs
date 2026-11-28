@@ -3,13 +3,15 @@
 //! on its own grid. A quarter of the tracks are held out: only their totals are shown, so tuning
 //! against the rest can be checked for overfitting. Reads a snapshot of the installed library and
 //! changes nothing. See `PHRASE_TUNING.md` beside this crate's manifest.
-//! `cargo run --release -p es-analyse --example phrase_score [-- <title words> | --search]`: with
-//! title words, prints those tracks' phrases beside ours; with `--search`, looks for a better tuning.
+//! `cargo run --release -p es-analyse --example phrase_score [-- <title words> | --search |
+//! --on-your-starts]`: with title words, prints those tracks' phrases beside ours; with
+//! `--search`, looks for a better tuning; with `--on-your-starts`, labels the hand-set phrases
+//! themselves, to score labelling apart from placing starts.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
-use es_analyse::structure::{segment, BeatFeatures, BeatIndex, Section, SectionKind, Tuning};
+use es_analyse::structure::{name_sections, segment, BeatFeatures, BeatIndex, Section, SectionKind, Tuning};
 use es_analyse::{decode_mono, Beat, SAMPLE_RATE};
 use rayon::prelude::*;
 use rb_anlz::decode::{self, Tags};
@@ -25,7 +27,7 @@ const BEATS_PER_BAR: usize = 4;
 /// How far a start may be from the hand-set one and still be found.
 const TOLERANCES: [(&str, usize); 2] = [("exact", 0), ("within a bar", BEATS_PER_BAR)];
 const HELD_OUT_ONE_IN: u64 = 4;
-/// How much a setting must raise the exact start F1 for the search to take it.
+/// How much a setting must raise the search's objective for the search to take it.
 const SEARCH_MIN_GAIN: f64 = 0.001;
 
 /// The labels a track is judged on: up and down are too often a matter of taste to tell apart.
@@ -146,15 +148,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     match std::env::args().nth(1).as_deref() {
         Some("--search") => search(&mut scored),
-        Some(title_words) => timelines(&scored, title_words),
-        None => {
-            let (held, tuning): (Vec<Scored>, Vec<Scored>) = scored.into_iter().partition(|track| track.held_out);
-            summary("Tuning", &tuning);
-            summary("Held out", &held);
-            report(&tuning);
+        Some("--on-your-starts") => {
+            for track in &mut scored {
+                track.ours = name_sections(&track.features, &track.their_beats(), &Tuning::default());
+            }
+            report_all(scored);
         }
+        Some(title_words) => timelines(&scored, title_words),
+        None => report_all(scored),
     }
     Ok(())
+}
+
+fn report_all(scored: Vec<Scored>) {
+    let (held, tuning): (Vec<Scored>, Vec<Scored>) = scored.into_iter().partition(|track| track.held_out);
+    summary("Tuning", &tuning);
+    summary("Held out", &held);
+    report(&tuning);
 }
 
 fn score(share: &Path, track: &Track) -> Result<Scored, String> {
@@ -195,8 +205,8 @@ fn score(share: &Path, track: &Track) -> Result<Scored, String> {
     })
 }
 
-/// Each setting tried in turn, keeping whichever raises the tuning tracks' exact start F1 most,
-/// until none does. Held-out tracks are re-scored only to be shown beside it.
+/// Each setting tried in turn, keeping whichever raises the tuning tracks' exact start F1 less
+/// their worst label group's error, until none does. Held-out tracks are re-scored only to be shown beside it.
 fn search(tracks: &mut [Scored]) {
     let mut best = Tuning::default();
     let mut best_scores = retuned(tracks, &best);
@@ -205,7 +215,7 @@ fn search(tracks: &mut [Scored]) {
         let mut improved = false;
         for (label, candidate) in settings(&best).into_iter().flatten() {
             let scores = retuned(tracks, &candidate);
-            if scores.tuning_f1 > best_scores.tuning_f1 + SEARCH_MIN_GAIN {
+            if scores.objective() > best_scores.objective() + SEARCH_MIN_GAIN {
                 println!("round {round}, {label}: {}", scores.line());
                 best = candidate;
                 best_scores = scores;
@@ -222,16 +232,29 @@ fn search(tracks: &mut [Scored]) {
 struct SearchScores {
     tuning_f1: f64,
     held_out_f1: f64,
-    tuning_group_agreement: f64,
+    tuning_worst_label_error: f64,
+    held_out_worst_label_error: f64,
 }
 
 impl SearchScores {
+    /// Start placement and labelling weigh alike: each target is a share of beats or starts.
+    fn objective(&self) -> f64 {
+        self.tuning_f1 - self.tuning_worst_label_error
+    }
+
     fn line(&self) -> String {
         format!(
-            "start F1 {:.3}, held out {:.3}; label groups agree {:.3}",
-            self.tuning_f1, self.held_out_f1, self.tuning_group_agreement
+            "start F1 {:.3}, held out {:.3}; worst label group error {:.1}%, held out {:.1}%",
+            self.tuning_f1,
+            self.held_out_f1,
+            100.0 * self.tuning_worst_label_error,
+            100.0 * self.held_out_worst_label_error
         )
     }
+}
+
+fn worst_label_error<'a>(tracks: impl IntoIterator<Item = &'a Scored> + Clone) -> f64 {
+    group_errors(tracks).iter().map(|(_, error)| *error).fold(0.0, f64::max)
 }
 
 fn retuned(tracks: &mut [Scored], tuning: &Tuning) -> SearchScores {
@@ -243,7 +266,8 @@ fn retuned(tracks: &mut [Scored], tuning: &Tuning) -> SearchScores {
     SearchScores {
         tuning_f1: mean(&tune, |t| t.boundary_f1(0)),
         held_out_f1: mean(&held, |t| t.boundary_f1(0)),
-        tuning_group_agreement: mean(&tune, Scored::group_agreement),
+        tuning_worst_label_error: worst_label_error(tune.iter().copied()),
+        held_out_worst_label_error: worst_label_error(held.iter().copied()),
     }
 }
 
@@ -335,10 +359,11 @@ fn percent(part: usize, whole: usize) -> String {
 }
 
 /// Each label group's share of hand-set beats we label as another group, over every beat of the tracks.
-fn group_errors(tracks: &[Scored]) -> [(LabelGroup, f64); 4] {
+fn group_errors<'a>(tracks: impl IntoIterator<Item = &'a Scored> + Clone) -> [(LabelGroup, f64); 4] {
     LabelGroup::ALL.map(|group| {
         let theirs: Vec<LabelGroup> = tracks
-            .iter()
+            .clone()
+            .into_iter()
             .flat_map(Scored::beat_kinds)
             .filter(|(theirs, _)| LabelGroup::of(*theirs) == group)
             .map(|(_, ours)| LabelGroup::of(ours))

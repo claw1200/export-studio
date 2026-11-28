@@ -14,11 +14,17 @@ cd native
 cargo run --release -p es-analyse --example phrase_score            # scores
 cargo run --release -p es-analyse --example phrase_score -- alarm   # one track's phrases beside ours
 cargo run --release -p es-analyse --example phrase_score -- --search  # look for a better tuning
+cargo run --release -p es-analyse --example phrase_score -- --on-your-starts  # label the hand-set phrases
 ```
+
+`--on-your-starts` labels the hand-set phrases themselves, so labelling can be judged apart from
+where the starts are placed.
 
 `--search` measures each track once, then tries each setting in
 [`examples/tunings/mod.rs`](examples/tunings/mod.rs) in turn, keeping whichever raises the tuning
-tracks' exact start F1, until none does. A run takes a few seconds per setting.
+tracks' exact start F1 less their worst label group's error, until none does. A run takes a few
+seconds per setting. Check what it finds against the held-out tracks before keeping it: with
+around 50 tracks it will happily fit their quirks.
 
 For each track it decodes the audio, finds our sections on the track's own beatgrid, and compares
 them with that track's hand-set phrases. A track is only ever compared with itself; nothing is
@@ -72,9 +78,14 @@ general, and is not kept.
    multiple of 4 bars cost more). Each length is counted from the start before it. Each track
    also has a 4-bar phrase lattice: all four phases are tried, starts off the lattice cost extra,
    and the phase that earns most is kept.
-4. **Labelling.** Loudness between the 10th and 95th percentiles stands for energy. Sections above
-   `drop_energy` are drops; the first section is the intro, a section leading into a drop is a
-   build, sections after the last drop are the outro, and the rest are breakdowns.
+4. **Labelling.** Loudness between the 10th and 95th percentiles stands for energy.
+   - **Drops** are sections above `drop_energy` (0.75), unless they are drums alone: a kick that
+     outweighs the mids, as in DJ-friendly intros and outros. A drop's bass masks its kick and
+     its lead fills the mids.
+   - **Intro:** the first section, and the sections before the first drop that end within 16
+     bars; up to 32 bars while they keep `intro_energy` (a breakdown is where the beat drops out).
+   - **Outro:** every section after the last drop.
+   - **Build:** a section leading into a drop. **Breakdown:** the rest.
 
 ## Baseline (first run on the hand-set phrases)
 
@@ -130,3 +141,33 @@ What is left:
   midpoints).
 - A few tracks have irregular phrasing (Overmono "If We Ever") or a pickup the lattice phase gets
   wrong ("Nonplus", every start 2 bars off).
+
+### 2. Labels: a stricter drop, drums alone, and an intro by length and energy
+
+| | tuning | held out |
+|---|---|---|
+| start F1, exact | 0.851 | 0.860 |
+| label error: intro / build+breakdown / drop / outro | 26.0 / 27.6 / 3.7 / 38.5% → **13.5 / 13.5 / 11.7 / 11.3%** | 28.8 / 28.6 / 0.0 / 62.4% → 21.9 / 16.1 / 5.4 / 14.8% |
+| the same on the hand-set starts | 11.5 / 12.7 / 10.1 / 3.2% | 19.2 / 18.4 / 6.0 / 9.9% |
+
+- **Labelling, not placement, was the problem:** on the hand-set starts the label errors were
+  nearly as bad as on ours.
+- **Drops were called too readily.** Within a track, loudness ranks drops above everything else
+  well (AUC 0.96); the line was simply too low. Raised from 0.6 to 0.75.
+- **Loud intros and outros** have drums without the rest: their kick stands about 1.4 standard
+  deviations above the track's, their 270 Hz – 4.6 kHz bands about 0.6 below. Drops are the
+  reverse. Excluding drums-alone sections from drops took outro error from 37% to 3% on the
+  hand-set starts.
+- **Where the intro ends** was the hardest call. The hand-set intros are almost always 1 to 3
+  sections, 8 to 32 bars in all, followed by breakdowns and builds. Calling everything before
+  the build intro (as before) or cutting at a fixed length swapped intro errors for breakdown
+  errors; sure intro up to 16 bars, then up to 32 bars while the energy holds, balances them.
+- Tried and dropped: blending mid-band energy into the drop energy, or gating energy by it (fixed
+  outros but broke techno drops, which have few mids); a per-track drop line by Otsu's split
+  (worse); similarity to the track's main drop (no better than loudness alone).
+
+What is left:
+- The held-out tracks miss the label target on intros (21.9%) and builds/breakdowns (16.1%).
+  Several of them open with two 16-bar intros, the case the intro rule finds hardest; there are
+  only about 20 such sections across all the tracks, too few to tune a finer rule on safely.
+- Up vs down (build vs breakdown) is not scored; ours agree with yours about 55% of the time.

@@ -33,6 +33,9 @@ const PHASE_VOTE_FLOOR: f64 = 1.0;
 const PHASE_VOTE_CAP: f64 = 3.0;
 const LONGEST_SECTION: Bars = 64;
 const LATTICE_BARS: Bars = 4;
+const MID_BANDS: std::ops::RangeInclusive<usize> = 4..=9;
+/// Sections before the first drop that end within this many bars are intro, however loud.
+const SURE_INTRO_BARS: Bars = 16;
 const FLAT_SPREAD: f64 = 1e-9;
 const QUIET_PERCENTILE: f64 = 0.1;
 const LOUD_PERCENTILE: f64 = 0.95;
@@ -94,6 +97,15 @@ pub struct Tuning {
     pub off_lattice_cost: f64,
     /// How far from the quietest section towards the most energetic a section must reach to be a drop.
     pub drop_energy: f64,
+    /// Standard deviations by which a section's kick must outweigh its mids for it to be drums
+    /// alone, as DJ-friendly intros and outros are, and never a drop however loud: a drop's bass
+    /// masks its kick, and its lead fills the mids.
+    pub drums_alone_line: f64,
+    /// Sections before the first drop stay intro while they end within this many bars of the
+    /// start, those ending after the first 16 bars only while they keep `intro_energy`: a
+    /// breakdown is where the beat drops out.
+    pub longest_intro: Bars,
+    pub intro_energy: f64,
 }
 
 impl Default for Tuning {
@@ -110,7 +122,10 @@ impl Default for Tuning {
             over_thirty_two_bar_cost: 3.0,
             odd_length_cost: 3.0,
             off_lattice_cost: 1.0,
-            drop_energy: 0.6,
+            drop_energy: 0.75,
+            drums_alone_line: 0.75,
+            longest_intro: 32,
+            intro_energy: 0.6,
         }
     }
 }
@@ -124,6 +139,7 @@ pub struct BeatFeatures {
     kick: Vec<f64>,
     hats: Vec<f64>,
     loudness: Vec<f64>,
+    mids: Vec<f64>,
 }
 
 impl BeatFeatures {
@@ -134,7 +150,8 @@ impl BeatFeatures {
         let hats = onset::smooth(&onset::flux(&stft, HAT_HZ.0, HAT_HZ.1), 1);
         let per_beat = downbeat::profiles(&stft, &times, &|t| f64::from(kick.at_time(t)));
         let hats_per_beat: Vec<f64> = times.iter().map(|&t| f64::from(hats.at_time(t))).collect();
-        let loudness_per_beat: Vec<f64> = per_beat.bands.iter().map(loudness).collect();
+        let loudness_per_beat: Vec<f64> = per_beat.bands.iter().map(|bands| loudness(bands)).collect();
+        let mids_per_beat: Vec<f64> = per_beat.bands.iter().map(|bands| loudness(&bands[MID_BANDS])).collect();
         let bar_from = |first: BeatIndex| first..(first + BEATS_PER_BAR).min(beats.len());
         Self {
             on_downbeat: beats.iter().map(|beat| beat.number == 1).collect(),
@@ -143,6 +160,7 @@ impl BeatFeatures {
             kick: (0..beats.len()).map(|beat| mean(&per_beat.kick[bar_from(beat)])).collect(),
             hats: (0..beats.len()).map(|beat| mean(&hats_per_beat[bar_from(beat)])).collect(),
             loudness: (0..beats.len()).map(|beat| mean(&loudness_per_beat[bar_from(beat)])).collect(),
+            mids: (0..beats.len()).map(|beat| mean(&mids_per_beat[bar_from(beat)])).collect(),
         }
     }
 
@@ -387,17 +405,22 @@ impl Distances {
     }
 }
 
-fn name_sections(features: &BeatFeatures, starts: &[BeatIndex], tuning: &Tuning) -> Vec<Section> {
-    let energy = beat_energies(features);
+/// What each section starting on `starts` is. Drops are the loud sections, other than drums alone;
+/// the opening sections are the intro, the last drop's followers the outro, a section leading
+/// into a drop a build, and the rest breakdowns.
+pub fn name_sections(features: &BeatFeatures, starts: &[BeatIndex], tuning: &Tuning) -> Vec<Section> {
+    let energy = between_percentiles(&features.loudness);
+    let drumming: Vec<f64> =
+        standardise(&features.kick).iter().zip(standardise(&features.mids)).map(|(kick, mids)| kick - mids).collect();
     let spans: Vec<(BeatIndex, BeatIndex)> =
         starts.iter().zip(starts.iter().skip(1).copied().chain([features.beats()])).map(|(&a, b)| (a, b)).collect();
-    let energies: Vec<f64> = spans.iter().map(|&(a, b)| mean(&energy[a..b])).collect();
+    let over_section = |values: &[f64], index: usize| mean(&values[spans[index].0..spans[index].1]);
+    let energies: Vec<f64> = (0..spans.len()).map(|index| over_section(&energy, index)).collect();
     let last = spans.len() - 1;
     let opens_the_track = |index: usize| last > 0 && index == 0;
-    let mut is_drop: Vec<bool> = energies
-        .iter()
-        .enumerate()
-        .map(|(index, &energy)| !opens_the_track(index) && energy >= tuning.drop_energy)
+    let drums_alone = |index: usize| over_section(&drumming, index) >= tuning.drums_alone_line;
+    let mut is_drop: Vec<bool> = (0..=last)
+        .map(|index| !opens_the_track(index) && energies[index] >= tuning.drop_energy && !drums_alone(index))
         .collect();
     if !is_drop.contains(&true) {
         let loudest_inside =
@@ -408,22 +431,26 @@ fn name_sections(features: &BeatFeatures, starts: &[BeatIndex], tuning: &Tuning)
     }
     let first_drop = is_drop.iter().position(|&drop| drop).unwrap_or(last);
     let last_drop = is_drop.iter().rposition(|&drop| drop).unwrap_or(last);
+    let bars_until_end = |index: usize| (spans[index].1 - spans[0].0) / BEATS_PER_BAR;
+    let keeps_the_intro_going = |index: usize| {
+        bars_until_end(index) <= SURE_INTRO_BARS
+            || (bars_until_end(index) <= tuning.longest_intro && energies[index] >= tuning.intro_energy)
+    };
+    let intro_sections = 1 + (1..first_drop).take_while(|&index| keeps_the_intro_going(index)).count();
 
     spans
         .iter()
         .enumerate()
         .map(|(index, &(first_beat, end_beat))| {
             let leads_into_drop = is_drop.get(index + 1).copied().unwrap_or(false);
-            let kind = if opens_the_track(index) {
-                SectionKind::Intro
-            } else if is_drop[index] {
+            let kind = if is_drop[index] {
                 SectionKind::Drop
             } else if index > last_drop {
                 SectionKind::Outro
+            } else if index < intro_sections {
+                SectionKind::Intro
             } else if leads_into_drop {
                 SectionKind::Build
-            } else if index < first_drop {
-                SectionKind::Intro
             } else {
                 SectionKind::Breakdown
             };
@@ -435,10 +462,6 @@ fn name_sections(features: &BeatFeatures, starts: &[BeatIndex], tuning: &Tuning)
 /// Loudness stands for energy: a drop's sustained bass masks its kick's onsets, and a riser's noise
 /// fills the spectrum as fully as a drop does. The range is taken between percentiles, so a silent
 /// tail or one clipped beat doesn't squash every other beat together.
-fn beat_energies(features: &BeatFeatures) -> Vec<f64> {
-    between_percentiles(&features.loudness)
-}
-
 fn between_percentiles(values: &[f64]) -> Vec<f64> {
     let mut sorted = values.to_vec();
     sorted.sort_by(f64::total_cmp);
@@ -450,7 +473,7 @@ fn between_percentiles(values: &[f64]) -> Vec<f64> {
     values.iter().map(|value| ((value - low) / (high - low)).clamp(0.0, 1.0)).collect()
 }
 
-fn loudness(bands: &[f64; BANDS]) -> f64 {
+fn loudness(bands: &[f64]) -> f64 {
     bands.iter().map(|log_energy| 10f64.powf(*log_energy)).sum::<f64>().log10()
 }
 
