@@ -562,6 +562,8 @@ version = "0.1.0"
 dependencies = [
  "es-decode",
  "rayon",
+ "rb-anlz",
+ "rb-library",
  "realfft",
  "serde",
  "serde_json",

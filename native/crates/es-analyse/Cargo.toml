@@ -12,3 +12,5 @@ realfft = "3"
 
 [dev-dependencies]
 serde_json = "1"
+rb-library.workspace = true
+rb-anlz.workspace = true
