@@ -8,7 +8,9 @@ export interface AutoCueRequest {
   sort: CueSort
 }
 
-export type SectionKind = 'intro' | 'build' | 'drop' | 'breakdown' | 'outro'
+import type { SectionKind } from './analysis'
+
+export type { SectionKind }
 
 export interface CueRule {
   /** Null counts sections of every kind. */

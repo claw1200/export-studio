@@ -132,6 +132,33 @@ pub struct SectionStart {
     pub kind: SectionKind,
 }
 
+/// Replace a track's phrases with `sections`, counted on the grid in its analysis file. No sections
+/// takes its phrases away.
+pub fn set_phrases(lib: &Library, share: &Path, id: &str, sections: &[SectionStart]) -> Result<()> {
+    let files = lib.track_files(id)?.ok_or_else(|| Error::Other(format!("Unknown track {id}")))?;
+    let dat = files
+        .analysis_path
+        .as_deref()
+        .and_then(|rel| rb_anlz::file(share, rel, "DAT"))
+        .filter(|p| p.is_file())
+        .ok_or_else(|| Error::Other("Analyse this track before setting its phrases".into()))?;
+    let beat_count = Tags::read(&dat).ok().and_then(|tags| decode::beatgrid(&tags)).map_or(0, |grid| grid.times.len());
+    if beat_count == 0 {
+        return Err(Error::Other("This track has no beatgrid to count phrases on".into()));
+    }
+    let ext = dat.with_extension("EXT");
+    let old_ext =
+        std::fs::read(&ext).map_err(|_| Error::Other("This track has no analysis file to hold phrases".into()))?;
+    let patched = if sections.is_empty() {
+        patch_tags(&old_ext, &[], &[rb_anlz::PHRASE_TAG])
+    } else {
+        patch_tags(&old_ext, &[(rb_anlz::PHRASE_TAG, phrase_tag(sections, beat_count))], &[])
+    }
+    .map_err(other)?;
+    back_up_once(id, std::slice::from_ref(&ext)).map_err(other)?;
+    write_all(&[(ext.clone(), patched)], &[(ext, Some(old_ext))], || Ok(()))
+}
+
 /// What the native analyser found for a track.
 #[derive(Debug, Clone, Default)]
 pub struct Analysis {

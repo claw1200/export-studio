@@ -187,6 +187,12 @@ pub fn track_detail(lib: &Library, share: &Path, id: &str) -> Result<Detail> {
     })
 }
 
+/// A track's phrases as its analysis file holds them.
+pub fn phrases_for(lib: &Library, share: &Path, id: &str) -> Result<Vec<Phrase>> {
+    let files = lib.track_files(id)?.ok_or_else(|| Error::NotFound(format!("track {id}")))?;
+    Ok(phrases(tags(share, files.analysis_path.as_deref(), "EXT").as_ref()))
+}
+
 /// A track's beat grid as its analysis file holds it.
 pub fn beatgrid_for(lib: &Library, share: &Path, id: &str) -> Result<Option<Grid>> {
     let files = lib.track_files(id)?.ok_or_else(|| Error::NotFound(format!("track {id}")))?;

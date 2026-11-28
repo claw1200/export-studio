@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use es_analyse::structure::SectionKind;
-use es_engine::analysis::{apply_analysis, set_beatgrid, Analysis, Grid, Options, SectionStart};
+use es_engine::analysis::{apply_analysis, set_beatgrid, set_phrases, Analysis, Grid, Options, SectionStart};
 use es_engine::import::{import_files, Options as ImportOptions};
 use rb_anlz::decode::{self, Tags};
 use rb_library::fixture;
@@ -130,6 +130,27 @@ fn sections_found_on_a_grid_that_is_not_kept_are_not_written() {
     apply_analysis(&mut lib, &share, &id, &analysis(), ALL).unwrap();
     let on_new_grid = Analysis { sections: sections(&[(0, SectionKind::Outro)]), ..analysis() };
     apply_analysis(&mut lib, &share, &id, &on_new_grid, ALL).unwrap();
+    assert_eq!(phrases(&lib, &share, &id), None);
+}
+
+#[test]
+fn hand_set_phrases_replace_the_tracks_and_none_clears_them() {
+    let (_dir, mut lib, id) = scene();
+    let share = lib.share_dir();
+    let analysed = Analysis { sections: sections(&[(0, SectionKind::Intro)]), ..analysis() };
+    apply_analysis(&mut lib, &share, &id, &analysed, ALL).unwrap();
+    set_phrases(
+        &lib,
+        &share,
+        &id,
+        &sections(&[(0, SectionKind::Intro), (1, SectionKind::Intro), (3, SectionKind::Drop)]),
+    )
+    .unwrap();
+    assert_eq!(
+        phrases(&lib, &share, &id),
+        Some(vec![(1, "INTRO 1".into()), (2, "INTRO 1".into()), (4, "CHORUS 1".into())])
+    );
+    set_phrases(&lib, &share, &id, &[]).unwrap();
     assert_eq!(phrases(&lib, &share, &id), None);
 }
 

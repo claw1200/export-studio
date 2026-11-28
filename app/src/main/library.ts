@@ -101,6 +101,7 @@ const WRITES: CommandHandlers = {
       text(p?.id),
       JSON.stringify({ times: p?.times, beats: p?.beats, bpms: p?.bpms, cues: p?.cues ?? [] })
     ),
+  'track.setPhrases': (lib, p) => lib.trackSetPhrases(text(p?.id), JSON.stringify({ phrases: p?.phrases ?? [] })),
   'track.applyAnalysis': (lib, p) =>
     lib.trackApplyAnalysis(text(p?.id), JSON.stringify({ result: p?.result, options: p?.options })),
   'track.convert': (lib, p) => lib.trackConvert(list(p?.ids), JSON.stringify(p?.preset ?? {}), text(p?.mode)),

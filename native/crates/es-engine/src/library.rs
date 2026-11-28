@@ -596,6 +596,17 @@ impl LibraryService {
         Ok(BeatgridResult { beatgrid: reads.beatgrid(id)?, cues: reads.cues(id)?, bpm })
     }
 
+    pub fn track_set_phrases(
+        &mut self,
+        id: &str,
+        sections: &[crate::analysis::SectionStart],
+    ) -> Result<Vec<es_index::detail::Phrase>> {
+        let session = self.session.as_mut().ok_or_else(|| crate::Error::Other("Library not open".into()))?;
+        let share = session.database().share_dir();
+        session.with_live(|database| crate::analysis::set_phrases(database, &share, id, sections))?;
+        self.read_model()?.phrases(id)
+    }
+
     pub fn track_apply_analysis(
         &mut self,
         id: &str,
@@ -932,6 +943,10 @@ impl<'a> LibraryRead<'a> {
 
     pub fn beatgrid(&self, id: &str) -> Result<Option<es_index::detail::Grid>> {
         Ok(es_index::detail::beatgrid_for(self.database, &self.share, id)?)
+    }
+
+    pub fn phrases(&self, id: &str) -> Result<Vec<es_index::detail::Phrase>> {
+        Ok(es_index::detail::phrases_for(self.database, &self.share, id)?)
     }
 
     pub fn previews(&self, ids: &[String]) -> Result<Vec<es_index::detail::Preview>> {

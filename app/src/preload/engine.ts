@@ -157,6 +157,7 @@ export interface EngineCommandParams {
     bpms: number[]
     cues?: { id: string; start: number; end: number | null }[]
   }
+  'track.setPhrases': { id: string; phrases: { firstBeat: number; kind: string }[] }
   'track.applyAnalysis': {
     id: string
     result: {

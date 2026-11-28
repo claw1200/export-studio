@@ -153,6 +153,20 @@ fn parse_edit(fields: &str) -> napi::Result<TrackEdit> {
     Ok(edit)
 }
 
+/// Section starts sent as `[{ firstBeat, kind }]`, leaving out any that don't read.
+fn section_starts(value: Option<&Value>) -> Vec<es_engine::analysis::SectionStart> {
+    let Some(values) = value.and_then(Value::as_array) else { return Vec::new() };
+    values
+        .iter()
+        .filter_map(|section| {
+            Some(es_engine::analysis::SectionStart {
+                first_beat: usize::try_from(section.get("firstBeat")?.as_u64()?).ok()?,
+                kind: es_analyse::structure::SectionKind::from_name(section.get("kind")?.as_str()?)?,
+            })
+        })
+        .collect()
+}
+
 enum Op {
     Open(Option<String>),
     Reload,
@@ -174,6 +188,7 @@ enum Op {
     BeatgridSet(String, String),
     Convert { ids: Vec<String>, preset: String, mode: String },
     ApplyAnalysis(String, String),
+    SetPhrases(String, String),
     MediaResolve { kind: String, id: String, size: String },
     CueSetHot(String, i64, i64, Option<i64>),
     CueAddMemory(String, i64, Option<i64>),
@@ -227,6 +242,7 @@ impl Run {
             Op::CueDelete(_, _) => "cue.delete",
             Op::CueSetColor(_, _, _) => "cue.setColor",
             Op::TrackDetail(_) => "track.detail",
+            Op::SetPhrases(..) => "track.setPhrases",
             Op::TrackPreviews(_) => "track.previews",
             Op::Usb(UsbOp::List) => "usb.list",
             _ => "library.other",
@@ -457,23 +473,7 @@ impl Run {
                         value.get("minor").and_then(Value::as_bool).unwrap_or(false),
                     )
                 });
-                let sections = result
-                    .get("sections")
-                    .and_then(Value::as_array)
-                    .map(|values| {
-                        values
-                            .iter()
-                            .filter_map(|section| {
-                                Some(es_engine::analysis::SectionStart {
-                                    first_beat: usize::try_from(section.get("firstBeat")?.as_u64()?).ok()?,
-                                    kind: es_analyse::structure::SectionKind::from_name(
-                                        section.get("kind")?.as_str()?,
-                                    )?,
-                                })
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default();
+                let sections = section_starts(result.get("sections"));
                 let analysis = es_engine::analysis::Analysis {
                     beats,
                     sections,
@@ -510,6 +510,11 @@ impl Run {
             }
             Op::CuePlaceAuto { id, hot, cues } => {
                 return json_of(&service.cue_place_auto(id, *hot, cues).map_err(failure)?);
+            }
+            Op::SetPhrases(id, body) => {
+                let input: Value = serde_json::from_str(body).map_err(failure)?;
+                let sections = section_starts(input.get("phrases"));
+                return json_of(&service.track_set_phrases(id, &sections).map_err(failure)?);
             }
             Op::CueDelete(id, cue_id) => return json_of(&service.cue_delete(id, cue_id).map_err(failure)?),
             Op::CueSetColor(id, cue_id, color) => {
@@ -711,6 +716,12 @@ impl RekordboxLibrary {
     pub fn cue_place_auto(&self, id: String, hot: bool, kinds: Vec<i64>, starts_ms: Vec<i64>) -> AsyncTask<Run> {
         let cues = kinds.into_iter().zip(starts_ms).map(|(kind, msec)| rb_library::AutoCue { kind, msec }).collect();
         self.run(Op::CuePlaceAuto { id, hot, cues })
+    }
+
+    /// Replace the track's phrases with `body`'s `phrases`, `[{ firstBeat, kind }]`.
+    #[napi(ts_return_type = "Promise<unknown>")]
+    pub fn track_set_phrases(&self, id: String, body: String) -> AsyncTask<Run> {
+        self.run(Op::SetPhrases(id, body))
     }
 
     #[napi(ts_return_type = "Promise<unknown>")]

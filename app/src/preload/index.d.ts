@@ -1,4 +1,4 @@
-import type { AnalysisJob, AnalysisProgress, MenuCommand } from './analysis'
+import type { AnalysisJob, AnalysisProgress, MenuCommand, SectionStart } from './analysis'
 import type { AutoCueProgress, AutoCueRequest, CueSort } from './autoCue'
 import type { AudioApi } from './audio'
 import type { EngineCallArgs } from './engine'
@@ -28,6 +28,8 @@ export interface Api {
   onMenu(listener: (command: MenuCommand) => void): () => void
   analyse(jobs: AnalysisJob[], concurrency: number): Promise<void>
   cancelAnalysis(): Promise<void>
+  /** The sections our analysis finds on the track's own grid, without writing anything. */
+  trackSections(id: string): Promise<SectionStart[]>
   onAnalysis(listener: (progress: AnalysisProgress) => void): () => void
   /** Learns a cue style from the palette's tracks and places cues with it, marked automatic. */
   autoCue(request: AutoCueRequest): Promise<void>

@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AudioApi, DeckEvent, Tick } from './audio'
-import type { AnalysisJob, AnalysisProgress, MenuCommand } from './analysis'
+import type { AnalysisJob, AnalysisProgress, MenuCommand, SectionStart } from './analysis'
 import type { AutoCueProgress, AutoCueRequest, CueSort } from './autoCue'
 import type { EngineCallArgs } from './engine'
 import type { Update } from '../shared/updates'
@@ -69,6 +69,10 @@ const api = {
 
   cancelAnalysis(): Promise<void> {
     return ipcRenderer.invoke('analysis:cancel')
+  },
+
+  trackSections(id: string): Promise<SectionStart[]> {
+    return ipcRenderer.invoke('analysis:sections', id)
   },
 
   onAnalysis(listener: (progress: AnalysisProgress) => void): () => void {

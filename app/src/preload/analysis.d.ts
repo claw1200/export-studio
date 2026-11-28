@@ -20,6 +20,14 @@ export interface AnalysisOptions {
   overwrite: boolean
 }
 
+export interface SectionStart {
+  /** Index into the track's grid. */
+  firstBeat: number
+  kind: SectionKind
+}
+
+export type SectionKind = 'intro' | 'build' | 'drop' | 'breakdown' | 'outro'
+
 export interface AnalysisJob {
   id: string
   options: AnalysisOptions
