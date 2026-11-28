@@ -28,6 +28,8 @@ const ONSET_HZ: (f64, f64) = (30.0, 16_000.0);
 /// How many times more of the phrase changes another beat of the bar must carry before a detected
 /// grid's downbeat moves to it.
 const DOWNBEAT_RECHECK_TRUST: f64 = 3.0;
+/// How far from a beat, in beats, a cue placed by hand may sit and still count as on it.
+const CUE_SNAP_BEATS: f64 = 0.25;
 
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -76,6 +78,16 @@ pub fn nearest_beat(grid: &[Beat], ms: f64, tolerance_ms: f64) -> Option<usize> 
         .filter(|&index| index < grid.len())
         .min_by(|&a, &b| distance(a).total_cmp(&distance(b)))
         .filter(|&index| distance(index) <= tolerance_ms)
+}
+
+/// The beat a hand-placed cue sits on: the nearest one, if within a quarter of a beat. Cues are
+/// put on beats, so a cue further off than its beat's own jitter is one the grid has moved under
+/// since, and a quarter of a beat still can't reach the wrong beat.
+pub fn beat_of_cue(grid: &[Beat], ms: f64) -> Option<usize> {
+    let nearest = nearest_beat(grid, ms, f64::INFINITY)?;
+    let neighbour = if nearest + 1 < grid.len() { nearest + 1 } else { nearest.checked_sub(1)? };
+    let beat_ms = f64::from(grid[nearest].time_ms.abs_diff(grid[neighbour].time_ms));
+    nearest_beat(grid, ms, beat_ms * CUE_SNAP_BEATS)
 }
 
 /// Decodes `path` through the deck's decoder at [`SAMPLE_RATE`], mixed to mono.
@@ -178,6 +190,17 @@ mod tests {
     use super::*;
 
     const RATE: f64 = 44_100.0;
+
+    #[test]
+    fn a_cue_counts_on_the_nearest_beat_within_a_quarter_of_one() {
+        let grid: Vec<Beat> = (0..4u32)
+            .map(|index| Beat { number: (index % 4) as u8 + 1, tempo_x100: 13_800, time_ms: 28 + index * 435 })
+            .collect();
+        assert_eq!(beat_of_cue(&grid, 51.0), Some(0));
+        assert_eq!(beat_of_cue(&grid, 463.0 - 100.0), Some(1));
+        assert_eq!(beat_of_cue(&grid, 463.0 - 120.0), None);
+        assert_eq!(beat_of_cue(&grid, 1333.0 + 50.0), Some(3));
+    }
 
     /// A kick (decaying 55 Hz sine with a click) on every beat, hats on the off-beats, and a held
     /// chord, starting `offset` seconds in.

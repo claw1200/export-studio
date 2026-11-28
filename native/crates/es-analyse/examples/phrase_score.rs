@@ -9,14 +9,16 @@
 //! themselves, to score labelling apart from placing starts.
 
 use std::collections::{BTreeMap, HashSet};
-use std::path::Path;
 
 use es_analyse::structure::{name_sections, segment, BeatFeatures, BeatIndex, Section, SectionKind, Tuning};
-use es_analyse::{decode_mono, Beat, SAMPLE_RATE};
+use es_analyse::{decode_mono, SAMPLE_RATE};
 use rayon::prelude::*;
-use rb_anlz::decode::{self, Tags};
 use rb_anlz::phrase::{self, Mood, PhraseKind, SongStructure};
-use rb_library::{Library, PlaylistKind, Track};
+use rb_library::Track;
+
+#[path = "library/mod.rs"]
+mod library;
+use library::{audio, fold_of, title, Share, Snapshot};
 
 #[path = "tunings/mod.rs"]
 mod tunings;
@@ -96,11 +98,9 @@ struct Scored {
     written_by_rekordbox: bool,
 }
 
-/// A fixed quarter of the tracks, chosen by id so adding tracks leaves the others where they were.
+/// A fixed quarter of the tracks.
 fn held_out(id: &str) -> bool {
-    let fnv =
-        id.bytes().fold(0xcbf2_9ce4_8422_2325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3));
-    fnv % HELD_OUT_ONE_IN == 0
+    fold_of(id, HELD_OUT_ONE_IN) == 0
 }
 
 /// Whether rekordbox wrote these phrases rather than this app: the app writes only the high mood,
@@ -123,22 +123,11 @@ fn kind_of(kind: Option<PhraseKind>) -> SectionKind {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let path = Library::installed_path().ok_or("no installed rekordbox library")?;
-    let lib = Library::open_snapshot(&path)?;
-    let share = path.with_file_name("share");
-    let playlists: Vec<_> = lib
-        .playlists()?
-        .into_iter()
-        .filter(|node| node.kind != PlaylistKind::Folder && node.name.trim().eq_ignore_ascii_case(PLAYLIST))
-        .collect();
-    let [playlist] = playlists.as_slice() else {
-        return Err(format!("expected one playlist called \"{PLAYLIST}\", found {}", playlists.len()).into());
-    };
-    let ids = lib.playlist_track_ids(&playlist.id)?;
-    let tracks = lib.tracks(Some(&ids))?;
+    let snapshot = Snapshot::open()?;
+    let tracks = snapshot.playlist_tracks(PLAYLIST)?;
     println!("{} tracks in \"{PLAYLIST}\"\n", tracks.len());
 
-    let results: Vec<Result<Scored, String>> = tracks.par_iter().map(|track| score(&share, track)).collect();
+    let results: Vec<Result<Scored, String>> = tracks.par_iter().map(|track| score(&snapshot.share, track)).collect();
     let mut scored: Vec<Scored> = Vec::new();
     for result in results {
         match result {
@@ -167,27 +156,12 @@ fn report_all(scored: Vec<Scored>) {
     report(&tuning);
 }
 
-fn score(share: &Path, track: &Track) -> Result<Scored, String> {
-    let title = format!("{} - {}", track.artist, track.title);
-    let analysis = |suffix| {
-        let relative = track.analysis_path.as_deref()?;
-        Tags::read(&rb_anlz::file(share, relative, suffix)?).ok()
-    };
-    let grid = analysis("DAT").as_ref().and_then(decode::beatgrid).ok_or(format!("{title}: no beatgrid"))?;
+fn score(share: &Share, track: &Track) -> Result<Scored, String> {
+    let title = title(track);
+    let beats = share.grid(track).ok_or(format!("{title}: no beatgrid"))?;
     let structure: SongStructure =
-        analysis("EXT").as_ref().and_then(phrase::song_structure).ok_or(format!("{title}: no phrases"))?;
-    let beats: Vec<Beat> = grid
-        .times
-        .iter()
-        .zip(&grid.beats)
-        .zip(&grid.bpms)
-        .map(|((&time_ms, &number), &bpm)| Beat {
-            number: u8::try_from(number).unwrap_or(0),
-            tempo_x100: (bpm * 100.0).round() as u16,
-            time_ms,
-        })
-        .collect();
-    let mono = decode_mono(Path::new(&track.folder_path)).map_err(|e| format!("{title}: {e}"))?;
+        share.analysis(track, "EXT").as_ref().and_then(phrase::song_structure).ok_or(format!("{title}: no phrases"))?;
+    let mono = decode_mono(audio(track)).map_err(|e| format!("{title}: {e}"))?;
     let features = BeatFeatures::measure(&mono, f64::from(SAMPLE_RATE), &beats);
     let theirs = structure
         .phrases

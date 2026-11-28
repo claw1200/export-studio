@@ -6,9 +6,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
-use es_analyse::cue_style::{
-    Counting, CueRule, CuedTrack, HotCueSlot, HotCueStyle, Learning, MemoryCueStyle, Which,
-};
+use es_analyse::cue_style::{Counting, CueRule, CuedTrack, HotCueSlot, HotCueStyle, Learning, MemoryCueStyle, Which};
 use es_analyse::structure::{segment, BeatFeatures, BeatIndex, Section, Tuning};
 use es_analyse::{decode_mono, SAMPLE_RATE};
 use rayon::prelude::*;

@@ -5,7 +5,7 @@ use std::path::Path;
 
 use es_analyse::cue_style::{CueStyle, Learning, TrainingTrack};
 use es_analyse::structure::sections_on;
-use es_analyse::{decode_mono, nearest_beat, SAMPLE_RATE};
+use es_analyse::{beat_of_cue, decode_mono, SAMPLE_RATE};
 use napi::bindgen_prelude::*;
 use napi::{Env, Task};
 use napi_derive::napi;
@@ -13,8 +13,6 @@ use rayon::prelude::*;
 
 use crate::GridJs;
 
-/// A cue within this of a beat is taken to be on it; one further off is left out of learning.
-const ON_BEAT_MS: f64 = 15.0;
 const MEMORY_KIND: u32 = 0;
 
 #[napi(object)]
@@ -49,7 +47,7 @@ fn training_track(track: &CuedTrackJs) -> Option<TrainingTrack> {
         .cues
         .iter()
         .filter_map(|cue| {
-            let beat = nearest_beat(&grid, cue.start_ms, ON_BEAT_MS)?;
+            let beat = beat_of_cue(&grid, cue.start_ms)?;
             let pad = (cue.kind != MEMORY_KIND).then(|| u8::try_from(cue.kind).ok()).flatten();
             Some((pad, beat))
         })
