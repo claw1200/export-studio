@@ -3,8 +3,14 @@ import { hotCueLetter } from './format'
 
 const ORDINALS = ['first', 'second', 'third', 'fourth']
 
+/** A run of phrases of one kind reads as a section, so "the second drop" is the second run of drops. */
+function countedName(rule: CueRule): string {
+  if (rule.counting === 'runStarts') return rule.kind ?? 'section'
+  return rule.kind ? `${rule.kind} phrase` : 'phrase'
+}
+
 function sectionName(rule: CueRule): string {
-  const kind = rule.kind ?? 'section'
+  const kind = countedName(rule)
   if (rule.which === 'every') return `every ${kind}`
   if (rule.which === 'last') return `the last ${kind}`
   return `the ${ORDINALS[rule.which.nth - 1] ?? `#${rule.which.nth}`} ${kind}`

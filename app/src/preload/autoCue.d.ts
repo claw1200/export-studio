@@ -15,6 +15,8 @@ export type { SectionKind }
 export interface CueRule {
   /** Null counts sections of every kind. */
   kind: SectionKind | null
+  /** Every phrase of the kind, or only those starting a run of it: a drop phrased in two counts once. */
+  counting: 'everySection' | 'runStarts'
   which: { nth: number } | 'last' | 'every'
   barsFromStart: number
   /** Cue again this many bars on, and on, until the section ends. */

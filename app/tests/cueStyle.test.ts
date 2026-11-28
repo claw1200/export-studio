@@ -9,6 +9,7 @@ type CueRule = import('../src/preload/autoCue').CueRule
 
 const rule = (fields: Partial<CueRule>): CueRule => ({
   kind: 'drop',
+  counting: 'runStarts',
   which: 'every',
   barsFromStart: 0,
   thenEvery: null,
@@ -23,6 +24,12 @@ describe('describeRule', () => {
       describeRule(rule({ kind: 'breakdown', which: 'last', barsFromStart: 8 })),
       '8 bars into the last breakdown'
     )
+  })
+
+  it('names single phrases apart from runs of a kind', () => {
+    assert.equal(describeRule(rule({ counting: 'everySection' })), 'At the start of every drop phrase')
+    assert.equal(describeRule(rule({ kind: null, counting: 'everySection' })), 'At the start of every phrase')
+    assert.equal(describeRule(rule({ kind: null })), 'At the start of every section')
   })
 
   it('says when a rule cues again through the section', () => {

@@ -6,7 +6,9 @@
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
-use es_analyse::cue_style::{CueRule, CuedTrack, HotCueSlot, HotCueStyle, Learning, MemoryCueStyle, Which};
+use es_analyse::cue_style::{
+    Counting, CueRule, CuedTrack, HotCueSlot, HotCueStyle, Learning, MemoryCueStyle, Which,
+};
 use es_analyse::structure::{segment, BeatFeatures, BeatIndex, Section, Tuning};
 use es_analyse::{decode_mono, SAMPLE_RATE};
 use rayon::prelude::*;
@@ -120,6 +122,10 @@ fn describe(rule: &CueRule) -> String {
         Which::Every => "every".to_owned(),
     };
     let kind = rule.kind.map_or("section", |kind| kind.name());
+    let kind = match rule.counting {
+        Counting::EverySection => kind.to_owned(),
+        Counting::RunStarts => format!("{kind} run"),
+    };
     let offset = match rule.bars_from_start {
         0 => "start".to_owned(),
         bars => format!("{bars:+} bars"),

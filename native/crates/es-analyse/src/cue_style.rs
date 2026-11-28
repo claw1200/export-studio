@@ -2,13 +2,14 @@
 //!
 //! A style is a list of rules, each a number of bars from the start of some section: "on every
 //! drop", "16 bars before the first drop", "on the second breakdown", "on every drop and every 16
-//! bars through it". Rules are tied to sections rather than to bar counts from the top, because no
-//! two tracks share a layout.
+//! bars through it", "wherever the kind of section changes". Rules are tied to sections rather
+//! than to bar counts from the top, because no two tracks share a layout.
 //!
 //! Learning is greedy. Every rule that could be written is tried on every cued track; the rule that
 //! most raises the F1 score of the kept rules' cues against the DJ's (balancing cues found against
-//! cues put where the DJ had none) is kept, and the search repeats until no rule raises it. Memory cues learn a set of rules. Hot cues learn one rule per pad, by the same
-//! search held to rules that give a single cue.
+//! cues put where the DJ had none) is kept, and the search repeats until no rule raises it. Memory
+//! cues learn a set of rules. Hot cues learn one rule per pad, by the same search held to rules
+//! that give a single cue.
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -39,11 +40,21 @@ pub enum Which {
     Every,
 }
 
+/// Whether a rule counts every section of its kind, or only those that start a run of the kind,
+/// so a drop phrased as two sections counts once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Counting {
+    EverySection,
+    RunStarts,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CueRule {
     /// `None` counts sections of every kind.
     pub kind: Option<SectionKind>,
+    pub counting: Counting,
     pub which: Which,
     pub bars_from_start: BarOffset,
     /// Cue again this many bars on, and on, until the section ends.
@@ -53,8 +64,16 @@ pub struct CueRule {
 impl CueRule {
     /// The beats this rule cues on a track with these sections and this many beats.
     pub fn place(&self, sections: &[Section], beat_count: usize) -> Vec<BeatIndex> {
-        let matching: Vec<&Section> =
-            sections.iter().filter(|section| self.kind.is_none_or(|kind| section.kind == kind)).collect();
+        let starts_a_run = |index: usize| index == 0 || sections[index - 1].kind != sections[index].kind;
+        let matching: Vec<&Section> = sections
+            .iter()
+            .enumerate()
+            .filter(|&(index, section)| {
+                self.kind.is_none_or(|kind| section.kind == kind)
+                    && (self.counting == Counting::EverySection || starts_a_run(index))
+            })
+            .map(|(_, section)| section)
+            .collect();
         let anchors: Vec<&Section> = match self.which {
             Which::Every => matching,
             Which::Last => matching.last().copied().into_iter().collect(),
@@ -113,12 +132,14 @@ fn every_rule() -> Vec<CueRule> {
     let kinds: Vec<Option<SectionKind>> = kinds.collect();
     let mut rules = Vec::new();
     for &kind in &kinds {
-        for &which in &whiches {
-            for &bars_from_start in &OFFSETS {
-                rules.push(CueRule { kind, which, bars_from_start, then_every: None });
-            }
-            for &bars in &REPEATS {
-                rules.push(CueRule { kind, which, bars_from_start: 0, then_every: Some(bars) });
+        for counting in [Counting::EverySection, Counting::RunStarts] {
+            for &which in &whiches {
+                for &bars_from_start in &OFFSETS {
+                    rules.push(CueRule { kind, counting, which, bars_from_start, then_every: None });
+                }
+                for &bars in &REPEATS {
+                    rules.push(CueRule { kind, counting, which, bars_from_start: 0, then_every: Some(bars) });
+                }
             }
         }
     }
@@ -176,11 +197,20 @@ fn learn_rules(
     kept
 }
 
-/// Where the rules put cues on one track, in the rules' order of value, skipping any too near a
+impl LearntRule {
+    /// The share of the cues it placed in training that the DJ had placed too.
+    fn precision(&self) -> f64 {
+        self.cues_found as f64 / (self.cues_found + self.cues_misplaced).max(1) as f64
+    }
+}
+
+/// Where the rules put cues on one track, the most precise rules' first, skipping any too near a
 /// cue already placed, at most `limit` of them.
-fn place_all(rules: &[CueRule], sections: &[Section], beat_count: usize, limit: usize) -> Vec<BeatIndex> {
+fn place_all(rules: &[LearntRule], sections: &[Section], beat_count: usize, limit: usize) -> Vec<BeatIndex> {
+    let mut by_precision: Vec<&LearntRule> = rules.iter().collect();
+    by_precision.sort_by(|a, b| b.precision().total_cmp(&a.precision()));
     let mut placed: Vec<BeatIndex> = Vec::new();
-    for beat in rules.iter().flat_map(|rule| rule.place(sections, beat_count)) {
+    for beat in by_precision.iter().flat_map(|learnt| learnt.rule.place(sections, beat_count)) {
         if placed.len() < limit && placed.iter().all(|&other| other.abs_diff(beat) >= MIN_GAP_BEATS) {
             placed.push(beat);
         }
@@ -201,8 +231,7 @@ impl MemoryCueStyle {
     }
 
     pub fn place(&self, sections: &[Section], beat_count: usize, limit: usize) -> Vec<BeatIndex> {
-        let rules: Vec<CueRule> = self.rules.iter().map(|learnt| learnt.rule).collect();
-        place_all(&rules, sections, beat_count, limit)
+        place_all(&self.rules, sections, beat_count, limit)
     }
 }
 
@@ -335,7 +364,13 @@ mod tests {
     #[test]
     fn rules_place_cues_relative_to_their_sections() {
         let sections = track(128, 448);
-        let rule = |kind, which, bars_from_start| CueRule { kind, which, bars_from_start, then_every: None };
+        let rule = |kind, which, bars_from_start| CueRule {
+            kind,
+            counting: Counting::EverySection,
+            which,
+            bars_from_start,
+            then_every: None,
+        };
         assert_eq!(rule(Some(SectionKind::Drop), Which::Every, 0).place(&sections, 1000), [128, 448]);
         assert_eq!(rule(Some(SectionKind::Drop), Which::Nth(2), -16).place(&sections, 1000), [384]);
         assert_eq!(rule(Some(SectionKind::Build), Which::Last, 0).place(&sections, 1000), [416]);
@@ -396,7 +431,60 @@ mod tests {
     #[test]
     fn cues_too_near_one_already_placed_are_left_out() {
         let sections = vec![section(0, SectionKind::Intro), section(2, SectionKind::Drop)];
-        let every_start = CueRule { kind: None, which: Which::Every, bars_from_start: 0, then_every: None };
-        assert_eq!(place_all(&[every_start], &sections, 100, 10), [0]);
+        let every_start = CueRule {
+            kind: None,
+            counting: Counting::EverySection,
+            which: Which::Every,
+            bars_from_start: 0,
+            then_every: None,
+        };
+        let learnt = LearntRule { rule: every_start, cues_found: 1, cues_misplaced: 0 };
+        assert_eq!(place_all(&[learnt], &sections, 100, 10), [0]);
+    }
+
+    #[test]
+    fn counting_run_starts_takes_a_drop_phrased_as_two_sections_once() {
+        let sections = vec![
+            section(0, SectionKind::Intro),
+            section(64, SectionKind::Drop),
+            section(128, SectionKind::Drop),
+            section(192, SectionKind::Breakdown),
+            section(256, SectionKind::Drop),
+        ];
+        let second_drop = |counting| CueRule {
+            kind: Some(SectionKind::Drop),
+            counting,
+            which: Which::Nth(2),
+            bars_from_start: 0,
+            then_every: None,
+        };
+        assert_eq!(second_drop(Counting::EverySection).place(&sections, 1000), [128]);
+        assert_eq!(second_drop(Counting::RunStarts).place(&sections, 1000), [256]);
+        let every_change = CueRule {
+            kind: None,
+            counting: Counting::RunStarts,
+            which: Which::Every,
+            bars_from_start: 0,
+            then_every: None,
+        };
+        assert_eq!(every_change.place(&sections, 1000), [0, 64, 192, 256]);
+    }
+
+    #[test]
+    fn over_the_limit_the_most_precise_rules_cues_are_kept() {
+        let sections =
+            vec![section(0, SectionKind::Intro), section(64, SectionKind::Drop), section(128, SectionKind::Outro)];
+        let at = |kind| CueRule {
+            kind: Some(kind),
+            counting: Counting::EverySection,
+            which: Which::Every,
+            bars_from_start: 0,
+            then_every: None,
+        };
+        let rules = [
+            LearntRule { rule: at(SectionKind::Intro), cues_found: 1, cues_misplaced: 3 },
+            LearntRule { rule: at(SectionKind::Outro), cues_found: 3, cues_misplaced: 1 },
+        ];
+        assert_eq!(place_all(&rules, &sections, 1000, 1), [128]);
     }
 }
