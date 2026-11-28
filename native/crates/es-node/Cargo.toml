@@ -11,6 +11,7 @@ crate-type = ["cdylib"]
 es-deck.workspace = true
 es-wave.workspace = true
 es-analyse.workspace = true
+rayon.workspace = true
 rb-library.workspace = true
 es-index.workspace = true
 es-engine.workspace = true

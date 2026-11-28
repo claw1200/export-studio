@@ -51,7 +51,7 @@
     onconvert: (tracks: Track[], preset: ConvertPreset) => void
   } = $props()
 
-  const { library, decks, keybinds, analysis } = getApp()
+  const { library, decks, keybinds, analysis, autoCue } = getApp()
   /** Tracks loaded on a deck in the current mode, and whether any deck holding each is playing it. */
   const onDeck = $derived.by(() => {
     const tracks: Record<string, boolean> = {}
@@ -424,6 +424,7 @@
               autoRelocate: onautorelocate,
               remove: onremove,
               analyse: onanalyse,
+              autoCue: (tracks, sort) => autoCue.run(tracks, sort),
               convert: onconvert,
               exportZip,
               shortcut

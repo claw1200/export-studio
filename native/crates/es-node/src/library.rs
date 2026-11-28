@@ -177,6 +177,7 @@ enum Op {
     MediaResolve { kind: String, id: String, size: String },
     CueSetHot(String, i64, i64, Option<i64>),
     CueAddMemory(String, i64, Option<i64>),
+    CuePlaceAuto { id: String, hot: bool, cues: Vec<rb_library::AutoCue> },
     CueDelete(String, String),
     CueSetColor(String, String, Option<i64>),
     TrackUpdate(Vec<String>, String, bool),
@@ -222,6 +223,7 @@ impl Run {
             Op::BackupCreate => "backup.create",
             Op::CueSetHot(..) => "cue.setHot",
             Op::CueAddMemory(..) => "cue.addMemory",
+            Op::CuePlaceAuto { .. } => "cue.placeAuto",
             Op::CueDelete(_, _) => "cue.delete",
             Op::CueSetColor(_, _, _) => "cue.setColor",
             Op::TrackDetail(_) => "track.detail",
@@ -506,6 +508,9 @@ impl Run {
             Op::CueAddMemory(id, ms, end_ms) => {
                 return json_of(&service.cue_add_memory(id, *ms, *end_ms).map_err(failure)?);
             }
+            Op::CuePlaceAuto { id, hot, cues } => {
+                return json_of(&service.cue_place_auto(id, *hot, cues).map_err(failure)?);
+            }
             Op::CueDelete(id, cue_id) => return json_of(&service.cue_delete(id, cue_id).map_err(failure)?),
             Op::CueSetColor(id, cue_id, color) => {
                 return json_of(&service.cue_set_color(id, cue_id, *color).map_err(failure)?);
@@ -698,6 +703,14 @@ impl RekordboxLibrary {
     #[napi(ts_return_type = "Promise<unknown>")]
     pub fn cue_add_memory(&self, id: String, ms: i64, end_ms: Option<i64>) -> AsyncTask<Run> {
         self.run(Op::CueAddMemory(id, ms, end_ms))
+    }
+
+    /// Replace the track's automatic cues: memory cues, or hot cues with `hot`. Each cue is a kind
+    /// (0 for memory, otherwise the hot cue's slot) and a start in ms, at the same index.
+    #[napi(ts_return_type = "Promise<unknown>")]
+    pub fn cue_place_auto(&self, id: String, hot: bool, kinds: Vec<i64>, starts_ms: Vec<i64>) -> AsyncTask<Run> {
+        let cues = kinds.into_iter().zip(starts_ms).map(|(kind, msec)| rb_library::AutoCue { kind, msec }).collect();
+        self.run(Op::CuePlaceAuto { id, hot, cues })
     }
 
     #[napi(ts_return_type = "Promise<unknown>")]

@@ -464,6 +464,17 @@ impl LibraryService {
         self.cues(id)
     }
 
+    /// Replace the track's automatic memory or hot cues with `cues`, leaving the DJ's own.
+    pub fn cue_place_auto(
+        &mut self,
+        id: &str,
+        hot: bool,
+        cues: &[rb_library::AutoCue],
+    ) -> Result<Vec<es_index::detail::Cue>> {
+        self.edit(|tx| tx.replace_auto_cues(id, hot, cues))?;
+        self.cues(id)
+    }
+
     pub fn cue_delete(&mut self, id: &str, cue_id: &str) -> Result<Vec<es_index::detail::Cue>> {
         self.edit(|tx| tx.delete_cue(id, cue_id))?;
         self.cues(id)

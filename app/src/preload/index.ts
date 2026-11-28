@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AudioApi, DeckEvent, Tick } from './audio'
 import type { AnalysisJob, AnalysisProgress, MenuCommand } from './analysis'
+import type { AutoCueProgress, AutoCueRequest, CueSort } from './autoCue'
 import type { EngineCallArgs } from './engine'
 import type { Update } from '../shared/updates'
 import type { ZipProgress, ZipResult, ZipSource } from '../shared/zip'
@@ -72,6 +73,22 @@ const api = {
 
   onAnalysis(listener: (progress: AnalysisProgress) => void): () => void {
     return subscribe<AnalysisProgress>('analysis:progress', listener)
+  },
+
+  autoCue(request: AutoCueRequest): Promise<void> {
+    return ipcRenderer.invoke('autoCue:run', request)
+  },
+
+  learnCueStyle(paletteIds: string[], sort: CueSort): Promise<string> {
+    return ipcRenderer.invoke('autoCue:learn', paletteIds, sort)
+  },
+
+  cancelAutoCue(): Promise<void> {
+    return ipcRenderer.invoke('autoCue:cancel')
+  },
+
+  onAutoCue(listener: (progress: AutoCueProgress) => void): () => void {
+    return subscribe<AutoCueProgress>('autoCue:progress', listener)
   },
 
   loadSettings(): { exists: boolean; values: Record<string, string> } {

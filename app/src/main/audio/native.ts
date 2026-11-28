@@ -102,6 +102,19 @@ export interface NativeTrackAnalysis {
   sections: { firstBeat: number; kind: string }[]
 }
 
+export interface NativeCuedTrack {
+  path: string
+  grid: NativeGrid
+  /** `kind` is 0 for a memory cue, otherwise the hot cue's slot as rekordbox numbers it. */
+  cues: { kind: number; startMs: number }[]
+}
+
+export interface NativePlacedCue {
+  /** 0 for a memory cue, otherwise the hot cue's slot as rekordbox numbers it. */
+  kind: number
+  startMs: number
+}
+
 export interface NativeLibrary {
   open(path?: string | null): Promise<unknown>
   reload(): Promise<unknown>
@@ -117,6 +130,7 @@ export interface NativeLibrary {
   mediaResolve(kind: string, id: string, size: string): Promise<unknown>
   cueSetHot(id: string, kind: number, ms: number, endMs: number | null): Promise<unknown>
   cueAddMemory(id: string, ms: number, endMs: number | null): Promise<unknown>
+  cuePlaceAuto(id: string, hot: boolean, kinds: number[], startsMs: number[]): Promise<unknown>
   cueDelete(id: string, cueId: string): Promise<unknown>
   cueSetColor(id: string, cueId: string, colorIndex: number | null): Promise<unknown>
   onEvent(callback: (event: string, data: string) => void): void
@@ -175,6 +189,9 @@ export interface NativeModule {
   RekordboxLibrary: new () => NativeLibrary
   analyse(path: string, bands: boolean, quality: number): Promise<NativeWave | null>
   analyseTrack(path: string, options: NativeTrackAnalysisOptions): Promise<NativeTrackAnalysis>
+  /** A cue style, as JSON for `placeCues`, learnt from the tracks' memory cues or, with `hot`, hot cues. */
+  learnCueStyle(tracks: NativeCuedTrack[], hot: boolean): Promise<string>
+  placeCues(path: string, grid: NativeGrid, style: string): Promise<NativePlacedCue[]>
 }
 
 /** Built by `npm run build:native` into resources/, which electron-builder unpacks from the asar. */

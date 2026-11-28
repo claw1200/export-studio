@@ -355,3 +355,4 @@ export type Source =
   | { type: 'tag'; id: string }
   | { type: 'device'; volumeId: string; playlistId: string | null; historyId?: string }
   | { type: 'view'; id: string }
+  | { type: 'cuePalette' }

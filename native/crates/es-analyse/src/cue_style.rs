@@ -10,15 +10,19 @@
 //! cues put where the DJ had none) is kept, and the search repeats until no rule raises it. Memory cues learn a set of rules. Hot cues learn one rule per pad, by the same
 //! search held to rules that give a single cue.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
+
+use serde::{Deserialize, Serialize};
 
 use crate::structure::{BeatIndex, Section, SectionKind};
 
 pub type BarOffset = i32;
 pub type Bars = u16;
+/// A hot cue's pad, as rekordbox numbers it in a cue's kind.
 pub type HotCueSlot = u8;
 
 const BEATS_PER_BAR: i64 = 4;
+pub const MEMORY_CUE_LIMIT: usize = 10;
 const OFFSETS: [BarOffset; 9] = [-32, -16, -8, -4, 0, 4, 8, 16, 32];
 const REPEATS: [Bars; 3] = [8, 16, 32];
 const LATEST_OCCURRENCE: u8 = 4;
@@ -26,7 +30,8 @@ const LATEST_OCCURRENCE: u8 = 4;
 const MIN_GAP_BEATS: usize = 4;
 
 /// Which of the sections of a kind a rule counts from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Which {
     /// 1-based.
     Nth(u8),
@@ -34,7 +39,8 @@ pub enum Which {
     Every,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CueRule {
     /// `None` counts sections of every kind.
     pub kind: Option<SectionKind>,
@@ -93,7 +99,8 @@ impl Default for Learning {
 }
 
 /// A rule kept by learning, with how often it found the DJ's cues.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LearntRule {
     pub rule: CueRule,
     pub cues_found: usize,
@@ -182,7 +189,8 @@ fn place_all(rules: &[CueRule], sections: &[Section], beat_count: usize, limit: 
     placed
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MemoryCueStyle {
     pub rules: Vec<LearntRule>,
 }
@@ -198,7 +206,8 @@ impl MemoryCueStyle {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct HotCueStyle {
     pub pads: Vec<(HotCueSlot, LearntRule)>,
 }
@@ -227,6 +236,69 @@ impl HotCueStyle {
             }
         }
         placed
+    }
+}
+
+/// A cued track as a style learns from it: its sections, how many beats its grid has, and each
+/// cue's pad (`None` for a memory cue) and beat.
+pub struct TrainingTrack {
+    pub sections: Vec<Section>,
+    pub beat_count: usize,
+    pub cues: Vec<(Option<HotCueSlot>, BeatIndex)>,
+}
+
+impl TrainingTrack {
+    fn cued(&self, cues: HashSet<BeatIndex>) -> CuedTrack {
+        CuedTrack { sections: self.sections.clone(), beat_count: self.beat_count, cues }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", tag = "cues")]
+pub enum CueStyle {
+    Memory(MemoryCueStyle),
+    Hot(HotCueStyle),
+}
+
+impl CueStyle {
+    /// A style for memory cues, or for hot cues, learnt from the tracks that have cues of that sort.
+    pub fn learn(tracks: &[TrainingTrack], hot: bool, learning: &Learning) -> Self {
+        if !hot {
+            let memory: Vec<CuedTrack> = tracks
+                .iter()
+                .map(|track| track.cued(track.cues.iter().filter(|(pad, _)| pad.is_none()).map(|&(_, b)| b).collect()))
+                .filter(|cued| !cued.cues.is_empty())
+                .collect();
+            return Self::Memory(MemoryCueStyle::learn(&memory, learning));
+        }
+        let pads: BTreeSet<HotCueSlot> =
+            tracks.iter().flat_map(|track| track.cues.iter().filter_map(|&(pad, _)| pad)).collect();
+        let by_pad: Vec<(HotCueSlot, Vec<CuedTrack>)> = pads
+            .into_iter()
+            .map(|pad| {
+                let cued = tracks
+                    .iter()
+                    .filter_map(|track| {
+                        let beat = track.cues.iter().find(|(p, _)| *p == Some(pad)).map(|&(_, beat)| beat)?;
+                        Some(track.cued(HashSet::from([beat])))
+                    })
+                    .collect();
+                (pad, cued)
+            })
+            .collect();
+        Self::Hot(HotCueStyle::learn(&by_pad, learning))
+    }
+
+    /// The cues the style places on a track, each with its pad (`None` for a memory cue).
+    pub fn place(&self, sections: &[Section], beat_count: usize) -> Vec<(Option<HotCueSlot>, BeatIndex)> {
+        match self {
+            Self::Memory(style) => {
+                style.place(sections, beat_count, MEMORY_CUE_LIMIT).into_iter().map(|beat| (None, beat)).collect()
+            }
+            Self::Hot(style) => {
+                style.place(sections, beat_count).into_iter().map(|(pad, beat)| (Some(pad), beat)).collect()
+            }
+        }
     }
 }
 
@@ -301,6 +373,24 @@ mod tests {
             &Learning::default(),
         );
         assert_eq!(style.place(&track(160, 544), 1000), [(1, 0), (2, 160), (3, 512)]);
+    }
+
+    #[test]
+    fn a_style_learns_from_the_cues_of_its_sort_and_survives_a_round_trip() {
+        let training: Vec<TrainingTrack> = [(128, 448), (192, 512), (64, 384)]
+            .into_iter()
+            .map(|(a, b)| {
+                let sections = track(a, b);
+                let cues = vec![(None, a), (None, b), (Some(1), 0), (Some(3), a)];
+                TrainingTrack { sections, beat_count: 1000, cues }
+            })
+            .collect();
+        let memory = CueStyle::learn(&training, false, &Learning::default());
+        let hot = CueStyle::learn(&training, true, &Learning::default());
+        assert_eq!(memory.place(&track(160, 544), 1000), [(None, 160), (None, 544)]);
+        assert_eq!(hot.place(&track(160, 544), 1000), [(Some(1), 0), (Some(3), 160)]);
+        let json = serde_json::to_string(&hot).unwrap();
+        assert_eq!(serde_json::from_str::<CueStyle>(&json).unwrap(), hot);
     }
 
     #[test]

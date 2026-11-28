@@ -34,16 +34,7 @@ pub fn survey_grid(entry: &Value) -> Vec<Beat> {
         .collect()
 }
 
-pub fn nearest_beat(beats: &[Beat], ms: f64, tolerance_ms: f64) -> Option<BeatIndex> {
-    let after = beats.partition_point(|beat| f64::from(beat.time_ms) < ms);
-    let distance = |index: usize| (f64::from(beats[index].time_ms) - ms).abs();
-    [after.checked_sub(1), Some(after)]
-        .into_iter()
-        .flatten()
-        .filter(|&index| index < beats.len())
-        .min_by(|&a, &b| distance(a).total_cmp(&distance(b)))
-        .filter(|&index| distance(index) <= tolerance_ms)
-}
+pub use es_analyse::nearest_beat;
 
 /// Placed beats against the DJ's cues: on the very beat, or a near miss within a couple of bars.
 #[derive(Default, Clone, Copy)]

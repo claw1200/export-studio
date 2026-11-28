@@ -1,4 +1,5 @@
 import type { AnalysisJob, AnalysisProgress, MenuCommand } from './analysis'
+import type { AutoCueProgress, AutoCueRequest, CueSort } from './autoCue'
 import type { AudioApi } from './audio'
 import type { EngineCallArgs } from './engine'
 import type { Update } from '../shared/updates'
@@ -28,6 +29,12 @@ export interface Api {
   analyse(jobs: AnalysisJob[], concurrency: number): Promise<void>
   cancelAnalysis(): Promise<void>
   onAnalysis(listener: (progress: AnalysisProgress) => void): () => void
+  /** Learns a cue style from the palette's tracks and places cues with it, marked automatic. */
+  autoCue(request: AutoCueRequest): Promise<void>
+  /** The style, as JSON, the palette's tracks teach for cues of `sort`. */
+  learnCueStyle(paletteIds: string[], sort: CueSort): Promise<string>
+  cancelAutoCue(): Promise<void>
+  onAutoCue(listener: (progress: AutoCueProgress) => void): () => void
   /** Preferences already on disk. `exists` is false until the file has been written. */
   loadSettings(): { exists: boolean; values: Record<string, string> }
   writeSetting(key: string, value: string): void

@@ -11,6 +11,8 @@
 //! little. A section of an odd length is taken when the music clearly changes there, and every
 //! section after it follows on from it rather than from a grid fixed for the whole track.
 
+use serde::{Deserialize, Serialize};
+
 use crate::downbeat::{self, BANDS};
 use crate::{onset, spectrum, Beat, KICK_HZ, ONSET_FRAME, ONSET_HOP};
 
@@ -32,7 +34,8 @@ const FLAT_SPREAD: f64 = 1e-9;
 const QUIET_PERCENTILE: f64 = 0.1;
 const LOUD_PERCENTILE: f64 = 0.95;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum SectionKind {
     Intro,
     Build,
@@ -146,6 +149,11 @@ impl BeatFeatures {
     pub fn beats(&self) -> Beats {
         self.on_downbeat.len()
     }
+}
+
+/// The sections of `mono` on `grid`, with the default tuning.
+pub fn sections_on(mono: &[f32], sample_rate: f64, grid: &[Beat]) -> Vec<Section> {
+    segment(&BeatFeatures::measure(mono, sample_rate, grid), &Tuning::default())
 }
 
 pub fn segment(features: &BeatFeatures, tuning: &Tuning) -> Vec<Section> {

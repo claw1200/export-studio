@@ -1,6 +1,7 @@
 import { api } from './api'
 import { BROWSER_ROW_HEIGHT_KEY, clampRowHeight, readRowHeight, ROW_HEIGHT_DEFAULT } from './browserColumns'
 import { browserPreviews } from './browserPreview.svelte'
+import { CuePalette } from './cuePalette.svelte'
 import { clearDetailCache } from './deck/session.svelte'
 import { clearWaveCache } from './deck/waves.svelte'
 import { cueStats, newestFirst, type SortKey, sortTracks, type TrackSort } from './library/sort'
@@ -117,6 +118,7 @@ export class Library {
   deviceHistories = $state.raw<Record<string, TreeItem[]>>({})
   deviceTracks = $state.raw<Track[]>([])
   views = $state.raw<View[]>(loadViews())
+  readonly cuePalette = new CuePalette()
   playlistMembers = $state.raw<ReadonlySet<string>>(new Set())
   /** Track ids of each normal playlist, filled on demand by `loadPlaylistContents`. */
   playlistContents = $state.raw<ReadonlyMap<string, ReadonlySet<string>>>(new Map())
@@ -256,14 +258,19 @@ export class Library {
     if (src.type === 'device') return this.deviceTracks
     if (src.type === 'tag') return this.tracks.filter((t) => t.myTags.includes(src.id))
     if (src.type === 'view') return this.viewTracks(src.id)
-    if (!this.sourceIds) return []
+    if (src.type === 'cuePalette') return this.tracksOf(this.cuePalette.ids)
+    return this.sourceIds ? this.tracksOf(this.sourceIds) : []
+  })
+
+  /** The collection's tracks with these ids, in their order, leaving out any it doesn't hold. */
+  tracksOf(ids: readonly string[]): Track[] {
     const out: Track[] = []
-    for (const id of this.sourceIds) {
-      const t = this.byId.get(id)
-      if (t) out.push(t)
+    for (const id of ids) {
+      const track = this.byId.get(id)
+      if (track) out.push(track)
     }
     return out
-  })
+  }
 
   sourceTracks = $derived(this.allSourceTracks.filter((track) => this.shown(track)))
 
@@ -302,6 +309,7 @@ export class Library {
   sourceTitle = $derived.by(() => {
     const src = this.source
     if (src.type === 'collection') return 'Collection'
+    if (src.type === 'cuePalette') return 'Cue Palette'
     if (src.type === 'device') {
       const volume = this.devices.find((item) => item.id === src.volumeId)
       if (src.historyId) {
@@ -769,6 +777,13 @@ export class Library {
       .map((track) => ({ path: track.path, folders }))
   }
 
+  /** Every track in a playlist, or in the playlists under a folder, once each. */
+  async playlistNodeTracks(node: TreeNode): Promise<Track[]> {
+    if (node.kind !== 'folder') return this.tracksOf(await api.playlistTracks(node.id))
+    const nested = await Promise.all(node.children.map((child) => this.playlistNodeTracks(child)))
+    return [...new Map(nested.flat().map((track) => [track.id, track])).values()]
+  }
+
   private async playlistZipSources(node: TreeNode, folders: string[]): Promise<ZipSource[]> {
     if (node.kind !== 'folder') {
       const ids = await api.playlistTracks(node.id)
@@ -1148,7 +1163,7 @@ export class Library {
       this.selection = this.selectedId ? new Set([this.selectedId]) : new Set()
     }
     this.source = source
-    if (source.type === 'collection' || source.type === 'tag') {
+    if (source.type === 'collection' || source.type === 'tag' || source.type === 'cuePalette') {
       this.sourceIds = null
       this.deviceTracks = []
       this.fileEntries = []
@@ -1396,7 +1411,7 @@ export class Library {
   isSource(source: Source): boolean {
     const cur = this.source
     if (cur.type !== source.type) return false
-    if (cur.type === 'collection') return true
+    if (cur.type === 'collection' || cur.type === 'cuePalette') return true
     if (cur.type === 'device' && source.type === 'device') {
       return (
         cur.volumeId === source.volumeId &&
@@ -1404,6 +1419,6 @@ export class Library {
         (cur.historyId ?? null) === (source.historyId ?? null)
       )
     }
-    return source.type !== 'collection' && source.type !== 'device' && 'id' in cur && cur.id === source.id
+    return 'id' in source && 'id' in cur && cur.id === source.id
   }
 }

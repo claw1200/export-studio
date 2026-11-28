@@ -6,6 +6,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+pub mod cue_style;
 mod library;
 mod usb;
 mod usb_settings;
@@ -383,6 +384,21 @@ pub struct GridJs {
     pub bpms: Vec<f64>,
 }
 
+impl GridJs {
+    fn beats(&self) -> Vec<es_analyse::Beat> {
+        self.times
+            .iter()
+            .zip(&self.beats)
+            .zip(&self.bpms)
+            .map(|((&time_ms, &number), &bpm)| es_analyse::Beat {
+                number: u8::try_from(number).unwrap_or(0),
+                tempo_x100: (bpm * 100.0).round().clamp(0.0, f64::from(u16::MAX)) as u16,
+                time_ms,
+            })
+            .collect()
+    }
+}
+
 #[napi(object)]
 pub struct TrackAnalysisOptionsJs {
     pub grid: bool,
@@ -469,18 +485,7 @@ pub fn analyse_track(path: String, options: TrackAnalysisOptionsJs) -> AsyncTask
             grid: options.grid,
             key: options.key,
             sections: options.sections,
-            kept_grid: options.kept_grid.map(|grid| {
-                grid.times
-                    .iter()
-                    .zip(&grid.beats)
-                    .zip(&grid.bpms)
-                    .map(|((&time_ms, &number), &bpm)| es_analyse::Beat {
-                        number: u8::try_from(number).unwrap_or(0),
-                        tempo_x100: (bpm * 100.0).round().clamp(0.0, f64::from(u16::MAX)) as u16,
-                        time_ms,
-                    })
-                    .collect()
-            }),
+            kept_grid: options.kept_grid.as_ref().map(GridJs::beats),
             tempo: es_analyse::TempoOptions {
                 min_bpm: options.min_bpm,
                 max_bpm: options.max_bpm.max(options.min_bpm + 1.0),

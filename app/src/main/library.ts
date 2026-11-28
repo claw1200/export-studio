@@ -71,6 +71,13 @@ const WRITES: CommandHandlers = {
   'cue.setHot': (lib, p) =>
     lib.cueSetHot(text(p?.id), Number(p?.kind), Number(p?.ms), p?.endMs == null ? null : Number(p.endMs)),
   'cue.addMemory': (lib, p) => lib.cueAddMemory(text(p?.id), Number(p?.ms), p?.endMs == null ? null : Number(p.endMs)),
+  'cue.placeAuto': (lib, p) =>
+    lib.cuePlaceAuto(
+      text(p?.id),
+      Boolean(p?.hot),
+      ((p?.kinds as unknown[]) ?? []).map(Number),
+      ((p?.startsMs as unknown[]) ?? []).map(Number)
+    ),
   'cue.delete': (lib, p) => lib.cueDelete(text(p?.id), text(p?.cueId)),
   'cue.setColor': (lib, p) =>
     lib.cueSetColor(text(p?.id), text(p?.cueId), p?.colorIndex == null ? null : Number(p.colorIndex)),

@@ -66,6 +66,18 @@ pub struct Analysis {
     pub sections: Vec<structure::Section>,
 }
 
+/// The beat of `grid` nearest `ms`, if one is within `tolerance_ms` of it.
+pub fn nearest_beat(grid: &[Beat], ms: f64, tolerance_ms: f64) -> Option<usize> {
+    let after = grid.partition_point(|beat| f64::from(beat.time_ms) < ms);
+    let distance = |index: usize| (f64::from(grid[index].time_ms) - ms).abs();
+    [after.checked_sub(1), Some(after)]
+        .into_iter()
+        .flatten()
+        .filter(|&index| index < grid.len())
+        .min_by(|&a, &b| distance(a).total_cmp(&distance(b)))
+        .filter(|&index| distance(index) <= tolerance_ms)
+}
+
 /// Decodes `path` through the deck's decoder at [`SAMPLE_RATE`], mixed to mono.
 pub fn decode_mono(path: &Path) -> Result<Vec<f32>, DecodeError> {
     let mut streamer = Streamer::open(path, SAMPLE_RATE)?;
@@ -121,7 +133,7 @@ fn recheck_downbeats_and_find_sections(
         }
     };
     if let Some(kept) = options.kept_grid.as_deref().filter(|kept| !kept.is_empty()) {
-        return segment(&structure::BeatFeatures::measure(mono, sample_rate, kept));
+        return if options.sections { structure::sections_on(mono, sample_rate, kept) } else { Vec::new() };
     }
     if detected.is_empty() {
         return Vec::new();
