@@ -15,8 +15,22 @@ export function loadDetail(id: string): Promise<DetailEntry> {
   return entry
 }
 
+const forgotten = $state({ count: 0 })
+
 export function clearDetailCache(): void {
   detailCache.clear()
+}
+
+/** Drops a track's cached detail after it changes in the library, so the next load reads it afresh. */
+export function forgetDetail(id: string): void {
+  detailCache.delete(id)
+  forgotten.count++
+}
+
+/** `loadDetail`, loaded again by a reactive reader whenever a track's detail is forgotten. */
+export function watchDetail(id: string): Promise<DetailEntry> {
+  void forgotten.count
+  return loadDetail(id)
 }
 
 /** The track on the deck and its library detail: cues, beatgrid and the analysed waveform. */
@@ -77,7 +91,7 @@ export class TrackSession {
     const id = this.track?.id
     if (!id || this.track?.collected === false) return
     const token = this.token
-    clearDetailCache()
+    forgetDetail(id)
     try {
       const { detail, waveform } = await loadDetail(id)
       if (token !== this.token || this.track?.id !== id) return

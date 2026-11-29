@@ -13,7 +13,7 @@
     keyColor,
     TRACK_COLORS
   } from '$lib/format'
-  import { loadDetail } from '$lib/deck/session.svelte'
+  import { watchDetail } from '$lib/deck/session.svelte'
   import type { Cue, EditableField, Track, TrackDetail } from '$lib/types'
   import EditableText from './EditableText.svelte'
   import RatingStars from './RatingStars.svelte'
@@ -38,7 +38,7 @@
   )
   const MAX_NUMBER = 9999
 
-  const detailPromise = $derived(track && !loose ? loadDetail(track.id).then((d) => d.detail) : null)
+  const detailPromise = $derived(track && !loose ? watchDetail(track.id).then((d) => d.detail) : null)
 
   type Row = { label: string; value: string; field?: EditableField; numeric?: boolean }
 

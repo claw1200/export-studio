@@ -1,6 +1,7 @@
 import { ENGINE_DECKS } from '../../../shared/engine'
 import { Audition } from './audition.svelte'
 import { Output } from './deck/output.svelte'
+import { forgetDetail } from './deck/session.svelte'
 import { DeckPrefs } from './deck/prefs.svelte'
 import { pathKey } from './library/views'
 import { Listeners } from './listeners'
@@ -70,8 +71,9 @@ export class Decks {
     return this.players.filter((player) => player.track?.id === trackId)
   }
 
-  /** Reloads the cues, grid and phrases of every deck holding the track, after they change elsewhere. */
+  /** Reloads the cues, grid and phrases of the track, on every deck holding it and the next to load it. */
   refreshTrack(trackId: string): void {
+    forgetDetail(trackId)
     for (const player of this.withTrack(trackId)) void player.refreshDetail()
   }
 
