@@ -6,7 +6,9 @@
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
-use es_analyse::cue_style::{Counting, CueRule, CuedTrack, HotCueSlot, HotCueStyle, Learning, MemoryCueStyle, Which};
+use es_analyse::cue_style::{
+    Counting, CueRule, CuedTrack, HotCueSlot, HotCueStyle, Learning, MemoryCueStyle, Which, MEMORY_CUE_LIMIT,
+};
 use es_analyse::structure::{segment, BeatFeatures, BeatIndex, Section, Tuning};
 use es_analyse::{decode_mono, SAMPLE_RATE};
 use rayon::prelude::*;
@@ -17,7 +19,6 @@ mod survey;
 use survey::{nearest_beat, survey_grid, Score, BEATS_PER_BAR, SURVEY_ON_BEAT_MS};
 
 const FOLDS: usize = 10;
-const MEMORY_CUE_LIMIT: usize = 10;
 
 struct Track {
     sections: Vec<Section>,
@@ -41,10 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("measured {} of {} tracks, {} with memory cues\n", tracks.len(), survey.len(), memory.len());
 
     report_baselines(&memory);
-    for least_track_share in [0.02, 0.05, 0.1, 0.2] {
-        let score = cross_validate(&memory, &Learning { least_track_share });
-        println!("{}", score.line(&format!("learnt, rules on {}%+ of tracks", least_track_share * 100.0)));
-    }
+    println!("{}", cross_validate(&memory).line("learnt"));
     report_style(&memory);
     report_missed(&memory);
     report_hot_cues(&tracks);
@@ -91,7 +89,7 @@ fn report_baselines(tracks: &[&Track]) {
     println!("{}", every_16_bars.line("a cue every 16 bars"));
 }
 
-fn cross_validate(tracks: &[&Track], learning: &Learning) -> Score {
+fn cross_validate(tracks: &[&Track]) -> Score {
     let scores: Vec<Score> = (0..FOLDS)
         .into_par_iter()
         .map(|fold| {
@@ -101,10 +99,10 @@ fn cross_validate(tracks: &[&Track], learning: &Learning) -> Score {
                 .filter(|(index, _)| index % FOLDS != fold)
                 .map(|(_, track)| track.cued(track.memory_cues.clone()))
                 .collect();
-            let style = MemoryCueStyle::learn(&training, learning);
+            let style = MemoryCueStyle::learn(&training);
             let mut score = Score::default();
             for track in tracks.iter().enumerate().filter(|(index, _)| index % FOLDS == fold).map(|(_, track)| track) {
-                let placed = style.place(&track.sections, track.beat_count, MEMORY_CUE_LIMIT);
+                let placed = style.place(&track.sections, MEMORY_CUE_LIMIT);
                 score.add(&track.memory_cues, &placed.into_iter().collect());
             }
             score
@@ -134,15 +132,10 @@ fn describe(rule: &CueRule) -> String {
 
 fn report_style(tracks: &[&Track]) {
     let training: Vec<CuedTrack> = tracks.iter().map(|track| track.cued(track.memory_cues.clone())).collect();
-    let style = MemoryCueStyle::learn(&training, &Learning::default());
-    println!("\nmemory cue style learnt from all {} tracks:", tracks.len());
-    for learnt in &style.rules {
-        println!(
-            "  {:<32} finds {:>4} cues, misplaces {:>4}",
-            describe(&learnt.rule),
-            learnt.cues_found,
-            learnt.cues_misplaced
-        );
+    let style = MemoryCueStyle::learn(&training);
+    println!("\nmemory cue style learnt from all {} tracks, cueing from {:.0}%:", tracks.len(), 100.0 * style.cue_line);
+    for learnt in &style.starts {
+        println!("  {:>4.0}%  {:>4} of {:<4}  {}", 100.0 * learnt.likelihood, learnt.cued, learnt.seen, learnt.start);
     }
 }
 
@@ -150,12 +143,11 @@ fn report_style(tracks: &[&Track]) {
 /// holds them and how long that section is.
 fn report_missed(tracks: &[&Track]) {
     let training: Vec<CuedTrack> = tracks.iter().map(|track| track.cued(track.memory_cues.clone())).collect();
-    let style = MemoryCueStyle::learn(&training, &Learning::default());
+    let style = MemoryCueStyle::learn(&training);
     let mut into: BTreeMap<String, usize> = BTreeMap::new();
     let mut missed = 0;
     for track in tracks {
-        let placed: HashSet<BeatIndex> =
-            style.place(&track.sections, track.beat_count, MEMORY_CUE_LIMIT).into_iter().collect();
+        let placed: HashSet<BeatIndex> = style.place(&track.sections, MEMORY_CUE_LIMIT).into_iter().collect();
         for &cue in track.memory_cues.difference(&placed) {
             missed += 1;
             let Some(section) = track.sections.iter().rev().find(|section| section.first_beat <= cue) else { continue };

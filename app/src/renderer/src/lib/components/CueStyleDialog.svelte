@@ -30,7 +30,8 @@
     <h2 class="text-[13.5px] font-semibold">What the cue palette teaches</h2>
     <p class="mt-1.5 text-[12.5px] leading-relaxed text-muted">
       Learnt from the cues you placed yourself on the palette’s {paletteIds.length}
-      {paletteIds.length === 1 ? 'track' : 'tracks'}. Auto cue places cues by these rules, most useful first.
+      {paletteIds.length === 1 ? 'track' : 'tracks'}. Memory cues go on the section starts you cue most often, likeliest
+      first; hot cues follow one rule per pad.
     </p>
     {#each styles as style (style.title)}
       <h3 class="mt-4 mb-1 text-[10.5px] font-semibold tracking-wider text-faint uppercase">{style.title}</h3>
@@ -43,9 +44,7 @@
             {#each rows as row (row.label)}
               <li class="flex items-baseline gap-3 text-[12.5px]">
                 <span class="flex-1">{row.label}</span>
-                <span class="tabular shrink-0 text-[11px] text-faint">
-                  right {row.cuesFound}, wrong {row.cuesMisplaced}
-                </span>
+                <span class="tabular shrink-0 text-[11px] text-faint">{row.tally}</span>
               </li>
             {/each}
           </ul>

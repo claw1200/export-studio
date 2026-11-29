@@ -1,21 +1,23 @@
-//! A DJ's way of placing cues, learnt from tracks they have cued and replayed on new ones.
+//! A DJ's way of placing cues, learnt from tracks they have cued and replayed on new ones. Cues
+//! are tied to sections rather than to bar counts from the top, because no two tracks share a
+//! layout.
 //!
-//! A style is a list of rules, each a number of bars from the start of some section: "on every
-//! drop", "16 bars before the first drop", "on the second breakdown", "on every drop and every 16
-//! bars through it", "wherever the kind of section changes". Rules are tied to sections rather
-//! than to bar counts from the top, because no two tracks share a layout.
+//! Memory cues are learnt as how often the DJ cues each sort of section start: a drop after a
+//! build, a breakdown after a drop where the music changes more than usual, a drop carried on
+//! after a long run of it. A sort seen on few tracks leans on the broader sort it belongs to. A new
+//! track is cued on the sorts the DJ cues often enough, the likeliest first and no closer together
+//! than the DJ puts cues, up to the limit, so a long track keeps its likeliest cues.
 //!
-//! Learning is greedy. Every rule that could be written is tried on every cued track; the rule that
-//! most raises the F1 score of the kept rules' cues against the DJ's (balancing cues found against
-//! cues put where the DJ had none) is kept, and the search repeats until no rule raises it. Memory
-//! cues learn a set of rules. Hot cues learn one rule per pad, by the same search held to rules
-//! that give a single cue.
+//! Hot cues learn one rule per pad, each a number of bars from the start of some section: "16 bars
+//! before the first drop", "on the second breakdown". Learning is greedy: every rule that gives a
+//! single cue is tried on every cued track, and the one that most raises the F1 score of its cues
+//! against the DJ's is kept.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::structure::{BeatIndex, Section, SectionKind};
+use crate::structure::{BeatIndex, Beats, Section, SectionKind, StandardDeviations};
 
 pub type BarOffset = i32;
 pub type Bars = u16;
@@ -29,6 +31,10 @@ const REPEATS: [Bars; 3] = [8, 16, 32];
 const LATEST_OCCURRENCE: u8 = 4;
 /// Cues nearer than this to one already placed are left out.
 const MIN_GAP_BEATS: usize = 4;
+const BROADER_START_WEIGHT: f64 = 4.0;
+const SELDOM: f64 = 0.05;
+const LONG_RUN_BARS: usize = 32;
+const CUE_LINES: [f64; 7] = [0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55];
 
 /// Which of the sections of a kind a rule counts from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -197,42 +203,200 @@ fn learn_rules(
     kept
 }
 
-impl LearntRule {
-    /// The share of the cues it placed in training that the DJ had placed too.
-    fn precision(&self) -> f64 {
-        self.cues_found as f64 / (self.cues_found + self.cues_misplaced).max(1) as f64
+/// What comes just before a section. A section after one of its own kind is that kind phrased in two.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Preceding {
+    TrackStart,
+    Section(SectionKind),
+}
+
+/// A sort of section start. A field left `None` takes in every value, so a start can be as broad
+/// as "the start of any drop".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SectionStart {
+    pub kind: Option<SectionKind>,
+    pub after: Option<Preceding>,
+    /// See `stands_out`.
+    pub stands_out: Option<bool>,
+}
+
+impl SectionStart {
+    /// This start, then ever broader ones that take it in.
+    fn broadening(self) -> Vec<Self> {
+        let unmarked = Self { stands_out: None, ..self };
+        let after_anything = Self { after: None, ..unmarked };
+        let mut chain = vec![self, unmarked, after_anything, Self { kind: None, ..after_anything }];
+        chain.dedup();
+        chain
     }
 }
 
-/// Where the rules put cues on one track, the most precise rules' first, skipping any too near a
-/// cue already placed, at most `limit` of them.
-fn place_all(rules: &[LearntRule], sections: &[Section], beat_count: usize, limit: usize) -> Vec<BeatIndex> {
-    let mut by_precision: Vec<&LearntRule> = rules.iter().collect();
-    by_precision.sort_by(|a, b| b.precision().total_cmp(&a.precision()));
-    let mut placed: Vec<BeatIndex> = Vec::new();
-    for beat in by_precision.iter().flat_map(|learnt| learnt.rule.place(sections, beat_count)) {
-        if placed.len() < limit && placed.iter().all(|&other| other.abs_diff(beat) >= MIN_GAP_BEATS) {
-            placed.push(beat);
+impl std::fmt::Display for SectionStart {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "{}", self.kind.map_or("section", SectionKind::name))?;
+        match self.after {
+            Some(Preceding::TrackStart) => write!(f, " opening the track")?,
+            Some(Preceding::Section(kind)) => write!(f, " after {}", kind.name())?,
+            None => {}
+        }
+        let carries_on = self.after.is_some_and(|after| after == self.kind.map_or(after, Preceding::Section));
+        match (self.stands_out, carries_on) {
+            (Some(true), true) => write!(f, ", after a long run"),
+            (Some(false), true) => write!(f, ", after a short run"),
+            (Some(true), false) => write!(f, ", a big change"),
+            (Some(false), false) => write!(f, ", a small change"),
+            (None, _) => Ok(()),
         }
     }
-    placed.sort_unstable();
-    placed
+}
+
+/// Each section's start, told as narrowly as it can be, with its beat.
+fn section_starts(sections: &[Section]) -> Vec<(SectionStart, BeatIndex)> {
+    let typical_change = typical_change(sections);
+    sections
+        .iter()
+        .enumerate()
+        .map(|(index, section)| {
+            let after = match index {
+                0 => Preceding::TrackStart,
+                _ => Preceding::Section(sections[index - 1].kind),
+            };
+            let start = SectionStart {
+                kind: Some(section.kind),
+                after: Some(after),
+                stands_out: Some(stands_out(sections, index, typical_change)),
+            };
+            (start, section.first_beat)
+        })
+        .collect()
+}
+
+/// A section that carries on the kind before it stands out once a long run of the kind has played,
+/// when a DJ who cues sparingly will want a new cue; any other stands out where the music changes
+/// more than at the track's middle section start.
+fn stands_out(sections: &[Section], index: usize, typical_change: StandardDeviations) -> bool {
+    let section = &sections[index];
+    let run_start = sections[..index].iter().rev().take_while(|before| before.kind == section.kind).last();
+    match run_start {
+        Some(run_start) => section.first_beat - run_start.first_beat >= LONG_RUN_BARS * BEATS_PER_BAR as usize,
+        None => section.change > typical_change,
+    }
+}
+
+fn typical_change(sections: &[Section]) -> StandardDeviations {
+    let mut changes: Vec<StandardDeviations> = sections.iter().map(|section| section.change).collect();
+    changes.sort_by(f64::total_cmp);
+    changes.get(changes.len() / 2).copied().unwrap_or(0.0)
+}
+
+/// How often the DJ cued a sort of section start in training, and so how likely they are to cue
+/// it on a new track.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LearntStart {
+    pub start: SectionStart,
+    pub cued: usize,
+    pub seen: usize,
+    pub likelihood: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MemoryCueStyle {
-    pub rules: Vec<LearntRule>,
+    /// Most likely first.
+    pub starts: Vec<LearntStart>,
+    /// How likely the DJ must be to cue a start for the style to cue it.
+    pub cue_line: f64,
+    /// The DJ seldom puts cues closer together than this.
+    pub closest_cues: Beats,
 }
 
 impl MemoryCueStyle {
-    pub fn learn(tracks: &[CuedTrack], learning: &Learning) -> Self {
-        Self { rules: learn_rules(tracks, learning, usize::MAX, |_| true) }
+    /// Each start's likelihood is its own tally with the likelihood of the broader start it
+    /// belongs to counted in as `BROADER_START_WEIGHT` sightings, so a start seen on few tracks
+    /// leans on what is known of its sort. The line is wherever the style best matches the DJ's
+    /// own cues.
+    pub fn learn(tracks: &[CuedTrack]) -> Self {
+        let mut tallies: HashMap<SectionStart, (usize, usize)> = HashMap::new();
+        for track in tracks {
+            for (start, beat) in section_starts(&track.sections) {
+                for broader in start.broadening() {
+                    let (cued, seen) = tallies.entry(broader).or_default();
+                    *cued += usize::from(track.cues.contains(&beat));
+                    *seen += 1;
+                }
+            }
+        }
+        let likelihood_of = |start: SectionStart| {
+            start.broadening().iter().rev().fold(0.0, |broader_likelihood, broader| {
+                let (cued, seen) = tallies.get(broader).copied().unwrap_or_default();
+                (cued as f64 + BROADER_START_WEIGHT * broader_likelihood) / (seen as f64 + BROADER_START_WEIGHT)
+            })
+        };
+        let mut starts: Vec<LearntStart> = tallies
+            .iter()
+            .map(|(&start, &(cued, seen))| LearntStart { start, cued, seen, likelihood: likelihood_of(start) })
+            .collect();
+        starts.sort_by(|a, b| b.likelihood.total_cmp(&a.likelihood).then(b.seen.cmp(&a.seen)));
+        let mut style = Self { starts, cue_line: 0.0, closest_cues: closest_cues(tracks) };
+        style.cue_line = CUE_LINES
+            .into_iter()
+            .max_by(|&a, &b| style.agreement_at(a, tracks).total_cmp(&style.agreement_at(b, tracks)))
+            .unwrap_or_default();
+        style
     }
 
-    pub fn place(&self, sections: &[Section], beat_count: usize, limit: usize) -> Vec<BeatIndex> {
-        place_all(&self.rules, sections, beat_count, limit)
+    /// The starts the DJ is likely enough to cue, most likely first, skipping any closer than they
+    /// would put cues to one already placed, at most `limit` of them.
+    pub fn place(&self, sections: &[Section], limit: usize) -> Vec<BeatIndex> {
+        let learnt: HashMap<SectionStart, f64> =
+            self.starts.iter().map(|learnt| (learnt.start, learnt.likelihood)).collect();
+        let likelihood =
+            |start: SectionStart| start.broadening().iter().find_map(|broader| learnt.get(broader).copied());
+        let mut likely: Vec<(f64, BeatIndex)> = section_starts(sections)
+            .into_iter()
+            .filter_map(|(start, beat)| Some((likelihood(start)?, beat)))
+            .filter(|&(likelihood, _)| likelihood >= self.cue_line)
+            .collect();
+        likely.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        let mut placed: Vec<BeatIndex> = Vec::new();
+        for (_, beat) in likely {
+            if placed.len() < limit && placed.iter().all(|&other| other.abs_diff(beat) >= self.closest_cues) {
+                placed.push(beat);
+            }
+        }
+        placed.sort_unstable();
+        placed
     }
+
+    /// F1 of the cues placed at `cue_line` against the DJ's.
+    fn agreement_at(&self, cue_line: f64, tracks: &[CuedTrack]) -> f64 {
+        let at_line = Self { cue_line, ..self.clone() };
+        let (mut found, mut placed, mut theirs) = (0, 0, 0);
+        for track in tracks {
+            let beats = at_line.place(&track.sections, MEMORY_CUE_LIMIT);
+            found += beats.iter().filter(|beat| track.cues.contains(beat)).count();
+            placed += beats.len();
+            theirs += track.cues.len();
+        }
+        2.0 * found as f64 / (placed + theirs).max(1) as f64
+    }
+}
+
+/// The gap between neighbouring cues that only `SELDOM` of the DJ's gaps fall short of.
+fn closest_cues(tracks: &[CuedTrack]) -> Beats {
+    let mut gaps: Vec<Beats> = tracks
+        .iter()
+        .flat_map(|track| {
+            let mut cues: Vec<BeatIndex> = track.cues.iter().copied().collect();
+            cues.sort_unstable();
+            cues.windows(2).map(|pair| pair[1] - pair[0]).collect::<Vec<Beats>>()
+        })
+        .collect();
+    gaps.sort_unstable();
+    gaps.get((gaps.len() as f64 * SELDOM) as usize).copied().unwrap_or(MIN_GAP_BEATS).max(MIN_GAP_BEATS)
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -298,7 +462,7 @@ impl CueStyle {
                 .map(|track| track.cued(track.cues.iter().filter(|(pad, _)| pad.is_none()).map(|&(_, b)| b).collect()))
                 .filter(|cued| !cued.cues.is_empty())
                 .collect();
-            return Self::Memory(MemoryCueStyle::learn(&memory, learning));
+            return Self::Memory(MemoryCueStyle::learn(&memory));
         }
         let pads: BTreeSet<HotCueSlot> =
             tracks.iter().flat_map(|track| track.cues.iter().filter_map(|&(pad, _)| pad)).collect();
@@ -322,7 +486,7 @@ impl CueStyle {
     pub fn place(&self, sections: &[Section], beat_count: usize) -> Vec<(Option<HotCueSlot>, BeatIndex)> {
         match self {
             Self::Memory(style) => {
-                style.place(sections, beat_count, MEMORY_CUE_LIMIT).into_iter().map(|beat| (None, beat)).collect()
+                style.place(sections, MEMORY_CUE_LIMIT).into_iter().map(|beat| (None, beat)).collect()
             }
             Self::Hot(style) => {
                 style.place(sections, beat_count).into_iter().map(|(pad, beat)| (Some(pad), beat)).collect()
@@ -336,7 +500,7 @@ mod tests {
     use super::*;
 
     fn section(first_beat: BeatIndex, kind: SectionKind) -> Section {
-        Section { first_beat, beats: 64, kind, relative_energy: 0.5 }
+        Section { first_beat, beats: 64, kind, relative_energy: 0.5, change: 0.0 }
     }
 
     /// Intro, build, drop, breakdown, build, drop, outro, with the drops `drop_at` and `second_drop_at`.
@@ -352,12 +516,13 @@ mod tests {
         ]
     }
 
-    /// A DJ who cues the top, every drop, and 16 bars before each drop.
+    /// A DJ who cues the top, each drop and the breakdown, but never a build or the outro.
     fn cued(sections: Vec<Section>) -> CuedTrack {
-        let drops: Vec<BeatIndex> =
-            sections.iter().filter(|s| s.kind == SectionKind::Drop).map(|s| s.first_beat).collect();
-        let mut cues: HashSet<BeatIndex> = drops.iter().flat_map(|&drop| [drop, drop - 64]).collect();
-        cues.insert(0);
+        let cues = sections
+            .iter()
+            .filter(|s| s.first_beat == 0 || matches!(s.kind, SectionKind::Drop | SectionKind::Breakdown))
+            .map(|s| s.first_beat)
+            .collect();
         CuedTrack { sections, beat_count: 1000, cues }
     }
 
@@ -384,10 +549,45 @@ mod tests {
     fn a_learnt_memory_style_finds_the_djs_cues_on_a_new_track() {
         let training: Vec<CuedTrack> =
             [(128, 448), (192, 512), (64, 384), (256, 640)].into_iter().map(|(a, b)| cued(track(a, b))).collect();
-        let style = MemoryCueStyle::learn(&training, &Learning::default());
+        let style = MemoryCueStyle::learn(&training);
 
-        let new_track = track(160, 544);
-        assert_eq!(style.place(&new_track, 1000, 10), [0, 96, 160, 480, 544]);
+        assert_eq!(style.place(&track(160, 544), 10), [0, 160, 288, 544]);
+    }
+
+    #[test]
+    fn over_the_limit_the_likeliest_cues_are_kept() {
+        let training: Vec<CuedTrack> =
+            [(128, 448), (192, 512), (64, 384), (256, 640)].into_iter().map(|(a, b)| cued(track(a, b))).collect();
+        let style = MemoryCueStyle::learn(&training);
+
+        assert_eq!(style.place(&track(160, 544), 2), [160, 544]);
+    }
+
+    #[test]
+    fn a_section_carrying_on_a_long_run_of_its_kind_stands_out() {
+        let sections = vec![
+            section(0, SectionKind::Intro),
+            section(64, SectionKind::Drop),
+            section(128, SectionKind::Drop),
+            section(192, SectionKind::Drop),
+        ];
+        let typical_change = typical_change(&sections);
+        assert!(!stands_out(&sections, 2, typical_change));
+        assert!(stands_out(&sections, 3, typical_change));
+    }
+
+    #[test]
+    fn cues_are_kept_as_far_apart_as_the_dj_keeps_them() {
+        let sections = |second_start| vec![section(0, SectionKind::Intro), section(second_start, SectionKind::Intro)];
+        let training: Vec<CuedTrack> = [32, 64, 96]
+            .into_iter()
+            .map(|second| CuedTrack { sections: sections(second), beat_count: 1000, cues: HashSet::from([0, second]) })
+            .collect();
+        let style = MemoryCueStyle::learn(&training);
+
+        assert_eq!(style.closest_cues, 32);
+        assert_eq!(style.place(&sections(16), 10), [0]);
+        assert_eq!(style.place(&sections(32), 10), [0, 32]);
     }
 
     #[test]
@@ -429,20 +629,6 @@ mod tests {
     }
 
     #[test]
-    fn cues_too_near_one_already_placed_are_left_out() {
-        let sections = vec![section(0, SectionKind::Intro), section(2, SectionKind::Drop)];
-        let every_start = CueRule {
-            kind: None,
-            counting: Counting::EverySection,
-            which: Which::Every,
-            bars_from_start: 0,
-            then_every: None,
-        };
-        let learnt = LearntRule { rule: every_start, cues_found: 1, cues_misplaced: 0 };
-        assert_eq!(place_all(&[learnt], &sections, 100, 10), [0]);
-    }
-
-    #[test]
     fn counting_run_starts_takes_a_drop_phrased_as_two_sections_once() {
         let sections = vec![
             section(0, SectionKind::Intro),
@@ -468,23 +654,5 @@ mod tests {
             then_every: None,
         };
         assert_eq!(every_change.place(&sections, 1000), [0, 64, 192, 256]);
-    }
-
-    #[test]
-    fn over_the_limit_the_most_precise_rules_cues_are_kept() {
-        let sections =
-            vec![section(0, SectionKind::Intro), section(64, SectionKind::Drop), section(128, SectionKind::Outro)];
-        let at = |kind| CueRule {
-            kind: Some(kind),
-            counting: Counting::EverySection,
-            which: Which::Every,
-            bars_from_start: 0,
-            then_every: None,
-        };
-        let rules = [
-            LearntRule { rule: at(SectionKind::Intro), cues_found: 1, cues_misplaced: 3 },
-            LearntRule { rule: at(SectionKind::Outro), cues_found: 3, cues_misplaced: 1 },
-        ];
-        assert_eq!(place_all(&rules, &sections, 1000, 1), [128]);
     }
 }

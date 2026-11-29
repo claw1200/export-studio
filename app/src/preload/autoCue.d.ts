@@ -29,8 +29,34 @@ export interface LearntRule {
   cuesMisplaced: number
 }
 
-/** A style as the native learner writes it: rules for memory cues, or one rule per hot cue pad. */
-export type CueStyle = { cues: 'memory'; rules: LearntRule[] } | { cues: 'hot'; pads: [number, LearntRule][] }
+/** What comes just before a section; a section after its own kind carries a run of that kind on. */
+export type Preceding = 'trackStart' | { section: SectionKind }
+
+/** A sort of section start. Null takes in every value. */
+export interface SectionStart {
+  kind: SectionKind | null
+  after: Preceding | null
+  /** Carrying a run on: whether a long run has played. Otherwise: whether the music changes more than usual. */
+  standsOut: boolean | null
+}
+
+export interface LearntStart {
+  start: SectionStart
+  cued: number
+  seen: number
+  likelihood: number
+}
+
+export interface MemoryCueStyle {
+  /** Most likely first. */
+  starts: LearntStart[]
+  /** How likely the DJ must be to cue a start for the style to cue it. */
+  cueLine: number
+  closestCues: number
+}
+
+/** A style as the native learner writes it: section starts for memory cues, or one rule per hot cue pad. */
+export type CueStyle = ({ cues: 'memory' } & MemoryCueStyle) | { cues: 'hot'; pads: [number, LearntRule][] }
 
 export interface AutoCueFinished {
   id: string

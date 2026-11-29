@@ -5,11 +5,12 @@
 //! give back nearly what the DJ did; and cross-validated, each fifth of the tracks cued by a style
 //! learnt from the other four fifths, which is how it does on tracks it hasn't seen. Targets are
 //! held against the cross-validated score. Automatic cues are left out of the DJ's.
-//! `cargo run --release -p es-analyse --example cue_score [-- <title words>] [--playlist <name>]`
+//! `cargo run --release -p es-analyse --example cue_score [-- <title words> | --style] [--playlist <name>]`
+//! `--style` shows the style learnt from every track.
 
 use std::collections::HashSet;
 
-use es_analyse::cue_style::{CuedTrack, Learning, MemoryCueStyle, MEMORY_CUE_LIMIT};
+use es_analyse::cue_style::{CuedTrack, MemoryCueStyle, MEMORY_CUE_LIMIT};
 use es_analyse::structure::{segment, BeatFeatures, BeatIndex, Section, Tuning};
 use es_analyse::{beat_of_cue, decode_mono, SAMPLE_RATE};
 use rayon::prelude::*;
@@ -128,6 +129,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         cued.iter().enumerate().map(|(index, track)| by_fold[track.fold as usize][index].clone()).collect()
     };
 
+    if args.iter().any(|arg| arg == "--style") {
+        report_style(&cued);
+        return Ok(());
+    }
     if let Some(words) = title_words {
         timelines(&cued, &cross_validated, words);
         return Ok(());
@@ -159,8 +164,21 @@ fn measure(share: &Share, track: &Track, cues_ms: &[i64]) -> Result<Cued, String
 /// For every track, where a style learnt from the tracks `learns_from` picks places its cues.
 fn place_learnt_from(tracks: &[Cued], learns_from: impl Fn(&Cued) -> bool) -> Vec<Vec<BeatIndex>> {
     let training: Vec<CuedTrack> = tracks.iter().filter(|track| learns_from(track)).map(Cued::training).collect();
-    let style = MemoryCueStyle::learn(&training, &Learning::default());
-    tracks.iter().map(|track| style.place(&track.sections, track.beat_count, MEMORY_CUE_LIMIT)).collect()
+    let style = MemoryCueStyle::learn(&training);
+    tracks.iter().map(|track| style.place(&track.sections, MEMORY_CUE_LIMIT)).collect()
+}
+
+fn report_style(tracks: &[Cued]) {
+    let style = MemoryCueStyle::learn(&tracks.iter().map(Cued::training).collect::<Vec<_>>());
+    println!(
+        "Cues where you cue {:.0}% of the time or more, at least {} bars apart\n",
+        100.0 * style.cue_line,
+        style.closest_cues / BEATS_PER_BAR
+    );
+    println!("{:>11} {:>9}   section start", "you cue it", "of");
+    for learnt in &style.starts {
+        println!("{:>10.0}% {:>4} of {:<4} {}", 100.0 * learnt.likelihood, learnt.cued, learnt.seen, learnt.start);
+    }
 }
 
 fn report_tracks(tracks: &[Cued], placed: &[Vec<BeatIndex>]) {

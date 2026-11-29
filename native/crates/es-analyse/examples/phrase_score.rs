@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use es_analyse::structure::{name_sections, segment, BeatFeatures, BeatIndex, Section, SectionKind, Tuning};
+use es_analyse::structure::{name_sections, novelty, segment, BeatFeatures, BeatIndex, Section, SectionKind, Tuning};
 use es_analyse::{decode_mono, SAMPLE_RATE};
 use rayon::prelude::*;
 use rb_anlz::phrase::{self, Mood, PhraseKind, SongStructure};
@@ -139,7 +139,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some("--search") => search(&mut scored),
         Some("--on-your-starts") => {
             for track in &mut scored {
-                track.ours = name_sections(&track.features, &track.their_beats(), &Tuning::default());
+                let tuning = Tuning::default();
+                let novelty = novelty(&track.features, &tuning);
+                track.ours = name_sections(&track.features, &track.their_beats(), &novelty, &tuning);
             }
             report_all(scored);
         }

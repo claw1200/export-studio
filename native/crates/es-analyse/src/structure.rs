@@ -21,6 +21,7 @@ use crate::{onset, spectrum, Beat, KICK_HZ, ONSET_FRAME, ONSET_HOP};
 pub type BeatIndex = usize;
 pub type Beats = usize;
 pub type Bars = usize;
+pub type StandardDeviations = f64;
 
 const HAT_HZ: (f64, f64) = (6_000.0, 16_000.0);
 const BEATS_PER_BAR: Beats = 4;
@@ -75,6 +76,8 @@ pub struct Section {
     pub kind: SectionKind,
     /// 0 at the track's quiet end, 1 at its loud end.
     pub relative_energy: f64,
+    /// How much the music changes on its first beat, against the track's typical beat.
+    pub change: StandardDeviations,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -209,13 +212,14 @@ pub fn segment(features: &BeatFeatures, tuning: &Tuning) -> Vec<Section> {
     if features.beats() == 0 {
         return Vec::new();
     }
-    let starts = section_starts(features, tuning);
-    name_sections(features, &starts, tuning)
+    let novelty = novelty(features, tuning);
+    let starts = section_starts(features, &novelty, tuning);
+    name_sections(features, &starts, &novelty, tuning)
 }
 
 /// Each feature group's novelty on its own, summed by weight: an element coming in or dropping
 /// out stands out in its own group but is diluted among all the features together.
-fn novelty(features: &BeatFeatures, tuning: &Tuning) -> Vec<f64> {
+pub fn novelty(features: &BeatFeatures, tuning: &Tuning) -> Vec<StandardDeviations> {
     let widest = tuning.kernel_half_widths.iter().copied().max().unwrap_or(1);
     let reach = 2 * widest * BEATS_PER_BAR;
     let summed = features.groups(tuning).into_iter().filter(|(_, weight)| *weight > 0.0).map(|(columns, weight)| {
@@ -296,8 +300,7 @@ pub fn bar_phase(on_downbeat: &[bool], votes: &[f64; BEATS_PER_BAR], trust: f64)
 /// section's length is counted from the start before it, so after an odd-length section the rest
 /// follow on from it, and starts on the track's 4-bar phrase lattice cost nothing; every lattice
 /// is tried and the one that earns most is kept.
-fn section_starts(features: &BeatFeatures, tuning: &Tuning) -> Vec<BeatIndex> {
-    let novelty = novelty(features, tuning);
+fn section_starts(features: &BeatFeatures, novelty: &[StandardDeviations], tuning: &Tuning) -> Vec<BeatIndex> {
     let first_downbeat = grid_phase(&features.on_downbeat);
     let lines: Vec<BeatIndex> = std::iter::once(0)
         .chain((first_downbeat..features.beats()).step_by(BEATS_PER_BAR).filter(|&b| b > 0))
@@ -408,7 +411,12 @@ impl Distances {
 /// What each section starting on `starts` is. Drops are the loud sections, other than drums alone;
 /// the opening sections are the intro, the last drop's followers the outro, a section leading
 /// into a drop a build, and the rest breakdowns.
-pub fn name_sections(features: &BeatFeatures, starts: &[BeatIndex], tuning: &Tuning) -> Vec<Section> {
+pub fn name_sections(
+    features: &BeatFeatures,
+    starts: &[BeatIndex],
+    novelty: &[StandardDeviations],
+    tuning: &Tuning,
+) -> Vec<Section> {
     let energy = between_percentiles(&features.loudness);
     let drumming: Vec<f64> =
         standardise(&features.kick).iter().zip(standardise(&features.mids)).map(|(kick, mids)| kick - mids).collect();
@@ -454,7 +462,13 @@ pub fn name_sections(features: &BeatFeatures, starts: &[BeatIndex], tuning: &Tun
             } else {
                 SectionKind::Breakdown
             };
-            Section { first_beat, beats: end_beat - first_beat, kind, relative_energy: energies[index] }
+            Section {
+                first_beat,
+                beats: end_beat - first_beat,
+                kind,
+                relative_energy: energies[index],
+                change: novelty[first_beat],
+            }
         })
         .collect()
 }

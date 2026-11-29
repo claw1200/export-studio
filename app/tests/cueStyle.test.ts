@@ -4,8 +4,9 @@ import { describe, it } from 'node:test'
 
 register(new URL('./resolve-ts.mjs', import.meta.url).href)
 
-const { describeRule } = await import('../src/renderer/src/lib/cueStyle.ts')
+const { describeRule, describeStart } = await import('../src/renderer/src/lib/cueStyle.ts')
 type CueRule = import('../src/preload/autoCue').CueRule
+type SectionStart = import('../src/preload/autoCue').SectionStart
 
 const rule = (fields: Partial<CueRule>): CueRule => ({
   kind: 'drop',
@@ -40,6 +41,32 @@ describe('describeRule', () => {
     assert.equal(
       describeRule(rule({ which: { nth: 2 }, thenEvery: 16 })),
       'At the start of the second drop, then every 16 bars through it'
+    )
+  })
+})
+
+describe('describeStart', () => {
+  const start = (fields: Partial<SectionStart>): SectionStart => ({
+    kind: 'drop',
+    after: { section: 'build' },
+    standsOut: null,
+    ...fields
+  })
+
+  it('names the kind and what comes before it', () => {
+    assert.equal(describeStart(start({})), 'A drop after a build')
+    assert.equal(describeStart(start({ kind: 'intro', after: 'trackStart' })), 'An intro opening the track')
+    assert.equal(describeStart(start({ kind: null, after: null })), 'A section')
+  })
+
+  it('says how a start stands out', () => {
+    assert.equal(
+      describeStart(start({ standsOut: true })),
+      'A drop after a build, where the music changes more than usual'
+    )
+    assert.equal(
+      describeStart(start({ after: { section: 'drop' }, standsOut: true })),
+      'A drop after a drop, after a long run of it'
     )
   })
 })
