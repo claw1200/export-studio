@@ -17,6 +17,8 @@ export interface MenuAction {
 
 export type MenuEntry = MenuAction | { kind: 'separator' } | { kind: 'header'; label: string }
 
+export const SEPARATOR: MenuEntry = { kind: 'separator' }
+
 export interface MenuRequest {
   x: number
   y: number

@@ -21,14 +21,14 @@ import {
   Trash2
 } from '@lucide/svelte'
 import type { CueSort } from '../../../preload/autoCue'
-import { autoCueEntry, clearCuesEntry, cuePaletteEntry } from './cueMenu'
+import { cuesEntry } from './cueMenu'
 import { TRACK_COLORS } from './format'
 import { matchesPreset, presetLabel } from './convertPresets'
 import { loadPresets } from './convertPresetStore'
 import type { Library } from './library.svelte'
 import { membership, type Membership } from './library/membership'
 import type { TreeNode } from './library/tree'
-import { tidy, type MenuEntry } from './menu'
+import { SEPARATOR, tidy, type MenuEntry } from './menu'
 import type { Decks } from './decks.svelte'
 import type { ConvertPreset, Track, TrackEdit } from './types'
 import { isDeviceTrack } from './trackIds'
@@ -47,8 +47,6 @@ export interface TrackMenuActions {
   exportZip: () => void
   shortcut: (id: TrackMenuShortcut) => string | undefined
 }
-
-export const SEPARATOR: MenuEntry = { kind: 'separator' }
 
 export function unlockEntry(library: Library, decks: Decks): MenuEntry {
   const blocked = !!library.info?.rekordboxRunning
@@ -225,9 +223,11 @@ export function trackMenu(library: Library, decks: Decks, tracks: Track[], actio
       disabled: locked || !analysable.length,
       onselect: () => actions.analyse(analysable)
     },
-    !device && autoCueEntry(locked, (sort) => actions.autoCue(tracks, sort)),
-    !device && cuePaletteEntry(library.cuePalette, ids),
-    !device && clearCuesEntry(locked, (sorts) => actions.clearCues(tracks, sorts)),
+    !device &&
+      cuesEntry(locked, library.cuePalette, ids, {
+        autoCue: (sort) => actions.autoCue(tracks, sort),
+        clear: (sorts) => actions.clearCues(tracks, sorts)
+      }),
     !device && {
       label: 'Convert file type',
       icon: FileAudio,

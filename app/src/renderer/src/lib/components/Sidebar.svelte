@@ -4,7 +4,6 @@
   import {
     Library as LibraryIcon,
     Bookmark,
-    BookmarkPlus,
     ListMusic,
     ListPlus,
     Folder,
@@ -28,13 +27,12 @@
     Settings2,
     LoaderCircle
   } from '@lucide/svelte'
-  import { autoCueEntry } from '$lib/cueMenu'
   import { getApp } from '$lib/context'
   import { droppedPaths, isFileDrag } from '$lib/library/drop'
   import { PLAYLIST_TREE_DRAG_TYPE } from '$lib/library.svelte'
   import { buildTree, type TreeNode } from '$lib/library/tree'
-  import { menuAt, tidy, type MenuEntry, type MenuRequest } from '$lib/menu'
-  import { exportZipEntry, membershipIcon, SEPARATOR, unlockEntry } from '$lib/trackMenu'
+  import { menuAt, SEPARATOR, tidy, type MenuEntry, type MenuRequest } from '$lib/menu'
+  import { exportZipEntry, membershipIcon, unlockEntry } from '$lib/trackMenu'
   import type { Source, View, Volume } from '$lib/types'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import ContextMenu from './ContextMenu.svelte'
@@ -46,7 +44,7 @@
 
   let { onsource }: { onsource?: () => void } = $props()
 
-  const { library, decks, audition, autoCue } = getApp()
+  const { library, decks, audition } = getApp()
   let showingCueStyle = $state(false)
 
   let ejectingId = $state<string | null>(null)
@@ -365,17 +363,6 @@
           onselect: () => openSync(node.id, '')
         },
         exportZipEntry(library, () => void library.exportPlaylistZip(node)),
-        SEPARATOR,
-        {
-          label: 'Add tracks to cue palette',
-          icon: BookmarkPlus,
-          onselect: () =>
-            void library.playlistNodeTracks(node).then((tracks) => library.cuePalette.add(tracks.map((t) => t.id)))
-        },
-        autoCueEntry(
-          locked,
-          (sort) => void library.playlistNodeTracks(node).then((tracks) => autoCue.run(tracks, sort))
-        ),
         SEPARATOR,
         { label: 'Rename', icon: Pencil, disabled: locked, onselect: () => (library.renamingId = node.id) },
         { label: 'Delete', icon: Trash2, danger: true, disabled: locked, onselect: () => (deleting = node) },

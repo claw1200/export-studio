@@ -777,13 +777,6 @@ export class Library {
       .map((track) => ({ path: track.path, folders }))
   }
 
-  /** Every track in a playlist, or in the playlists under a folder, once each. */
-  async playlistNodeTracks(node: TreeNode): Promise<Track[]> {
-    if (node.kind !== 'folder') return this.tracksOf(await api.playlistTracks(node.id))
-    const nested = await Promise.all(node.children.map((child) => this.playlistNodeTracks(child)))
-    return [...new Map(nested.flat().map((track) => [track.id, track])).values()]
-  }
-
   private async playlistZipSources(node: TreeNode, folders: string[]): Promise<ZipSource[]> {
     if (node.kind !== 'folder') {
       const ids = await api.playlistTracks(node.id)
