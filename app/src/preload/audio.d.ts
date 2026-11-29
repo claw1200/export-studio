@@ -30,6 +30,9 @@ export type DeckCommand =
   /** Move the key by whole semitones, keeping the speed. Within an octave either way. */
   | { op: 'keyShift'; deck: number; semitones: number }
   | { op: 'volume'; gain: number }
+  /** Scale every deck so its track's loudest sample plays at `peakDb` dBFS, under the deck's own level. */
+  | { op: 'normalise'; peakDb: number }
+  | { op: 'stopNormalising' }
   /** One deck's own level, linear, 0 to 1, under the master: what a crossfader sets. */
   | { op: 'deckGain'; deck: number; gain: number }
   /** One deck's isolator low band, linear, 0 (killed) to 1 (full). Null takes the isolator out of its path. */

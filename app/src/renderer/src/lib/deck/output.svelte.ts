@@ -1,16 +1,29 @@
 import { setSetting } from '../settings'
-import { clampUnit, storedFlag, storedVolume, storeFlag } from './stored'
+import { clampUnit, storedChoice, storedFlag, storedVolume, storeFlag } from './stored'
 
-/** The master level and mute, kept between sessions. One for the whole engine, whatever the decks. */
+export const NORMALISATIONS = ['off', '0', '-3', '-6'] as const
+/** `off`, or the peak level in dBFS every track is brought to. */
+export type Normalisation = (typeof NORMALISATIONS)[number]
+export const DEFAULT_NORMALISATION: Normalisation = '-3'
+
+/** The master level, mute and track normalisation, kept between sessions. One for the whole engine, whatever the decks. */
 export class Output {
   volume = $state(storedVolume())
   muted = $state(storedFlag('muted'))
+  normalisation = $state(storedChoice('normalisation', NORMALISATIONS, DEFAULT_NORMALISATION))
   /** What unmuting goes back to when the level was dragged to zero. */
   private unmuteVolume = 1
 
   constructor() {
     this.unmuteVolume = this.volume > 0 ? this.volume : 1
     this.apply(this.muted ? 0 : this.volume)
+    this.applyNormalisation()
+  }
+
+  setNormalisation(normalisation: Normalisation): void {
+    this.normalisation = normalisation
+    setSetting('normalisation', normalisation)
+    this.applyNormalisation()
   }
 
   setVolume(volume: number): void {
@@ -38,5 +51,10 @@ export class Output {
 
   private apply(gain: number): void {
     window.audio.send({ op: 'volume', gain })
+  }
+
+  private applyNormalisation(): void {
+    if (this.normalisation === 'off') window.audio.send({ op: 'stopNormalising' })
+    else window.audio.send({ op: 'normalise', peakDb: Number(this.normalisation) })
   }
 }

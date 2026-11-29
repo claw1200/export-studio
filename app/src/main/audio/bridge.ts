@@ -133,6 +133,12 @@ export class AudioBridge {
       case 'volume':
         engine.setVolume(command.gain)
         break
+      case 'normalise':
+        engine.normaliseTo(command.peakDb)
+        break
+      case 'stopNormalising':
+        engine.stopNormalising()
+        break
       case 'nudge':
         engine.nudge(command.deck, command.ms)
         break

@@ -309,6 +309,20 @@ impl AudioEngine {
     }
 
     #[napi]
+    pub fn normalise_to(&self, peak_db: f64) {
+        if let Some(engine) = self.engine() {
+            engine.normalise_to(peak_db as f32);
+        }
+    }
+
+    #[napi]
+    pub fn stop_normalising(&self) {
+        if let Some(engine) = self.engine() {
+            engine.stop_normalising();
+        }
+    }
+
+    #[napi]
     pub fn set_volume(&self, gain: f64) {
         if let Some(engine) = self.engine() {
             engine.set_volume(gain as f32);
