@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getApp } from '$lib/context'
-  import { styleRows } from '$lib/cueStyle'
+  import { memorySummary, padRules, type MemorySummary, type PadRule } from '$lib/cueStyle'
   import { ipcErrorMessage } from '$lib/ipcError'
   import { suspendModal } from '$lib/modal'
   import type { CueSort, CueStyle } from '../../../../preload/autoCue'
@@ -28,28 +28,19 @@
 >
   <form method="dialog" class="p-5">
     <h2 class="text-[13.5px] font-semibold">What the cue palette teaches</h2>
-    <p class="mt-1.5 text-[12.5px] leading-relaxed text-muted">
-      Learnt from the cues you placed yourself on the palette’s {paletteIds.length}
-      {paletteIds.length === 1 ? 'track' : 'tracks'}. Memory cues go on the section starts you cue most often, likeliest
-      first; hot cues follow one rule per pad.
+    <p class="mt-1 text-[12px] text-muted">
+      From your own cues on {paletteIds.length}
+      {paletteIds.length === 1 ? 'track' : 'tracks'}. Shows only what auto cue uses, and how often you cue it.
     </p>
     {#each styles as style (style.title)}
-      <h3 class="mt-4 mb-1 text-[10.5px] font-semibold tracking-wider text-faint uppercase">{style.title}</h3>
+      <h3 class="mt-4 mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">{style.title}</h3>
       {#await style.learnt}
         <p class="text-[12px] text-faint">Learning…</p>
       {:then learnt}
-        {@const rows = styleRows(learnt)}
-        {#if rows.length}
-          <ul class="space-y-1">
-            {#each rows as row (row.label)}
-              <li class="flex items-baseline gap-3 text-[12.5px]">
-                <span class="flex-1">{row.label}</span>
-                <span class="tabular shrink-0 text-[11px] text-faint">{row.tally}</span>
-              </li>
-            {/each}
-          </ul>
+        {#if learnt.cues === 'memory'}
+          {@render memory(memorySummary(learnt))}
         {:else}
-          <p class="text-[12px] text-faint">No habit shows up often enough to learn.</p>
+          {@render pads(padRules(learnt))}
         {/if}
       {:catch error}
         <p class="text-[12px] text-faint">{ipcErrorMessage(error)}</p>
@@ -62,3 +53,49 @@
     </div>
   </form>
 </dialog>
+
+{#snippet nothingLearnt()}
+  <p class="text-[12px] text-faint">No habit shows up often enough to learn.</p>
+{/snippet}
+
+{#snippet percentOf(value: number)}
+  <span class="tabular text-faint">{value}%</span>
+{/snippet}
+
+{#snippet memory(summary: MemorySummary)}
+  {#if summary.cued.length}
+    <div class="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5">
+      {#each summary.cued as { kind, places } (kind)}
+        <span class="text-[12.5px] font-medium capitalize">{kind}</span>
+        <div class="flex flex-wrap gap-1">
+          {#each places as place (place.label)}
+            <span class="rounded-md bg-raised px-1.5 py-0.5 text-[11.5px]"
+              >{place.label} {@render percentOf(place.percent)}</span
+            >
+          {/each}
+        </div>
+      {/each}
+    </div>
+    <p class="mt-2 text-[11px] text-faint">
+      Only places you cue {summary.leastPercent}% of the time or more, and never within {summary.barsApart} bars of another
+      cue.
+      {#if summary.notCued.length}Never cues a {summary.notCued.join(' or ')}.{/if}
+    </p>
+  {:else}
+    {@render nothingLearnt()}
+  {/if}
+{/snippet}
+
+{#snippet pads(rules: PadRule[])}
+  {#if rules.length}
+    <div class="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-3 gap-y-1 text-[12.5px]">
+      {#each rules as { pad, rule, percent } (pad)}
+        <span class="rounded bg-raised px-1.5 text-[11px] font-semibold">{pad}</span>
+        <span>{rule}</span>
+        <span class="text-[11px]">{@render percentOf(percent)}</span>
+      {/each}
+    </div>
+  {:else}
+    {@render nothingLearnt()}
+  {/if}
+{/snippet}

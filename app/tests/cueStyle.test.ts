@@ -4,7 +4,7 @@ import { describe, it } from 'node:test'
 
 register(new URL('./resolve-ts.mjs', import.meta.url).href)
 
-const { describeRule, describeStart } = await import('../src/renderer/src/lib/cueStyle.ts')
+const { describeRule, memorySummary } = await import('../src/renderer/src/lib/cueStyle.ts')
 type CueRule = import('../src/preload/autoCue').CueRule
 type SectionStart = import('../src/preload/autoCue').SectionStart
 
@@ -45,28 +45,42 @@ describe('describeRule', () => {
   })
 })
 
-describe('describeStart', () => {
-  const start = (fields: Partial<SectionStart>): SectionStart => ({
-    kind: 'drop',
-    after: { section: 'build' },
-    standsOut: null,
-    ...fields
+describe('memorySummary', () => {
+  type LearntStart = import('../src/preload/autoCue').LearntStart
+  const learnt = (start: Partial<SectionStart>, likelihood: number): LearntStart => ({
+    start: { kind: 'drop', after: { section: 'build' }, standsOut: null, ...start },
+    cued: 0,
+    seen: 0,
+    likelihood
+  })
+  const summary = memorySummary({
+    cueLine: 0.4,
+    closestCues: 32,
+    starts: [
+      learnt({}, 0.77),
+      learnt({ standsOut: true }, 0.82),
+      learnt({ standsOut: false }, 0.59),
+      learnt({ after: { section: 'drop' }, standsOut: true }, 0.57),
+      learnt({ after: { section: 'drop' }, standsOut: false }, 0.27),
+      learnt({ kind: 'build', after: { section: 'breakdown' }, standsOut: false }, 0.1)
+    ]
   })
 
-  it('names the kind and what comes before it', () => {
-    assert.equal(describeStart(start({})), 'A drop after a build')
-    assert.equal(describeStart(start({ kind: 'intro', after: 'trackStart' })), 'An intro opening the track')
-    assert.equal(describeStart(start({ kind: null, after: null })), 'A section')
+  it('shows only the starts it cues, by kind', () => {
+    assert.deepEqual(summary.cued, [
+      {
+        kind: 'drop',
+        places: [
+          { label: 'after build', percent: 77 },
+          { label: 'after drop · long run', percent: 57 }
+        ]
+      }
+    ])
+    assert.deepEqual(summary.notCued, ['build'])
   })
 
-  it('says how a start stands out', () => {
-    assert.equal(
-      describeStart(start({ standsOut: true })),
-      'A drop after a build, where the music changes more than usual'
-    )
-    assert.equal(
-      describeStart(start({ after: { section: 'drop' }, standsOut: true })),
-      'A drop after a drop, after a long run of it'
-    )
+  it('gives the line and spacing it cues by', () => {
+    assert.equal(summary.leastPercent, 40)
+    assert.equal(summary.barsApart, 8)
   })
 })

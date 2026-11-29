@@ -55,8 +55,12 @@ export interface MemoryCueStyle {
   closestCues: number
 }
 
+export interface HotCueStyle {
+  pads: [number, LearntRule][]
+}
+
 /** A style as the native learner writes it: section starts for memory cues, or one rule per hot cue pad. */
-export type CueStyle = ({ cues: 'memory' } & MemoryCueStyle) | { cues: 'hot'; pads: [number, LearntRule][] }
+export type CueStyle = ({ cues: 'memory' } & MemoryCueStyle) | ({ cues: 'hot' } & HotCueStyle)
 
 export interface AutoCueFinished {
   id: string
