@@ -21,6 +21,7 @@
   import RemoveDialog from '$lib/components/RemoveDialog.svelte'
   import ConvertDialog from '$lib/components/ConvertDialog.svelte'
   import AnalysisDialog from '$lib/components/AnalysisDialog.svelte'
+  import ConfirmDialog from '$lib/components/ConfirmDialog.svelte'
   import type { AnalysisSettings } from '$lib/analysis.svelte'
   import type { SettingsSection } from '$lib/components/settings/sections'
 
@@ -58,11 +59,10 @@
     browserPreviews.noteCues(id, cues as Cue[])
     decks.refreshTrack(id)
   })
-  autoCue.onBatchDone(({ done, skipped, failed, error }) => {
+  autoCue.onBatchDone(({ done, failed, error }) => {
     if (error) return library.notify(error, 'error')
     const tracks = (count: number): string => (count === 1 ? 'one track' : `${count} tracks`)
     const parts = [`Auto cued ${tracks(done)}`]
-    if (skipped) parts.push(`left ${tracks(skipped)} with your own cues alone`)
     if (failed) parts.push(`couldn’t cue ${tracks(failed)}`)
     library.notify(parts.join(', '), failed ? 'warning' : 'info')
   })
@@ -291,6 +291,21 @@
       tracks={analysing}
       onrun={(tracks, options: AnalysisSettings) => analysis.analyse(tracks, options)}
       onclose={() => (analysing = null)}
+    />
+  {/if}
+  {#if autoCue.replacing}
+    {@const { request, ownCued } = autoCue.replacing}
+    {@const cues = `${request.sort} cues`}
+    {@const total = request.trackIds.length}
+    <ConfirmDialog
+      title={`Replace ${cues}`}
+      message={`Auto cue replaces every one of a track’s ${cues}. ${
+        total === 1 ? 'This track has' : `${ownCued} of these ${total} tracks have`
+      } ${cues} you placed, which will be deleted. This can’t be undone.`}
+      confirmLabel={`Replace ${cues}`}
+      danger
+      onconfirm={() => autoCue.confirm()}
+      onclose={() => autoCue.dismiss()}
     />
   {/if}
 </div>

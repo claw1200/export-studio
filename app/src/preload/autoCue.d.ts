@@ -62,8 +62,6 @@ export interface AutoCueFinished {
   id: string
   /** The track's cues after the automatic ones were written. */
   cues?: unknown[]
-  /** Left alone because it already has the DJ's own cues of this sort. */
-  skipped?: boolean
   error?: string
 }
 
@@ -72,7 +70,6 @@ export interface AutoCueProgress {
   learning: boolean
   total: number
   done: number
-  skipped: number
   failed: number
   finished?: AutoCueFinished
   /** Set once, when learning fails and nothing is cued. */

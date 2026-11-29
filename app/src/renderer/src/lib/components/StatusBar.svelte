@@ -175,8 +175,8 @@
   {/if}
 
   {#if autoCue.running && autoCue.progress}
-    {@const { learning, total, done, skipped, failed } = autoCue.progress}
-    {@const settled = done + skipped + failed}
+    {@const { learning, total } = autoCue.progress}
+    {@const settled = autoCue.settled}
     {@render task(
       learning
         ? 'Learning your cue style'

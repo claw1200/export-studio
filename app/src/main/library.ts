@@ -30,6 +30,7 @@ const READS: CommandHandlers = {
     }
     return lib.mediaResolve(text(p?.kind), text(p?.id), text(p?.size))
   },
+  'track.cues': (lib, p) => lib.trackCues(list(p?.ids)),
   'track.previews': (lib, p) => lib.trackPreviews(list(p?.ids)),
   'files.read': (lib, p) => lib.filesRead(list(p?.paths)),
   'track.findMissing': (lib, p) => lib.trackFindMissing(list(p?.ids), text(p?.directory)),

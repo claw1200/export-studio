@@ -444,7 +444,7 @@
               autoRelocate: onautorelocate,
               remove: onremove,
               analyse: onanalyse,
-              autoCue: (tracks, sort) => autoCue.run(tracks, sort),
+              autoCue: (tracks, sort) => void autoCue.run(tracks, sort),
               clearCues: (tracks, sorts) => (clearingCues = { tracks, sorts }),
               convert: onconvert,
               exportZip,

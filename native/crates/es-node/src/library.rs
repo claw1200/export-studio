@@ -180,6 +180,7 @@ enum Op {
     PlaylistTracks(String),
     HistoryTracks(String),
     TrackDetail(String),
+    TrackCues(Vec<String>),
     TrackPreviews(Vec<String>),
     TrackRelocate(String),
     TrackFindMissing(Vec<String>, String),
@@ -244,6 +245,7 @@ impl Run {
             Op::CueDelete(_, _) => "cue.delete",
             Op::CueSetColor(_, _, _) => "cue.setColor",
             Op::TrackDetail(_) => "track.detail",
+            Op::TrackCues(_) => "track.cues",
             Op::SetPhrases(..) => "track.setPhrases",
             Op::TrackPreviews(_) => "track.previews",
             Op::Usb(UsbOp::List) => "usb.list",
@@ -331,6 +333,7 @@ impl Run {
             Op::PlaylistTracks(id) => return json_of(&service.playlist_tracks(id).map_err(failure)?),
             Op::HistoryTracks(id) => return json_of(&service.history_tracks(id).map_err(failure)?),
             Op::TrackDetail(id) => return json_of(&service.track_detail(id).map_err(failure)?),
+            Op::TrackCues(ids) => return json_of(&service.track_cues(ids).map_err(failure)?),
             Op::TrackPreviews(ids) => {
                 let (device, own): (Vec<String>, Vec<String>) =
                     ids.iter().cloned().partition(|id| id.starts_with("usb:"));
@@ -656,6 +659,11 @@ impl RekordboxLibrary {
     #[napi(ts_return_type = "Promise<unknown>")]
     pub fn track_detail(&self, id: String) -> AsyncTask<Run> {
         self.run(Op::TrackDetail(id))
+    }
+
+    #[napi(ts_return_type = "Promise<unknown>")]
+    pub fn track_cues(&self, ids: Vec<String>) -> AsyncTask<Run> {
+        self.run(Op::TrackCues(ids))
     }
 
     #[napi(ts_return_type = "Promise<unknown>")]

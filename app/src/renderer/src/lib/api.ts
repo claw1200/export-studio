@@ -48,6 +48,7 @@ export const api = {
   playlistTracks: (id: string) => call<string[]>('playlist.tracks', { id }),
   historyTracks: (id: string) => call<string[]>('history.tracks', { id }),
   trackDetail: (id: string) => call<TrackDetail>('track.detail', { id }),
+  trackCues: (ids: string[]) => call<TrackCues[]>('track.cues', { ids }),
   trackPreviews: (ids: string[]) => call<TrackPreview[]>('track.previews', { ids }),
   setHotCue: (id: string, kind: number, ms: number, endMs: number | null = null) =>
     call<Cue[]>('cue.setHot', { id, kind, ms, endMs }),

@@ -110,6 +110,7 @@ export interface EngineCommandParams {
   'playlist.tracks': { id: string }
   'history.tracks': { id: string }
   'track.detail': { id: string }
+  'track.cues': { ids: string[] }
   'media.resolve': { kind: string; id: string; size?: string }
   'track.previews': { ids: string[] }
   'files.read': { paths: string[] }

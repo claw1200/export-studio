@@ -1,6 +1,6 @@
 import { BrowserWindow, ipcMain } from 'electron'
 import type { AutoCueFinished, AutoCueProgress, AutoCueRequest, CueSort } from '../preload/autoCue'
-import { AUTO_CUE_COMMENT } from '../shared/cues'
+import { isOwnCue } from '../shared/cues'
 import { nativeBuild, type NativeCuedTrack, type NativeGrid, type NativeModule } from './audio/native'
 import { CueStyleCache } from './cueStyleCache'
 import type { Library } from './library'
@@ -20,12 +20,11 @@ interface Detail {
 }
 
 const ofSort = (cue: DetailCue, sort: CueSort): boolean => cue.kind === sort
-const isOwn = (cue: DetailCue): boolean => cue.comment !== AUTO_CUE_COMMENT
 
 /**
  * Learns a cue style from the palette's tracks, then places cues with it on other tracks a few at
- * a time and writes them, marked automatic. Tracks that already have the DJ's own cues of the
- * sort are left alone. Progress goes to every window on `autoCue:progress`.
+ * a time and writes them, marked automatic, in place of every cue of the sort they had. Progress
+ * goes to every window on `autoCue:progress`.
  */
 export class AutoCue {
   private progress: AutoCueProgress | null = null
@@ -65,7 +64,7 @@ export class AutoCue {
       const found = await this.source(id)
       if (!found?.detail.beatgrid) continue
       const cues = found.detail.cues
-        .filter((cue) => isOwn(cue) && ofSort(cue, sort))
+        .filter((cue) => isOwnCue(cue) && ofSort(cue, sort))
         .map((cue) => ({ kind: cue.slot, startMs: cue.start }))
       if (cues.length) tracks.push({ path: found.path, grid: found.detail.beatgrid, cues })
     }
@@ -80,7 +79,7 @@ export class AutoCue {
 
   private async run({ trackIds, paletteIds, sort }: AutoCueRequest): Promise<void> {
     if (this.progress) throw new Error('Auto cue is already running')
-    this.progress = { learning: true, total: trackIds.length, done: 0, skipped: 0, failed: 0 }
+    this.progress = { learning: true, total: trackIds.length, done: 0, failed: 0 }
     this.broadcast()
     let style: string
     try {
@@ -108,7 +107,6 @@ export class AutoCue {
     try {
       const found = await this.source(id)
       if (!found?.detail.beatgrid) return { id, error: 'No beatgrid or audio file; analyse the track first' }
-      if (found.detail.cues.some((cue) => isOwn(cue) && ofSort(cue, sort))) return { id, skipped: true }
       const placed = await this.addon().placeCues(found.path, found.detail.beatgrid, style)
       const cues = await this.library.call<unknown[]>('cue.placeAuto', {
         id,
@@ -127,7 +125,6 @@ export class AutoCue {
     this.progress = {
       ...this.progress,
       done: this.progress.done + (finished.cues ? 1 : 0),
-      skipped: this.progress.skipped + (finished.skipped ? 1 : 0),
       failed: this.progress.failed + (finished.error ? 1 : 0)
     }
     this.broadcast(finished)

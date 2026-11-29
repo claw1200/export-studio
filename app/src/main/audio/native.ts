@@ -128,6 +128,7 @@ export interface NativeLibrary {
   playlistTracks(id: string): Promise<unknown>
   historyTracks(id: string): Promise<unknown>
   trackDetail(id: string): Promise<unknown>
+  trackCues(ids: string[]): Promise<unknown>
   mediaResolve(kind: string, id: string, size: string): Promise<unknown>
   cueSetHot(id: string, kind: number, ms: number, endMs: number | null): Promise<unknown>
   cueAddMemory(id: string, ms: number, endMs: number | null): Promise<unknown>
