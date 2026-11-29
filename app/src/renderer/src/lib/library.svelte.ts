@@ -1149,12 +1149,15 @@ export class Library {
     if (this.selectedId && ids.has(this.selectedId)) this.selectedId = null
   }
 
+  private resetForNewSource(): void {
+    this.query = ''
+    this.sort = null
+    this.selection = this.selectedId ? new Set([this.selectedId]) : new Set()
+  }
+
   async setSource(source: Source): Promise<void> {
     const token = ++this.sourceToken
-    if (!this.isSource(source)) {
-      this.sort = null
-      this.selection = this.selectedId ? new Set([this.selectedId]) : new Set()
-    }
+    if (!this.isSource(source)) this.resetForNewSource()
     this.source = source
     if (source.type === 'collection' || source.type === 'tag' || source.type === 'cuePalette') {
       this.sourceIds = null

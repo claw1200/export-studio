@@ -62,6 +62,7 @@ export class Deck {
     this.anchor = NO_ANCHOR
     this.afterLoad = { seek: false }
     this.stopFrames()
+    this.resetPitch()
     this.send({ op: 'load', deck: this.index, trackId, request: this.request })
   }
 
@@ -203,6 +204,11 @@ export class Deck {
     if (shift === this.keyShift) return
     this.keyShift = shift
     this.send({ op: 'keyShift', deck: this.index, semitones: shift })
+  }
+
+  private resetPitch(): void {
+    this.setTempo(1)
+    this.setKeyShift(0)
   }
 
   private send(command: EngineCommand): void {
