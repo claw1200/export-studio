@@ -57,6 +57,8 @@ export interface NativeEngine {
   setTempo(deck: number, tempo: number): void
   setMasterTempo(deck: number, on: boolean): void
   setVolume(gain: number): void
+  normaliseTo(peakDb: number): void
+  stopNormalising(): void
   setDeckGain(deck: number, gain: number): void
   setDeckLow(deck: number, gain: number | null): void
   setKeyShift(deck: number, semitones: number): void

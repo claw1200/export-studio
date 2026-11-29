@@ -3,6 +3,7 @@
   import { api } from '$lib/api'
   import { DEFAULT_BACKUP_SETTINGS } from '$lib/backups.svelte'
   import { getApp } from '$lib/context'
+  import { DEFAULT_NORMALISATION, type Normalisation } from '$lib/deck/output.svelte'
   import { DEFAULT_DECK_PREFS, type CuePlacement, type TempoReadout } from '$lib/deck/prefs.svelte'
   import { layerModifierName } from '$lib/keymap'
   import { DEFAULT_LIBRARY_PREFS } from '$lib/library.svelte'
@@ -20,6 +21,7 @@
 
   const { library, decks, keybinds, backups } = getApp()
   const prefs = decks.prefs
+  const output = decks.output
 
   const PLACEMENTS: Choice<CuePlacement>[] = [
     { id: 'playhead', label: 'Playhead' },
@@ -28,6 +30,12 @@
   const TEMPO_READOUTS: Choice<TempoReadout>[] = [
     { id: 'absolute', label: 'Value' },
     { id: 'relative', label: 'Change' }
+  ]
+  const NORMALISATION_CHOICES: Choice<Normalisation>[] = [
+    { id: 'off', label: 'Off' },
+    { id: '0', label: '0 dB' },
+    { id: '-3', label: '−3 dB' },
+    { id: '-6', label: '−6 dB' }
   ]
 
   const defaults = allOf(
@@ -55,6 +63,11 @@
       () => prefs.tempoReadout,
       DEFAULT_DECK_PREFS.tempoReadout,
       (r) => prefs.setTempoReadout(r)
+    ),
+    setting(
+      () => output.normalisation,
+      DEFAULT_NORMALISATION,
+      (n) => output.setNormalisation(n)
     )
   )
 
@@ -102,6 +115,13 @@
       options={TEMPO_READOUTS}
       current={prefs.tempoReadout}
       onpick={(r) => prefs.setTempoReadout(r)}
+    />
+    <SettingChoice
+      label="Normalise playback"
+      description="Every track plays with its loudest peak at this level, before the deck and master levels, so quiet and loud masters match."
+      options={NORMALISATION_CHOICES}
+      current={output.normalisation}
+      onpick={(n) => output.setNormalisation(n)}
     />
   </div>
 

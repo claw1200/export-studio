@@ -14,6 +14,7 @@ mod clock;
 mod deck;
 mod fade;
 mod isolator;
+mod normalise;
 mod reader;
 mod scrub;
 mod sink;
@@ -29,10 +30,12 @@ use std::time::{Duration, Instant};
 pub use block::{BLOCK_FRAMES, RING_BLOCKS, RING_CAPACITY};
 pub use clock::DeckSnapshot;
 pub use fade::FADE_FRAMES;
+pub use normalise::Decibels;
 pub use sink::{CpalSink, NullSink, Render, Sink};
 pub use tempo::{MAX_TEMPO, MIN_TEMPO};
 
 use clock::{DeckClock, KeepTime};
+use normalise::Normaliser;
 use reader::DeckReader;
 use smooth::Smoothed;
 use sync::{BeatSync, Grid, Moment, Timeline};
@@ -81,6 +84,7 @@ pub struct Engine {
     gains: Vec<Arc<AtomicU32>>,
     /// Each deck's isolator low level, linear, 0 to 1, as f32 bits. Negative is out of the path.
     lows: Vec<Arc<AtomicU32>>,
+    normaliser: Arc<Normaliser>,
     /// The callback only ever tries the lock, so holding it never holds up audio.
     sync: Arc<Mutex<BeatSync>>,
     timeline: Arc<Timeline>,
@@ -124,6 +128,8 @@ impl Engine {
         let deck_levels: Vec<Arc<AtomicU32>> = gains.iter().map(Arc::clone).collect();
         let lows: Vec<Arc<AtomicU32>> = (0..decks).map(|_| Arc::new(AtomicU32::new(ISOLATOR_OFF.to_bits()))).collect();
         let deck_lows: Vec<Arc<AtomicU32>> = lows.iter().map(Arc::clone).collect();
+        let normaliser = Arc::new(Normaliser::new(decks));
+        let callback_normaliser = Arc::clone(&normaliser);
         let mut isolators: Vec<Option<isolator::Isolator>> = (0..decks).map(|_| None).collect();
         let rate = Arc::new(AtomicU32::new(0));
         let callback_rate = Arc::clone(&rate);
@@ -140,10 +146,15 @@ impl Engine {
             if let Ok(mut sync) = callback_sync.try_lock() {
                 sync.follow_tempo(&callback_clocks);
             }
-            for ((((reader, level), smooth), low), isolator) in
-                readers.iter_mut().zip(&deck_levels).zip(&mut deck_smoothed).zip(&deck_lows).zip(&mut isolators)
+            for (deck, ((((reader, level), smooth), low), isolator)) in readers
+                .iter_mut()
+                .zip(&deck_levels)
+                .zip(&mut deck_smoothed)
+                .zip(&deck_lows)
+                .zip(&mut isolators)
+                .enumerate()
             {
-                let target = f32::from_bits(level.load(Ordering::Relaxed));
+                let target = f32::from_bits(level.load(Ordering::Relaxed)) * callback_normaliser.gain(deck);
                 let smooth = smooth.get_or_insert_with(|| Smoothed::new(target, sample_rate, 10.0));
                 let deck_out = &mut scratch[..out.len()];
                 deck_out.fill(0.0);
@@ -185,7 +196,7 @@ impl Engine {
             clock.set_sample_rate(sample_rate);
             handles.push(deck::spawn(id, clock, producer, sample_rate, Arc::clone(events))?);
         }
-        Ok(Self { decks: handles, sink, sample_rate, master, gains, lows, sync, timeline })
+        Ok(Self { decks: handles, sink, sample_rate, master, gains, lows, normaliser, sync, timeline })
     }
 
     pub fn sample_rate(&self) -> u32 {
@@ -212,6 +223,7 @@ impl Engine {
             handle.clock().request_load(request);
             handle.send(deck::Command::Load { request, path: PathBuf::from(path) });
         }
+        self.normaliser.track_loaded(deck, path);
         self.settle();
     }
 
@@ -220,6 +232,7 @@ impl Engine {
             handle.clock().request_load(0);
             handle.send(deck::Command::Unload);
         }
+        self.normaliser.track_unloaded(deck);
         self.settle();
     }
 
@@ -524,6 +537,15 @@ impl Engine {
         if let Some(level) = self.gains.get(deck) {
             level.store(safe.to_bits(), Ordering::Relaxed);
         }
+    }
+
+    /// Scales every deck so its track's loudest sample plays at `peak` dBFS, under its own level.
+    pub fn normalise_to(&self, peak: Decibels) {
+        self.normaliser.normalise_to(peak);
+    }
+
+    pub fn stop_normalising(&self) {
+        self.normaliser.stop_normalising();
     }
 
     /// One deck's isolator low band, linear, 0 (killed) to 1 (full), or `None` to take the
