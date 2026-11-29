@@ -59,14 +59,22 @@ export function loadSettings(): void {
   }
 }
 
+export function readSetting(key: string): string | undefined {
+  return values[key]
+}
+
+export function writeSetting(key: string, value: string): void {
+  values[key] = value
+  schedule()
+}
+
 export function registerSettings(): void {
   ipcMain.on('settings:load', (event) => {
     event.returnValue = { exists: existed, values: { ...values } }
   })
   ipcMain.on('settings:set', (_event, key: unknown, value: unknown) => {
     if (typeof key !== 'string' || !key || typeof value !== 'string') return
-    values[key] = value
-    schedule()
+    writeSetting(key, value)
   })
   ipcMain.on('settings:replace', (_event, next: unknown) => {
     values = bagFrom(next)
