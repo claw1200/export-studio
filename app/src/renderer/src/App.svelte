@@ -4,6 +4,7 @@
   import { browserPreviews } from '$lib/browserPreview.svelte'
   import { setApp } from '$lib/context'
   import { Analysis, analysable } from '$lib/analysis.svelte'
+  import { AutoCue } from '$lib/autoCue.svelte'
   import { Backups } from '$lib/backups.svelte'
   import { Library } from '$lib/library.svelte'
   import { Decks } from '$lib/decks.svelte'
@@ -12,7 +13,7 @@
   import { Keybinds } from '$lib/keybinds.svelte'
   import { isFileDrag } from '$lib/library/drop'
   import { getSetting, setSetting } from '$lib/settings'
-  import type { ConvertPreset, Track } from '$lib/types'
+  import type { ConvertPreset, Cue, Track } from '$lib/types'
   import TitleBar from '$lib/components/TitleBar.svelte'
   import StatusBar from '$lib/components/StatusBar.svelte'
   import TrackEditDialog from '$lib/components/TrackEditDialog.svelte'
@@ -20,6 +21,7 @@
   import RemoveDialog from '$lib/components/RemoveDialog.svelte'
   import ConvertDialog from '$lib/components/ConvertDialog.svelte'
   import AnalysisDialog from '$lib/components/AnalysisDialog.svelte'
+  import ConfirmDialog from '$lib/components/ConfirmDialog.svelte'
   import type { AnalysisSettings } from '$lib/analysis.svelte'
   import type { SettingsSection } from '$lib/components/settings/sections'
 
@@ -28,7 +30,8 @@
   const keybinds = new Keybinds()
   const analysis = new Analysis()
   const backups = new Backups(library, decks, analysis)
-  setApp({ library, decks, keybinds, analysis, backups, audition: decks.audition })
+  const autoCue = new AutoCue(library)
+  setApp({ library, decks, keybinds, analysis, autoCue, backups, audition: decks.audition })
 
   const initialMode = modeById(getSetting('mode'))
   let mode = $state.raw(initialMode)
@@ -47,12 +50,27 @@
     decks.adoptImported(tracks)
     analysis.afterImport(tracks)
   })
-  library.onRemoved((ids) => decks.ejectWhere((id) => ids.includes(id)))
+  library.onRemoved((ids) => {
+    decks.ejectWhere((id) => ids.includes(id))
+    library.cuePalette.remove(ids)
+  })
+  autoCue.onFinished(({ id, cues }) => {
+    if (!cues) return
+    browserPreviews.noteCues(id, cues as Cue[])
+    decks.refreshTrack(id)
+  })
+  autoCue.onBatchDone(({ done, failed, error }) => {
+    if (error) return library.notify(error, 'error')
+    const tracks = (count: number): string => (count === 1 ? 'one track' : `${count} tracks`)
+    const parts = [`Auto cued ${tracks(done)}`]
+    if (failed) parts.push(`couldn’t cue ${tracks(failed)}`)
+    library.notify(parts.join(', '), failed ? 'warning' : 'info')
+  })
   analysis.onFinished((track) => {
     if (!track) return
     browserPreviews.forget([track.id])
     library.updateRows([track])
-    for (const player of decks.withTrack(track.id)) void player.refreshDetail()
+    decks.refreshTrack(track.id)
   })
   analysis.onBatchDone((analysed, failed, error) => {
     if (!failed) return
@@ -273,6 +291,21 @@
       tracks={analysing}
       onrun={(tracks, options: AnalysisSettings) => analysis.analyse(tracks, options)}
       onclose={() => (analysing = null)}
+    />
+  {/if}
+  {#if autoCue.replacing}
+    {@const { request, ownCued } = autoCue.replacing}
+    {@const cues = `${request.sort} cues`}
+    {@const total = request.trackIds.length}
+    <ConfirmDialog
+      title={`Replace ${cues}`}
+      message={`Auto cue replaces every one of a track’s ${cues}. ${
+        total === 1 ? 'This track has' : `${ownCued} of these ${total} tracks have`
+      } ${cues} you placed, which will be deleted. This can’t be undone.`}
+      confirmLabel={`Replace ${cues}`}
+      danger
+      onconfirm={() => autoCue.confirm()}
+      onclose={() => autoCue.dismiss()}
     />
   {/if}
 </div>

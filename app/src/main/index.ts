@@ -4,6 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import macIcon from '../../resources/icon-mac.png?asset'
 import { AnalysisQueue } from './analysis'
+import { AutoCue } from './autoCue'
 import { AudioBridge } from './audio/bridge'
 import { buildMenu, registerFiles } from './files'
 import { handleMediaProtocol, registerMediaScheme } from './media'
@@ -19,6 +20,7 @@ process.env.EXPORTSTUDIO_FFMPEG ??= ffmpegBinary()
 const library = new Library(() => audio.addon())
 const audio = new AudioBridge(library)
 const analysis = new AnalysisQueue(library, () => audio.addon())
+const autoCue = new AutoCue(library, () => audio.addon())
 registerMediaScheme()
 
 function createWindow(): BrowserWindow {
@@ -76,6 +78,7 @@ app.whenReady().then(() => {
   handleMediaProtocol(library)
   audio.register()
   analysis.register()
+  autoCue.register()
   buildMenu()
   registerFiles()
   loadSettings()

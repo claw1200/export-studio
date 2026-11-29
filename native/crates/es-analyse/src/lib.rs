@@ -2,10 +2,12 @@
 //! from. Our own algorithm, written from published methods; it is not rekordbox's.
 
 mod attack;
+pub mod cue_style;
 pub mod downbeat;
 pub mod key;
 pub mod onset;
 pub mod spectrum;
+pub mod structure;
 pub mod tempo;
 pub mod waveform;
 
@@ -23,21 +25,25 @@ const ONSET_FRAME: usize = 1024;
 const ONSET_HOP: usize = 256;
 const KICK_HZ: (f64, f64) = (30.0, 150.0);
 const ONSET_HZ: (f64, f64) = (30.0, 16_000.0);
+/// How many times more of the phrase changes another beat of the bar must carry before a detected
+/// grid's downbeat moves to it.
+const DOWNBEAT_RECHECK_TRUST: f64 = 3.0;
+/// How far from a beat, in beats, a cue placed by hand may sit and still count as on it.
+const CUE_SNAP_BEATS: f64 = 0.25;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Options {
     pub tempo: TempoOptions,
     pub grid: bool,
     pub key: bool,
+    pub sections: bool,
+    /// Sections are found on this grid, and no new grid is detected.
+    pub kept_grid: Option<Vec<Beat>>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self {
-            tempo: TempoOptions::default(),
-            grid: true,
-            key: true,
-        }
+        Self { tempo: TempoOptions::default(), grid: true, key: true, sections: true, kept_grid: None }
     }
 }
 
@@ -58,6 +64,30 @@ pub struct Analysis {
     pub key: Option<key::Key>,
     /// [`waveform::LANES`] bytes per entry at [`waveform::RATE`] entries per second.
     pub waveform: Vec<u8>,
+    /// On the kept grid when there is one, otherwise on `beats`.
+    pub sections: Vec<structure::Section>,
+}
+
+/// The beat of `grid` nearest `ms`, if one is within `tolerance_ms` of it.
+pub fn nearest_beat(grid: &[Beat], ms: f64, tolerance_ms: f64) -> Option<usize> {
+    let after = grid.partition_point(|beat| f64::from(beat.time_ms) < ms);
+    let distance = |index: usize| (f64::from(grid[index].time_ms) - ms).abs();
+    [after.checked_sub(1), Some(after)]
+        .into_iter()
+        .flatten()
+        .filter(|&index| index < grid.len())
+        .min_by(|&a, &b| distance(a).total_cmp(&distance(b)))
+        .filter(|&index| distance(index) <= tolerance_ms)
+}
+
+/// The beat a hand-placed cue sits on: the nearest one, if within a quarter of a beat. Cues are
+/// put on beats, so a cue further off than its beat's own jitter is one the grid has moved under
+/// since, and a quarter of a beat still can't reach the wrong beat.
+pub fn beat_of_cue(grid: &[Beat], ms: f64) -> Option<usize> {
+    let nearest = nearest_beat(grid, ms, f64::INFINITY)?;
+    let neighbour = if nearest + 1 < grid.len() { nearest + 1 } else { nearest.checked_sub(1)? };
+    let beat_ms = f64::from(grid[nearest].time_ms.abs_diff(grid[neighbour].time_ms));
+    nearest_beat(grid, ms, beat_ms * CUE_SNAP_BEATS)
 }
 
 /// Decodes `path` through the deck's decoder at [`SAMPLE_RATE`], mixed to mono.
@@ -85,18 +115,49 @@ pub fn analyse_file(path: &Path, options: &Options) -> Result<Analysis, DecodeEr
 
 pub fn analyse_samples(mono: &[f32], sample_rate: f64, options: &Options) -> Analysis {
     let duration = mono.len() as f64 / sample_rate;
+    let detect_grid = options.grid && options.kept_grid.is_none();
     let (grid, key) = rayon::join(
-        || options.grid.then(|| beatgrid(mono, sample_rate, duration, &options.tempo)).flatten(),
+        || detect_grid.then(|| beatgrid(mono, sample_rate, duration, &options.tempo)).flatten(),
         || options.key.then(|| key::analyse(mono, sample_rate)).flatten(),
     );
-    let (bpm, beats) = grid.unwrap_or_default();
-    Analysis {
-        duration,
-        bpm,
-        beats,
-        key,
-        waveform: waveform::features(mono, sample_rate),
+    let (bpm, mut beats) = grid.unwrap_or_default();
+    let (waveform, sections) = rayon::join(
+        || waveform::features(mono, sample_rate),
+        || recheck_downbeats_and_find_sections(mono, sample_rate, &mut beats, options),
+    );
+    Analysis { duration, bpm, beats, key, waveform, sections }
+}
+
+/// Sections on the kept grid, or on `detected` after checking its downbeats against where the
+/// music changes: a detected grid is renumbered when another beat of the bar carries clearly more
+/// of the track's phrase changes. A kept grid is the user's and is never renumbered.
+fn recheck_downbeats_and_find_sections(
+    mono: &[f32],
+    sample_rate: f64,
+    detected: &mut [Beat],
+    options: &Options,
+) -> Vec<structure::Section> {
+    let segment = |features: &structure::BeatFeatures| {
+        if options.sections {
+            structure::segment(features, &structure::Tuning::default())
+        } else {
+            Vec::new()
+        }
+    };
+    if let Some(kept) = options.kept_grid.as_deref().filter(|kept| !kept.is_empty()) {
+        return if options.sections { structure::sections_on(mono, sample_rate, kept) } else { Vec::new() };
     }
+    if detected.is_empty() {
+        return Vec::new();
+    }
+    let features = structure::BeatFeatures::measure(mono, sample_rate, detected);
+    let votes = structure::bar_phase_votes(&features);
+    let phase = structure::bar_phase(features.on_downbeat(), &votes, DOWNBEAT_RECHECK_TRUST);
+    let numbers = downbeat::numbers(detected.len(), phase);
+    for (beat, number) in detected.iter_mut().zip(numbers) {
+        beat.number = number;
+    }
+    segment(&features.counting_bars_from(phase))
 }
 
 fn beatgrid(mono: &[f32], sample_rate: f64, duration: f64, opts: &TempoOptions) -> Option<(f64, Vec<Beat>)> {
@@ -106,19 +167,8 @@ fn beatgrid(mono: &[f32], sample_rate: f64, duration: f64, opts: &TempoOptions) 
     );
     let onset = onset::smooth(&onset::flux(&stft, ONSET_HZ.0, ONSET_HZ.1), 1);
     let low = onset::smooth(&onset::flux(&stft, KICK_HZ.0, KICK_HZ.1), 1);
-    let bands: Vec<_> = tempo::PHASE_BANDS
-        .iter()
-        .map(|&(a, b)| onset::smooth(&onset::flux(&stft, a, b), 1))
-        .collect();
-    let grid = tempo::estimate(
-        &tempo::Inputs {
-            bands: &bands,
-            onset: &onset,
-            attacks: &attacks,
-            duration,
-        },
-        opts,
-    )?;
+    let bands: Vec<_> = tempo::PHASE_BANDS.iter().map(|&(a, b)| onset::smooth(&onset::flux(&stft, a, b), 1)).collect();
+    let grid = tempo::estimate(&tempo::Inputs { bands: &bands, onset: &onset, attacks: &attacks, duration }, opts)?;
     let first = downbeat::first_downbeat(&stft, &grid.beats, &|t| f64::from(low.at_time(t)));
     let numbers = downbeat::numbers(grid.beats.len(), first);
     let beats = grid
@@ -140,6 +190,17 @@ mod tests {
     use super::*;
 
     const RATE: f64 = 44_100.0;
+
+    #[test]
+    fn a_cue_counts_on_the_nearest_beat_within_a_quarter_of_one() {
+        let grid: Vec<Beat> = (0..4u32)
+            .map(|index| Beat { number: (index % 4) as u8 + 1, tempo_x100: 13_800, time_ms: 28 + index * 435 })
+            .collect();
+        assert_eq!(beat_of_cue(&grid, 51.0), Some(0));
+        assert_eq!(beat_of_cue(&grid, 463.0 - 100.0), Some(1));
+        assert_eq!(beat_of_cue(&grid, 463.0 - 120.0), None);
+        assert_eq!(beat_of_cue(&grid, 1333.0 + 50.0), Some(3));
+    }
 
     /// A kick (decaying 55 Hz sine with a click) on every beat, hats on the off-beats, and a held
     /// chord, starting `offset` seconds in.
@@ -200,19 +261,26 @@ mod tests {
     fn dynamic_follows_a_tempo_change() {
         let mut audio = track(120.0, 48.0, 0.0, &[220.0]);
         audio.extend(track(128.0, 48.0, 0.0, &[220.0]));
-        let options = Options {
-            tempo: TempoOptions {
-                dynamic: true,
-                ..TempoOptions::default()
-            },
-            ..Options::default()
-        };
+        let options =
+            Options { tempo: TempoOptions { dynamic: true, ..TempoOptions::default() }, ..Options::default() };
         let a = analyse_samples(&audio, RATE, &options);
         let tempos: Vec<u16> = a.beats.iter().map(|b| b.tempo_x100).collect();
         assert_eq!(tempos.first(), Some(&12_000));
         assert_eq!(tempos.last(), Some(&12_800));
         let change = a.beats.iter().find(|b| b.tempo_x100 == 12_800).unwrap();
         assert!((f64::from(change.time_ms) / 1000.0 - 48.0).abs() < 8.0, "changes at {}", change.time_ms);
+    }
+
+    #[test]
+    fn sections_follow_a_kept_grid_instead_of_a_detected_one() {
+        let audio = track(128.0, 60.0, 0.0, &[220.0]);
+        let detected = analyse_samples(&audio, RATE, &Options::default());
+        let kept_grid: Vec<Beat> = detected.beats[..detected.beats.len() / 2].to_vec();
+        let options = Options { kept_grid: Some(kept_grid.clone()), ..Options::default() };
+        let kept = analyse_samples(&audio, RATE, &options);
+        assert!(kept.beats.is_empty());
+        let last = kept.sections.last().expect("sections on the kept grid");
+        assert_eq!(last.first_beat + last.beats, kept_grid.len());
     }
 
     #[test]

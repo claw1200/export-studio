@@ -45,6 +45,27 @@ pub struct Grid {
     pub bpms: Vec<f64>,
 }
 
+impl From<decode::Grid> for Grid {
+    fn from(grid: decode::Grid) -> Self {
+        Self { times: grid.times, beats: grid.beats, bpms: grid.bpms }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Phrase {
+    /// 1-based, counting the beats of the grid.
+    pub first_beat: u16,
+    pub label: String,
+}
+
+/// The phrases in an analysis file, as rekordbox labels them.
+pub(crate) fn phrases(ext: Option<&Tags>) -> Vec<Phrase> {
+    let structure = ext.and_then(rb_anlz::phrase::song_structure);
+    let phrases = structure.map(|s| s.phrases).unwrap_or_default();
+    phrases.iter().map(|phrase| Phrase { first_beat: phrase.first_beat, label: phrase.to_string() }).collect()
+}
+
 #[derive(Debug, Serialize)]
 pub struct Colour {
     pub length: usize,
@@ -82,6 +103,7 @@ pub struct Detail {
     pub file_exists: bool,
     pub cues: Vec<Cue>,
     pub beatgrid: Option<Grid>,
+    pub phrases: Vec<Phrase>,
     pub waveform: Waveform,
 }
 
@@ -137,7 +159,9 @@ pub fn track_detail(lib: &Library, share: &Path, id: &str) -> Result<Detail> {
     let ex2 = tags(share, relative, "2EX");
 
     let rgb = ext.as_ref().and_then(decode::rgb);
-    let bands = |kind: &str| ex2.as_ref().and_then(|t| decode::bands(t, kind)).map(|b| Bands { length: b.length, bands: b64(&b.bands) });
+    let bands = |kind: &str| {
+        ex2.as_ref().and_then(|t| decode::bands(t, kind)).map(|b| Bands { length: b.length, bands: b64(&b.bands) })
+    };
     let waveform = Waveform {
         rate: DETAIL_RATE,
         three_band: bands("PWV7"),
@@ -145,7 +169,11 @@ pub fn track_detail(lib: &Library, share: &Path, id: &str) -> Result<Detail> {
         mono: if rgb.is_some() {
             None
         } else {
-            ext.as_ref().and_then(decode::mono).map(|m| Mono { length: m.length, heights: b64(&m.heights), whiteness: b64(&m.whiteness) })
+            ext.as_ref().and_then(decode::mono).map(|m| Mono {
+                length: m.length,
+                heights: b64(&m.heights),
+                whiteness: b64(&m.whiteness),
+            })
         },
         rgb: rgb.map(|r| Colour { length: r.length, heights: b64(&r.heights), colors: b64(&r.colors) }),
     };
@@ -153,16 +181,23 @@ pub fn track_detail(lib: &Library, share: &Path, id: &str) -> Result<Detail> {
         id: id.to_owned(),
         file_exists: Path::new(&files.folder_path).is_file(),
         cues: cues(lib, id, ext.as_ref())?,
-        beatgrid: dat.as_ref().and_then(decode::beatgrid).map(|g| Grid { times: g.times, beats: g.beats, bpms: g.bpms }),
+        beatgrid: dat.as_ref().and_then(decode::beatgrid).map(Grid::from),
+        phrases: phrases(ext.as_ref()),
         waveform,
     })
+}
+
+/// A track's phrases as its analysis file holds them.
+pub fn phrases_for(lib: &Library, share: &Path, id: &str) -> Result<Vec<Phrase>> {
+    let files = lib.track_files(id)?.ok_or_else(|| Error::NotFound(format!("track {id}")))?;
+    Ok(phrases(tags(share, files.analysis_path.as_deref(), "EXT").as_ref()))
 }
 
 /// A track's beat grid as its analysis file holds it.
 pub fn beatgrid_for(lib: &Library, share: &Path, id: &str) -> Result<Option<Grid>> {
     let files = lib.track_files(id)?.ok_or_else(|| Error::NotFound(format!("track {id}")))?;
     let dat = tags(share, files.analysis_path.as_deref(), "DAT");
-    Ok(dat.as_ref().and_then(decode::beatgrid).map(|g| Grid { times: g.times, beats: g.beats, bpms: g.bpms }))
+    Ok(dat.as_ref().and_then(decode::beatgrid).map(Grid::from))
 }
 
 /// A short waveform for a browser row.
@@ -215,7 +250,14 @@ impl Preview {
             heights: o.colour_length.map(|_| b64(&o.heights)),
             colors: o.colour_length.map(|_| b64(&o.colors)),
         });
-        Self { id: id.to_owned(), memory, hot, phrase: ext.is_some_and(|e| e.first(rb_anlz::PHRASE_TAG).is_some()), cues, waveform }
+        Self {
+            id: id.to_owned(),
+            memory,
+            hot,
+            phrase: ext.is_some_and(|e| e.first(rb_anlz::PHRASE_TAG).is_some()),
+            cues,
+            waveform,
+        }
     }
 }
 

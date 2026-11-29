@@ -30,6 +30,7 @@ const READS: CommandHandlers = {
     }
     return lib.mediaResolve(text(p?.kind), text(p?.id), text(p?.size))
   },
+  'track.cues': (lib, p) => lib.trackCues(list(p?.ids)),
   'track.previews': (lib, p) => lib.trackPreviews(list(p?.ids)),
   'files.read': (lib, p) => lib.filesRead(list(p?.paths)),
   'track.findMissing': (lib, p) => lib.trackFindMissing(list(p?.ids), text(p?.directory)),
@@ -71,6 +72,14 @@ const WRITES: CommandHandlers = {
   'cue.setHot': (lib, p) =>
     lib.cueSetHot(text(p?.id), Number(p?.kind), Number(p?.ms), p?.endMs == null ? null : Number(p.endMs)),
   'cue.addMemory': (lib, p) => lib.cueAddMemory(text(p?.id), Number(p?.ms), p?.endMs == null ? null : Number(p.endMs)),
+  'cue.placeAuto': (lib, p) =>
+    lib.cuePlaceAuto(
+      text(p?.id),
+      Boolean(p?.hot),
+      ((p?.kinds as unknown[]) ?? []).map(Number),
+      ((p?.startsMs as unknown[]) ?? []).map(Number)
+    ),
+  'cue.clear': (lib, p) => lib.cueClear(list(p?.ids), Boolean(p?.memory), Boolean(p?.hot)),
   'cue.delete': (lib, p) => lib.cueDelete(text(p?.id), text(p?.cueId)),
   'cue.setColor': (lib, p) =>
     lib.cueSetColor(text(p?.id), text(p?.cueId), p?.colorIndex == null ? null : Number(p.colorIndex)),
@@ -94,6 +103,7 @@ const WRITES: CommandHandlers = {
       text(p?.id),
       JSON.stringify({ times: p?.times, beats: p?.beats, bpms: p?.bpms, cues: p?.cues ?? [] })
     ),
+  'track.setPhrases': (lib, p) => lib.trackSetPhrases(text(p?.id), JSON.stringify({ phrases: p?.phrases ?? [] })),
   'track.applyAnalysis': (lib, p) =>
     lib.trackApplyAnalysis(text(p?.id), JSON.stringify({ result: p?.result, options: p?.options })),
   'track.convert': (lib, p) => lib.trackConvert(list(p?.ids), JSON.stringify(p?.preset ?? {}), text(p?.mode)),

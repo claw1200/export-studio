@@ -562,6 +562,8 @@ version = "0.1.0"
 dependencies = [
  "es-decode",
  "rayon",
+ "rb-anlz",
+ "rb-library",
  "realfft",
  "serde",
  "serde_json",
@@ -616,6 +618,7 @@ dependencies = [
 name = "es-engine"
 version = "0.1.0"
 dependencies = [
+ "es-analyse",
  "es-backup",
  "es-convert",
  "es-index",
@@ -661,6 +664,7 @@ dependencies = [
  "napi",
  "napi-build",
  "napi-derive",
+ "rayon",
  "rb-anlz",
  "rb-device",
  "rb-library",

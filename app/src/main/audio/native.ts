@@ -1,5 +1,6 @@
 import { app } from 'electron'
 import { join, sep } from 'path'
+import { statSync } from 'fs'
 
 export interface NativeDeckEvent {
   kind: 'loaded' | 'error'
@@ -67,9 +68,18 @@ export interface NativeEngine {
   close(): void
 }
 
+export interface NativeGrid {
+  times: number[]
+  beats: number[]
+  bpms: number[]
+}
+
 export interface NativeTrackAnalysisOptions {
   grid: boolean
   key: boolean
+  sections: boolean
+  /** Sections are found on this grid, and no new grid is detected. */
+  keptGrid?: NativeGrid | null
   dynamic: boolean
   minBpm: number
   maxBpm: number
@@ -89,6 +99,21 @@ export interface NativeTrackAnalysis {
   key?: { tonic: number; minor: boolean } | null
   /** Eight bytes per 1/150 s: peak and RMS of the whole signal, then the low, mid and high bands. */
   waveform: Uint8Array
+  /** `firstBeat` indexes the kept grid when one was given, otherwise the beats above. */
+  sections: { firstBeat: number; kind: string }[]
+}
+
+export interface NativeCuedTrack {
+  path: string
+  grid: NativeGrid
+  /** `kind` is 0 for a memory cue, otherwise the hot cue's slot as rekordbox numbers it. */
+  cues: { kind: number; startMs: number }[]
+}
+
+export interface NativePlacedCue {
+  /** 0 for a memory cue, otherwise the hot cue's slot as rekordbox numbers it. */
+  kind: number
+  startMs: number
 }
 
 export interface NativeLibrary {
@@ -103,9 +128,13 @@ export interface NativeLibrary {
   playlistTracks(id: string): Promise<unknown>
   historyTracks(id: string): Promise<unknown>
   trackDetail(id: string): Promise<unknown>
+  trackCues(ids: string[]): Promise<unknown>
   mediaResolve(kind: string, id: string, size: string): Promise<unknown>
   cueSetHot(id: string, kind: number, ms: number, endMs: number | null): Promise<unknown>
   cueAddMemory(id: string, ms: number, endMs: number | null): Promise<unknown>
+  cuePlaceAuto(id: string, hot: boolean, kinds: number[], startsMs: number[]): Promise<unknown>
+  trackSetPhrases(id: string, body: string): Promise<unknown>
+  cueClear(ids: string[], memory: boolean, hot: boolean): Promise<unknown>
   cueDelete(id: string, cueId: string): Promise<unknown>
   cueSetColor(id: string, cueId: string, colorIndex: number | null): Promise<unknown>
   onEvent(callback: (event: string, data: string) => void): void
@@ -164,6 +193,9 @@ export interface NativeModule {
   RekordboxLibrary: new () => NativeLibrary
   analyse(path: string, bands: boolean, quality: number): Promise<NativeWave | null>
   analyseTrack(path: string, options: NativeTrackAnalysisOptions): Promise<NativeTrackAnalysis>
+  /** A cue style, as JSON for `placeCues`, learnt from the tracks' memory cues or, with `hot`, hot cues. */
+  learnCueStyle(tracks: NativeCuedTrack[], hot: boolean): Promise<string>
+  placeCues(path: string, grid: NativeGrid, style: string): Promise<NativePlacedCue[]>
 }
 
 /** Built by `npm run build:native` into resources/, which electron-builder unpacks from the asar. */
@@ -172,6 +204,12 @@ function addonPath(): string {
     `app.asar${sep}`,
     `app.asar.unpacked${sep}`
   )
+}
+
+/** Changes whenever the addon is rebuilt, so results it learnt can be told from a newer build's. */
+export function nativeBuild(): string {
+  const { size, mtimeMs } = statSync(addonPath())
+  return `${size}:${mtimeMs}`
 }
 
 export function loadNative(): NativeModule {

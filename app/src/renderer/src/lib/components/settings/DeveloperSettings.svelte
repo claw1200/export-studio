@@ -56,6 +56,12 @@
       on={prefs.unlimitedMemoryCues}
       onflip={() => prefs.setUnlimitedMemoryCues(!prefs.unlimitedMemoryCues)}
     />
+    <SettingToggle
+      label="Show and edit phrases"
+      description="Draw the track's phrases on each deck's waveforms, and edit them from the PHRASE tab on the edit deck."
+      on={prefs.showPhrases}
+      onflip={() => prefs.setShowPhrases(!prefs.showPhrases)}
+    />
     <SettingsGroup title="Waveform height">
       {@render heightScaleSlider('Player waveform', 'Height of the scrolling waveform on each deck.', 'detail')}
       {@render heightScaleSlider(

@@ -6,15 +6,14 @@
 use std::path::Path;
 use std::sync::Arc;
 
+pub mod cue_style;
 mod library;
 mod usb;
 mod usb_settings;
 
 use es_deck::{DeckEvent, DeckSnapshot, Engine, EventSink};
 use napi::bindgen_prelude::*;
-use napi::threadsafe_function::{
-    ErrorStrategy, ThreadSafeCallContext, ThreadsafeFunction, ThreadsafeFunctionCallMode,
-};
+use napi::threadsafe_function::{ErrorStrategy, ThreadSafeCallContext, ThreadsafeFunction, ThreadsafeFunctionCallMode};
 use napi::{Env, JsFunction, Task};
 use napi_derive::napi;
 
@@ -68,12 +67,7 @@ impl From<DeckSnapshot> for DeckSnapshotJs {
 
 fn event_js(event: DeckEvent) -> DeckEventJs {
     match event {
-        DeckEvent::Loaded {
-            deck,
-            load_id,
-            total_frames,
-            sample_rate,
-        } => DeckEventJs {
+        DeckEvent::Loaded { deck, load_id, total_frames, sample_rate } => DeckEventJs {
             kind: "loaded".into(),
             deck: deck as u32,
             load_id: load_id as f64,
@@ -81,11 +75,7 @@ fn event_js(event: DeckEvent) -> DeckEventJs {
             sample_rate,
             message: None,
         },
-        DeckEvent::Error {
-            deck,
-            load_id,
-            message,
-        } => DeckEventJs {
+        DeckEvent::Error { deck, load_id, message } => DeckEventJs {
             kind: "error".into(),
             deck: deck as u32,
             load_id: load_id as f64,
@@ -114,10 +104,8 @@ impl AudioEngine {
         decks: u32,
         #[napi(ts_arg_type = "(event: DeckEventJs) => void")] on_event: JsFunction,
     ) -> Result<Self> {
-        let mut tsfn: ThreadsafeFunction<DeckEventJs, ErrorStrategy::Fatal> = on_event
-            .create_threadsafe_function(0, |ctx: ThreadSafeCallContext<DeckEventJs>| {
-                Ok(vec![ctx.value])
-            })?;
+        let mut tsfn: ThreadsafeFunction<DeckEventJs, ErrorStrategy::Fatal> =
+            on_event.create_threadsafe_function(0, |ctx: ThreadSafeCallContext<DeckEventJs>| Ok(vec![ctx.value]))?;
         // Events must not keep the process alive on their own.
         tsfn.unref(&env)?;
         let events: EventSink = Arc::new(move |event| {
@@ -125,9 +113,7 @@ impl AudioEngine {
         });
         let engine = Engine::new(decks.max(1) as usize, &events)
             .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?;
-        Ok(Self {
-            engine: Some(engine),
-        })
+        Ok(Self { engine: Some(engine) })
     }
 
     /// Stops playback and drops the device and decode threads. Further commands do nothing.
@@ -331,9 +317,7 @@ impl AudioEngine {
 
     #[napi]
     pub fn snapshot(&self, deck: u32) -> Option<DeckSnapshotJs> {
-        self.engine()
-            .and_then(|e| e.snapshot(deck_index(deck)))
-            .map(Into::into)
+        self.engine().and_then(|e| e.snapshot(deck_index(deck))).map(Into::into)
     }
 
     #[napi]
@@ -390,22 +374,49 @@ impl Task for Analyse {
 /// Decodes and analyses a file off the main thread. Null when it is too short to draw.
 #[napi(ts_return_type = "Promise<WaveJs | null>")]
 pub fn analyse(path: String, bands: bool, quality: u32) -> AsyncTask<Analyse> {
-    AsyncTask::new(Analyse {
-        path,
-        bands,
-        quality,
-    })
+    AsyncTask::new(Analyse { path, bands, quality })
+}
+
+#[napi(object)]
+pub struct GridJs {
+    pub times: Vec<u32>,
+    pub beats: Vec<u32>,
+    pub bpms: Vec<f64>,
+}
+
+impl GridJs {
+    fn beats(&self) -> Vec<es_analyse::Beat> {
+        self.times
+            .iter()
+            .zip(&self.beats)
+            .zip(&self.bpms)
+            .map(|((&time_ms, &number), &bpm)| es_analyse::Beat {
+                number: u8::try_from(number).unwrap_or(0),
+                tempo_x100: (bpm * 100.0).round().clamp(0.0, f64::from(u16::MAX)) as u16,
+                time_ms,
+            })
+            .collect()
+    }
 }
 
 #[napi(object)]
 pub struct TrackAnalysisOptionsJs {
     pub grid: bool,
     pub key: bool,
+    pub sections: bool,
     pub dynamic: bool,
     pub min_bpm: f64,
     pub max_bpm: f64,
     pub high_precision: bool,
     pub round_bpm: bool,
+    pub kept_grid: Option<GridJs>,
+}
+
+#[napi(object)]
+pub struct SectionJs {
+    /// Index into the grid the sections were found on.
+    pub first_beat: u32,
+    pub kind: String,
 }
 
 #[napi(object)]
@@ -427,6 +438,7 @@ pub struct TrackAnalysisJs {
     pub key: Option<KeyJs>,
     /// Eight bytes per 1/150 s: peak and RMS of the whole signal, then the low, mid and high bands.
     pub waveform: Uint8Array,
+    pub sections: Vec<SectionJs>,
 }
 
 pub struct AnalyseTrack {
@@ -450,16 +462,21 @@ impl Task for AnalyseTrack {
             beat_numbers: Uint8Array::new(a.beats.iter().map(|b| b.number).collect()),
             beat_tempos: Uint16Array::new(a.beats.iter().map(|b| b.tempo_x100).collect()),
             beat_times: Uint32Array::new(a.beats.iter().map(|b| b.time_ms).collect()),
-            key: a.key.map(|k| KeyJs {
-                tonic: k.tonic as u32,
-                minor: k.minor,
-            }),
+            key: a.key.map(|k| KeyJs { tonic: k.tonic as u32, minor: k.minor }),
             waveform: Uint8Array::new(a.waveform),
+            sections: a
+                .sections
+                .iter()
+                .map(|section| SectionJs {
+                    first_beat: u32::try_from(section.first_beat).unwrap_or(u32::MAX),
+                    kind: section.kind.name().to_owned(),
+                })
+                .collect(),
         })
     }
 }
 
-/// Beatgrid, tempo, key and waveform loudness for a file, worked out off the main thread.
+/// Beatgrid, tempo, key, sections and waveform loudness for a file, worked out off the main thread.
 #[napi(ts_return_type = "Promise<TrackAnalysisJs>")]
 pub fn analyse_track(path: String, options: TrackAnalysisOptionsJs) -> AsyncTask<AnalyseTrack> {
     AsyncTask::new(AnalyseTrack {
@@ -467,6 +484,8 @@ pub fn analyse_track(path: String, options: TrackAnalysisOptionsJs) -> AsyncTask
         options: es_analyse::Options {
             grid: options.grid,
             key: options.key,
+            sections: options.sections,
+            kept_grid: options.kept_grid.as_ref().map(GridJs::beats),
             tempo: es_analyse::TempoOptions {
                 min_bpm: options.min_bpm,
                 max_bpm: options.max_bpm.max(options.min_bpm + 1.0),

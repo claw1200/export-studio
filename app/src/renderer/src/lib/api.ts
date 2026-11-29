@@ -5,6 +5,7 @@ import type {
   BeatgridSaved,
   Cue,
   CueMove,
+  TrackCues,
   ConvertMode,
   ConvertPreset,
   ConvertResult,
@@ -24,8 +25,11 @@ import type {
   PlaylistPolicy,
   UsbImportPreview,
   UsbImportResult,
-  Volume
+  Volume,
+  Phrase
 } from './types'
+import type { SectionStart } from '../../../preload/analysis'
+import type { CueSort } from '../../../preload/autoCue'
 import type { DeviceSettings, SyncDecisions, SyncInspection } from '../../../preload/engine'
 
 const call = window.api.call
@@ -44,14 +48,18 @@ export const api = {
   playlistTracks: (id: string) => call<string[]>('playlist.tracks', { id }),
   historyTracks: (id: string) => call<string[]>('history.tracks', { id }),
   trackDetail: (id: string) => call<TrackDetail>('track.detail', { id }),
+  trackCues: (ids: string[]) => call<TrackCues[]>('track.cues', { ids }),
   trackPreviews: (ids: string[]) => call<TrackPreview[]>('track.previews', { ids }),
   setHotCue: (id: string, kind: number, ms: number, endMs: number | null = null) =>
     call<Cue[]>('cue.setHot', { id, kind, ms, endMs }),
   addMemoryCue: (id: string, ms: number, endMs: number | null = null) =>
     call<Cue[]>('cue.addMemory', { id, ms, endMs }),
   deleteCue: (id: string, cueId: string) => call<Cue[]>('cue.delete', { id, cueId }),
+  clearCues: (ids: string[], sorts: CueSort[]) =>
+    call<TrackCues[]>('cue.clear', { ids, memory: sorts.includes('memory'), hot: sorts.includes('hot') }),
   setCueColor: (id: string, cueId: string, colorIndex: number | null) =>
     call<Cue[]>('cue.setColor', { id, cueId, colorIndex }),
+  setPhrases: (id: string, phrases: SectionStart[]) => call<Phrase[]>('track.setPhrases', { id, phrases }),
   setBeatgrid: (id: string, grid: Beatgrid, cues: CueMove[]) =>
     call<BeatgridSaved>('beatgrid.set', { id, times: grid.times, beats: grid.beats, bpms: grid.bpms, cues }),
   updateTracks: (ids: string[], fields: TrackEdit, writeTags: boolean) =>
@@ -92,7 +100,12 @@ export const api = {
   usbSyncReview: (volumeId: string, playlistIds: string[], convert?: ConvertPreset) =>
     call<SyncInspection>('usb.syncReview', { volumeId, playlistIds, convert }),
   usbSync: (volumeId: string, playlistIds: string[], review?: SyncDecisions, convert?: ConvertPreset) =>
-    call<{ volumeId: string; tracks: number; playlists: number }>('usb.sync', { volumeId, playlistIds, review, convert }),
+    call<{ volumeId: string; tracks: number; playlists: number }>('usb.sync', {
+      volumeId,
+      playlistIds,
+      review,
+      convert
+    }),
   usbSyncCancel: () => call<void>('usb.syncCancel'),
   usbRecoveryStatus: (volumeId: string) => call<{ required: boolean }>('usb.recoveryStatus', { volumeId }),
   usbRecover: (volumeId: string) => call<{ recovered: boolean }>('usb.recover', { volumeId }),

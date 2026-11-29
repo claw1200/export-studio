@@ -1,6 +1,6 @@
 import { BrowserWindow, ipcMain } from 'electron'
-import type { AnalysisFinished, AnalysisJob, AnalysisProgress } from '../preload/analysis'
-import type { NativeModule } from './audio/native'
+import type { AnalysisFinished, AnalysisJob, AnalysisProgress, SectionStart } from '../preload/analysis'
+import type { NativeGrid, NativeModule } from './audio/native'
 import type { Library } from './library'
 
 const MAX_CONCURRENCY = 4
@@ -27,6 +27,28 @@ export class AnalysisQueue {
       this.enqueue(jobs, concurrency)
     )
     ipcMain.handle('analysis:cancel', () => this.cancel())
+    ipcMain.handle('analysis:sections', (_e, id: string) => this.sections(id))
+  }
+
+  /** The sections our analysis finds on the track's own grid, without writing anything. */
+  private async sections(id: string): Promise<SectionStart[]> {
+    const native = this.native()
+    if (!native) throw new Error('The analyser could not be loaded')
+    const path = await this.library.call<string | null>('media.resolve', { kind: 'audio', id, size: '' })
+    const { beatgrid } = await this.library.call<{ beatgrid: NativeGrid | null }>('track.detail', { id })
+    if (!path || !beatgrid?.times.length) throw new Error('Analyse this track before finding its phrases')
+    const result = await native.analyseTrack(path, {
+      grid: false,
+      key: false,
+      sections: true,
+      keptGrid: beatgrid,
+      dynamic: false,
+      minBpm: 0,
+      maxBpm: 0,
+      highPrecision: false,
+      roundBpm: false
+    })
+    return result.sections as SectionStart[]
   }
 
   private enqueue(jobs: AnalysisJob[], concurrency: number): void {
@@ -80,6 +102,7 @@ export class AnalysisQueue {
     const result = await native.analyseTrack(path, {
       grid: options.grid,
       key: options.key,
+      sections: options.phrases,
       dynamic: options.gridMode === 'dynamic',
       minBpm: options.minBpm,
       maxBpm: options.maxBpm,
@@ -95,6 +118,7 @@ export class AnalysisQueue {
         bpm: result.bpm,
         beats,
         key: result.key ?? null,
+        sections: result.sections,
         waveform: waveform.toString('base64')
       },
       options: { grid: options.grid, key: options.key, overwrite: options.overwrite }

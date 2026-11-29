@@ -110,6 +110,7 @@ export interface EngineCommandParams {
   'playlist.tracks': { id: string }
   'history.tracks': { id: string }
   'track.detail': { id: string }
+  'track.cues': { ids: string[] }
   'media.resolve': { kind: string; id: string; size?: string }
   'track.previews': { ids: string[] }
   'files.read': { paths: string[] }
@@ -138,6 +139,8 @@ export interface EngineCommandParams {
   'track.import': { paths: string[]; playlistId?: string | null; artwork?: boolean }
   'cue.setHot': { id: string; kind: number; ms: number; endMs?: number | null }
   'cue.addMemory': { id: string; ms: number; endMs?: number | null }
+  'cue.placeAuto': { id: string; hot: boolean; kinds: number[]; startsMs: number[] }
+  'cue.clear': { ids: string[]; memory: boolean; hot: boolean }
   'cue.delete': { id: string; cueId: string }
   'cue.setColor': { id: string; cueId: string; colorIndex?: number | null }
   'playlist.add': { id: string; trackIds: string[] }
@@ -156,12 +159,14 @@ export interface EngineCommandParams {
     bpms: number[]
     cues?: { id: string; start: number; end: number | null }[]
   }
+  'track.setPhrases': { id: string; phrases: { firstBeat: number; kind: string }[] }
   'track.applyAnalysis': {
     id: string
     result: {
       beats?: number[][]
       waveform: string
       key?: { tonic: number; minor: boolean } | null
+      sections?: { firstBeat: number; kind: string }[]
       bpm?: number
       duration?: number
     }

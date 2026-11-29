@@ -7,6 +7,8 @@ export interface AnalysisOptions {
   grid: boolean
   /** Detect the musical key. */
   key: boolean
+  /** Find the track's sections and save them as rekordbox phrases. */
+  phrases: boolean
   gridMode: GridMode
   minBpm: number
   maxBpm: number
@@ -17,6 +19,14 @@ export interface AnalysisOptions {
   /** Replace a grid the track already has, instead of keeping it. */
   overwrite: boolean
 }
+
+export interface SectionStart {
+  /** Index into the track's grid. */
+  firstBeat: number
+  kind: SectionKind
+}
+
+export type SectionKind = 'intro' | 'build' | 'drop' | 'breakdown' | 'outro'
 
 export interface AnalysisJob {
   id: string

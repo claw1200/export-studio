@@ -10,7 +10,7 @@
 
   const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 
-  const { library, decks, analysis, backups } = getApp()
+  const { library, decks, analysis, autoCue, backups } = getApp()
   const player = $derived(decks.focused)
 
   let update = $state<Update | null>(null)
@@ -23,7 +23,12 @@
   })
 
   const showingProgress = $derived(
-    analysis.running || !!backups.progress || !!library.convertProgress || !!library.zipProgress || library.syncing
+    analysis.running ||
+      autoCue.running ||
+      !!backups.progress ||
+      !!library.convertProgress ||
+      !!library.zipProgress ||
+      library.syncing
   )
   const syncDevice = $derived(library.devices.find((device) => device.id === library.syncVolumeId))
 
@@ -84,6 +89,10 @@
       !library.canStopSync
     )}
   {/if}
+{/snippet}
+
+{#snippet autoCueControls()}
+  {@render stopButton('Stop auto cue', () => autoCue.cancel())}
 {/snippet}
 
 {#snippet analysisControls()}
@@ -162,6 +171,18 @@
       `Analysing ${Math.min(done + failed + 1, total).toLocaleString()} of ${total.toLocaleString()}`,
       (done + failed) / Math.max(total, 1),
       analysisControls
+    )}
+  {/if}
+
+  {#if autoCue.running && autoCue.progress}
+    {@const { learning, total } = autoCue.progress}
+    {@const settled = autoCue.settled}
+    {@render task(
+      learning
+        ? 'Learning your cue style'
+        : `Auto cueing ${Math.min(settled + 1, total).toLocaleString()} of ${total.toLocaleString()}`,
+      learning ? 0 : settled / Math.max(total, 1),
+      autoCueControls
     )}
   {/if}
 

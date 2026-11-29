@@ -136,6 +136,12 @@ export interface Cue {
   rgb?: string | null
 }
 
+/** A track's cues after an edit to several tracks at once. */
+export interface TrackCues {
+  id: string
+  cues: Cue[]
+}
+
 export interface Beatgrid {
   times: number[]
   beats: number[]
@@ -177,10 +183,18 @@ export interface TrackPreview {
   } | null
 }
 
+export interface Phrase {
+  /** 1-based, counting the beats of the grid. */
+  firstBeat: number
+  /** As rekordbox shows it, such as `CHORUS 1`. */
+  label: string
+}
+
 export interface TrackDetail {
   id: string
   cues: Cue[]
   beatgrid: Beatgrid | null
+  phrases: Phrase[]
   waveform: WaveformPayload
 }
 
@@ -347,3 +361,4 @@ export type Source =
   | { type: 'tag'; id: string }
   | { type: 'device'; volumeId: string; playlistId: string | null; historyId?: string }
   | { type: 'view'; id: string }
+  | { type: 'cuePalette' }

@@ -8,6 +8,7 @@
   import WaveformOverview from './WaveformOverview.svelte'
   import WaveformToolbar from './deck/WaveformToolbar.svelte'
   import GridEditorBar from './deck/GridEditorBar.svelte'
+  import PhraseEditorBar from './deck/PhraseEditorBar.svelte'
   import TempoLane from './deck/TempoLane.svelte'
   import TrackInfo from './deck/TrackInfo.svelte'
   import Transport from './deck/Transport.svelte'
@@ -30,12 +31,20 @@
   const grid = player.grid
   const ownsKeyboard = $derived(decks.focused === player)
 
+  // svelte-ignore state_referenced_locally
+  const phrases = player.phrases
   const editingGrid = $derived(grid.editing)
+  const editingPhrases = $derived(phrases.editing)
   const deviceTrack = $derived(isDeviceTrack(player.track?.id))
-  const gridEditable = $derived(library.writable && grid.canEdit && !deviceTrack)
+  const gridEditable = $derived(library.writable && grid.canEdit && !deviceTrack && !editingPhrases)
+  const phrasesEditable = $derived(library.writable && phrases.canEdit && !deviceTrack && !editingGrid)
 
   $effect(() => {
     if (editingGrid && !gridEditable) grid.cancel()
+  })
+
+  $effect(() => {
+    if (editingPhrases && !phrasesEditable) phrases.cancel()
   })
 
   async function saveGrid(): Promise<void> {
@@ -85,6 +94,7 @@
     if (!ownsKeyboard || e.key !== 'Escape' || e.defaultPrevented) return
     if (grid.selectedFlagId != null) grid.select(null)
     else if (editingGrid && !player.editing) grid.cancel()
+    else if (editingPhrases && !player.editing) phrases.cancel()
   }}
 />
 
@@ -121,13 +131,18 @@
       </div>
     </div>
     <div class="flex items-center gap-3">
-      <div class={segmentGroup} role="group" aria-label="Hot cues or beatgrid">
+      <div class={segmentGroup} role="group" aria-label="Hot cues, beatgrid or phrases">
         <button
-          class={segmentButton(!editingGrid, 'accent')}
-          aria-pressed={!editingGrid}
-          title={editingGrid ? 'Save the beatgrid and go back to the hot cues' : 'Hot cues'}
+          class={segmentButton(!editingGrid && !editingPhrases, 'accent')}
+          aria-pressed={!editingGrid && !editingPhrases}
+          title={editingGrid
+            ? 'Save the beatgrid and go back to the hot cues'
+            : editingPhrases
+              ? 'Save the phrases and go back to the hot cues'
+              : 'Hot cues'}
           onclick={() => {
             if (editingGrid) void saveGrid()
+            else if (editingPhrases) void phrases.save()
           }}>CUES</button
         >
         <button
@@ -137,10 +152,27 @@
           title={editingGrid ? 'Editing the beatgrid' : gridTitle}
           onclick={beginGridEdit}>GRID</button
         >
+        {#if decks.prefs.showPhrases || editingPhrases}
+          <button
+            class={segmentButton(editingPhrases, 'accent')}
+            disabled={!editingPhrases && !phrasesEditable}
+            aria-pressed={editingPhrases}
+            title={editingPhrases
+              ? 'Editing the phrases'
+              : !library.writable
+                ? 'Unlock editing to change the phrases'
+                : 'Edit the phrases (developer option)'}
+            onclick={() => {
+              if (!editingPhrases && phrasesEditable) phrases.begin()
+            }}>PHRASE</button
+          >
+        {/if}
       </div>
       <div class="flex min-w-0 flex-1 justify-center">
         {#if editingGrid}
           <GridEditorBar onsave={saveGrid} />
+        {:else if editingPhrases}
+          <PhraseEditorBar />
         {:else}
           <HotCueBar class="w-full max-w-[618px]" />
         {/if}

@@ -2,6 +2,8 @@
   import { flushSync } from 'svelte'
   import { ArrowUp, ArrowDown } from '@lucide/svelte'
   import { browserPreviews } from '$lib/browserPreview.svelte'
+  import { cueSortsName } from '$lib/cueMenu'
+  import { ipcErrorMessage } from '$lib/ipcError'
   import {
     BROWSER_COLUMNS_KEY,
     COLUMNS,
@@ -15,7 +17,7 @@
     type Column
   } from '$lib/browserColumns'
   import { getApp } from '$lib/context'
-  import { artworkUrl } from '$lib/api'
+  import { api, artworkUrl } from '$lib/api'
   import { verdictForTrack, type Verdict } from '$lib/hardware/compatibility'
   import { formatBpm, formatDuration, keyColor, TRACK_COLORS } from '$lib/format'
   import { heardKey, keyMatch, keyMatchColor, withinCutoff, type KeyMatch } from '$lib/mix/harmonic'
@@ -27,6 +29,7 @@
   import { getSetting, setSetting } from '$lib/settings'
   import { fileMenu, trackMenu, type TrackMenuShortcut } from '$lib/trackMenu'
   import type { ConvertPreset, Track } from '$lib/types'
+  import type { CueSort } from '../../../../preload/autoCue'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import ContextMenu from './ContextMenu.svelte'
   import WaveformThumb from './WaveformThumb.svelte'
@@ -51,7 +54,7 @@
     onconvert: (tracks: Track[], preset: ConvertPreset) => void
   } = $props()
 
-  const { library, decks, keybinds, analysis } = getApp()
+  const { library, decks, keybinds, analysis, autoCue } = getApp()
   /** Tracks loaded on a deck in the current mode, and whether any deck holding each is playing it. */
   const onDeck = $derived.by(() => {
     const tracks: Record<string, boolean> = {}
@@ -388,6 +391,23 @@
 
   let rowMenu = $state<MenuRequest | null>(null)
   let deletingFiles = $state<Track[] | null>(null)
+  let clearingCues = $state<{ tracks: Track[]; sorts: CueSort[] } | null>(null)
+
+  async function clearCues(tracks: Track[], sorts: CueSort[]): Promise<void> {
+    try {
+      const cleared = await api.clearCues(
+        tracks.map((track) => track.id),
+        sorts
+      )
+      for (const { id, cues } of cleared) {
+        browserPreviews.noteCues(id, cues)
+        decks.refreshTrack(id)
+      }
+      if (cleared.length > 1) library.notify(`Cleared ${cueSortsName(sorts)} from ${cleared.length} tracks`)
+    } catch (err) {
+      library.notify(ipcErrorMessage(err), 'error')
+    }
+  }
   const trashName = window.api.platform === 'win32' ? 'Recycle Bin' : 'Trash'
 
   async function trashFiles(tracks: Track[]): Promise<void> {
@@ -424,6 +444,8 @@
               autoRelocate: onautorelocate,
               remove: onremove,
               analyse: onanalyse,
+              autoCue: (tracks, sort) => void autoCue.run(tracks, sort),
+              clearCues: (tracks, sorts) => (clearingCues = { tracks, sorts }),
               convert: onconvert,
               exportZip,
               shortcut
@@ -888,6 +910,19 @@
 
   {#if rowMenu}
     <ContextMenu menu={rowMenu} onclose={() => (rowMenu = null)} />
+  {/if}
+
+  {#if clearingCues}
+    {@const { tracks, sorts } = clearingCues}
+    {@const name = cueSortsName(sorts)}
+    <ConfirmDialog
+      title={`Clear ${name}`}
+      message={`Delete all ${name} from ${tracks.length === 1 ? `“${tracks[0].title}”` : `${tracks.length} tracks`}? This can’t be undone.`}
+      confirmLabel={`Clear ${name}`}
+      danger
+      onconfirm={() => void clearCues(tracks, sorts)}
+      onclose={() => (clearingCues = null)}
+    />
   {/if}
 
   {#if deletingFiles}

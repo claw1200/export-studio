@@ -3,6 +3,7 @@
   import { SvelteSet } from 'svelte/reactivity'
   import {
     Library as LibraryIcon,
+    Bookmark,
     ListMusic,
     ListPlus,
     Folder,
@@ -30,11 +31,12 @@
   import { droppedPaths, isFileDrag } from '$lib/library/drop'
   import { PLAYLIST_TREE_DRAG_TYPE } from '$lib/library.svelte'
   import { buildTree, type TreeNode } from '$lib/library/tree'
-  import { menuAt, tidy, type MenuEntry, type MenuRequest } from '$lib/menu'
-  import { exportZipEntry, membershipIcon, SEPARATOR, unlockEntry } from '$lib/trackMenu'
+  import { menuAt, SEPARATOR, tidy, type MenuEntry, type MenuRequest } from '$lib/menu'
+  import { exportZipEntry, membershipIcon, unlockEntry } from '$lib/trackMenu'
   import type { Source, View, Volume } from '$lib/types'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import ContextMenu from './ContextMenu.svelte'
+  import CueStyleDialog from './CueStyleDialog.svelte'
   import DeviceSettingsDialog from './DeviceSettingsDialog.svelte'
   import ImportDialog from './ImportDialog.svelte'
   import SyncDialog from './SyncDialog.svelte'
@@ -43,6 +45,7 @@
   let { onsource }: { onsource?: () => void } = $props()
 
   const { library, decks, audition } = getApp()
+  let showingCueStyle = $state(false)
 
   let ejectingId = $state<string | null>(null)
   let deviceSettingsId = $state<string | null>(null)
@@ -221,6 +224,31 @@
     void library.importFiles(droppedPaths(e))
   }
 
+  function cuePaletteMenu(e: MouseEvent): void {
+    e.preventDefault()
+    const empty = !library.cuePalette.ids.length
+    menu = menuAt(e, 'Cue Palette', [
+      { label: 'What it learns…', icon: Sparkles, disabled: empty, onselect: () => (showingCueStyle = true) },
+      SEPARATOR,
+      { label: 'Clear', icon: Trash2, danger: true, disabled: empty, onselect: () => library.cuePalette.clear() }
+    ])
+  }
+
+  function cuePaletteDragOver(e: DragEvent): void {
+    if (!library.dragging) return
+    e.preventDefault()
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+    dropKey = 'cuePalette'
+  }
+
+  function cuePaletteDrop(e: DragEvent): void {
+    dropKey = null
+    const ids = library.dragging?.filter((id) => !isDeviceTrack(id))
+    if (!ids?.length) return
+    e.preventDefault()
+    library.cuePalette.add(ids)
+  }
+
   function importItems(): MenuEntry[] {
     const locked = !library.writable
     return [
@@ -335,6 +363,7 @@
           onselect: () => openSync(node.id, '')
         },
         exportZipEntry(library, () => void library.exportPlaylistZip(node)),
+        SEPARATOR,
         { label: 'Rename', icon: Pencil, disabled: locked, onselect: () => (library.renamingId = node.id) },
         { label: 'Delete', icon: Trash2, danger: true, disabled: locked, onselect: () => (deleting = node) },
         locked && SEPARATOR,
@@ -625,6 +654,26 @@
     <span class="flex-1">Collection</span>
     <span class="tabular text-[11px] text-faint">{library.collectionSize}</span>
   </button>
+  <button
+    class={[
+      'flex h-7 w-full shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-[12.5px]',
+      dropKey === 'cuePalette'
+        ? 'bg-accent-soft text-fg ring-1 ring-accent/70 ring-inset'
+        : library.source.type === 'cuePalette'
+          ? 'selected-row'
+          : 'text-muted hover:bg-hover hover:text-fg'
+    ]}
+    title="The tracks auto cue learns your cue style from"
+    onclick={() => setSource({ type: 'cuePalette' })}
+    oncontextmenu={cuePaletteMenu}
+    ondragover={cuePaletteDragOver}
+    ondragleave={(e) => dragLeave(e, 'cuePalette')}
+    ondrop={cuePaletteDrop}
+  >
+    <Bookmark class="size-3.5 shrink-0 text-accent" />
+    <span class="flex-1">Cue Palette</span>
+    <span class="tabular text-[11px] text-faint">{library.cuePalette.ids.length}</span>
+  </button>
 
   <div class="mt-4">
     <button
@@ -767,6 +816,10 @@
 
 {#if menu}
   <ContextMenu {menu} onclose={() => (menu = null)} />
+{/if}
+
+{#if showingCueStyle}
+  <CueStyleDialog onclose={() => (showingCueStyle = false)} />
 {/if}
 
 {#if deleting}
