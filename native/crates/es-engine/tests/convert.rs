@@ -3,7 +3,9 @@
 use std::path::Path;
 
 use es_engine::analysis::{apply_analysis, Analysis, Options as AnalysisOptions};
-use es_engine::convert::{clean_preset, convert_tracks, delay_offset_ms, ffmpeg_path, Mode};
+use es_engine::convert::{
+    clean_preset, convert_tracks, convert_tracks_in, delay_offset_ms, ffmpeg_path, ConversionLibrary, Encoded, Mode,
+};
 use es_engine::import::{import_files, Options};
 use rb_anlz::decode::{self, Tags};
 use rb_library::fixture;
@@ -129,4 +131,42 @@ fn a_missing_file_fails_that_track_only() {
     let out = convert_tracks(&mut lib, &share, std::slice::from_ref(&id), &preset, Mode::Update, &|_, _, _| {});
     assert!(out.ids.is_empty());
     assert_eq!(out.failed, [(id, "The audio file is missing".to_owned())]);
+}
+
+struct RelocatedWhileEncoding<'a> {
+    lib: &'a mut Library,
+    share: std::path::PathBuf,
+    elsewhere: std::path::PathBuf,
+}
+
+impl ConversionLibrary for RelocatedWhileEncoding<'_> {
+    fn source_file(&mut self, id: &str) -> es_engine::Result<std::path::PathBuf> {
+        let source = es_engine::convert::source_file(self.lib, id)?;
+        let stored = self.elsewhere.to_string_lossy().into_owned();
+        self.lib.write(|tx| tx.relocate_track(id, &stored, "Moved.wav", 0))?;
+        Ok(source)
+    }
+
+    fn record(&mut self, id: &str, encoded: &Encoded, mode: Mode) -> es_engine::Result<String> {
+        es_engine::convert::record(self.lib, &self.share, id, encoded, mode)
+    }
+}
+
+#[test]
+fn a_track_moved_while_encoding_is_left_alone_and_its_encode_removed() {
+    if ffmpeg_path().is_err() {
+        return;
+    }
+    let (dir, mut lib, id, file) = scene();
+    let share = lib.share_dir();
+    let elsewhere = dir.path().join("Moved.wav");
+    let preset = clean_preset(&json!({ "format": "flac", "bitDepth": 16, "sampleRate": 44100 })).unwrap();
+    let mut library = RelocatedWhileEncoding { lib: &mut lib, share, elsewhere: elsewhere.clone() };
+
+    let out = convert_tracks_in(&mut library, std::slice::from_ref(&id), &preset, Mode::Update, &|_, _, _| {});
+
+    assert!(out.ids.is_empty());
+    assert_eq!(out.failed, [(id.clone(), "The track's file changed while it was converting".to_owned())]);
+    assert_eq!(Path::new(&lib.track_files(&id).unwrap().unwrap().folder_path), elsewhere);
+    assert!(!file.with_extension("flac").exists(), "the encode is removed");
 }
