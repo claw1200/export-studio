@@ -1,9 +1,11 @@
 <script lang="ts">
   import { Minus, Plus } from '@lucide/svelte'
-  import type { Component } from 'svelte'
+  import type { Component, Snippet } from 'svelte'
   import { getPlayer } from '$lib/deck/context'
   import type { WaveformMode } from '$lib/waveform/data'
   import EjectButton from './EjectButton.svelte'
+
+  let { children }: { children?: Snippet } = $props()
 
   const player = getPlayer()
   const display = player.display
@@ -26,6 +28,7 @@
 {/snippet}
 
 <div class="absolute top-2 right-2 flex items-center gap-1.5">
+  {@render children?.()}
   <div class="flex rounded-md border border-line bg-bg/80 p-0.5 text-[10.5px] font-semibold backdrop-blur">
     {#each MODES as m (m.id)}
       <button

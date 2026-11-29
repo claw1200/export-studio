@@ -20,6 +20,7 @@
   const editable = $derived(
     !playOnly && library.writable && !!player.detail && !player.grid.editing && !isDeviceTrack(player.track?.id)
   )
+  const columnsWithRoomForEditButtons = 'grid-cols-[repeat(8,minmax(4.5rem,1fr))]'
   const pad = 'flex h-6 w-full min-w-0 items-center gap-1.5 rounded px-2 text-[11px] font-semibold'
   const placementLabel = $derived(player.cuePlacement === 'cuePoint' ? 'cue point' : 'playhead')
   /** Closes whenever editing turns on or off. */
@@ -42,7 +43,7 @@
   }}
 />
 
-<div class={['grid grid-cols-8 gap-1.5', className]}>
+<div class={['grid gap-1.5', playOnly ? 'grid-cols-8' : columnsWithRoomForEditButtons, className]}>
   {#each hotCues as { letter, kind, cue } (letter)}
     {#if cue}
       <div class="group relative min-w-0">

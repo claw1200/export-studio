@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ClassValue } from 'svelte/elements'
-  import DeckButton from './DeckButton.svelte'
+  import DeckButton, { type DeckButtonSize } from './DeckButton.svelte'
   import PlayButton from './PlayButton.svelte'
   import { deckName, getDeckInfo, getPlayer, onNearestBeat } from '$lib/deck/context'
   import { hold } from '$lib/deck/hold'
@@ -8,10 +8,12 @@
 
   let {
     class: className,
-    playTitle
+    playTitle,
+    size = 'sm'
   }: {
     class?: ClassValue
     playTitle?: string
+    size?: DeckButtonSize
   } = $props()
 
   const player = getPlayer()
@@ -31,6 +33,7 @@
 
 <div class={['flex shrink-0 items-center gap-1.5', className]}>
   <PlayButton
+    {size}
     playing={player.playing}
     disabled={!player.playable}
     onclick={() => player.toggle()}
@@ -39,6 +42,7 @@
   />
   <DeckButton
     tone="cue"
+    {size}
     lit={cueLit}
     disabled={!player.playable}
     {@attach hold(
@@ -48,6 +52,6 @@
     aria-label="Cue {name}"
     title={cueTitle + shortcut('deck.cue')}
   >
-    <span class="text-[9px] font-bold tracking-wide drop-shadow-sm">CUE</span>
+    <span class={[size === 'sm' ? 'text-[9px]' : 'text-[11px]', 'font-bold tracking-wide drop-shadow-sm']}>CUE</span>
   </DeckButton>
 </div>

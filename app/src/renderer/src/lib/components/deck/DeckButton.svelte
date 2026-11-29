@@ -1,3 +1,7 @@
+<script lang="ts" module>
+  export type DeckButtonSize = 'sm' | 'md' | 'lg'
+</script>
+
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import type { HTMLButtonAttributes } from 'svelte/elements'
@@ -11,11 +15,16 @@
   }: HTMLButtonAttributes & {
     tone: 'play' | 'cue'
     lit: boolean
-    size?: 'sm' | 'lg'
+    size?: DeckButtonSize
     children: Snippet
   } = $props()
 
   // Written out in full so Tailwind can find each class.
+  const dimensions: Record<DeckButtonSize, string> = {
+    sm: 'size-8 p-[2px]',
+    md: 'size-11 p-[3px]',
+    lg: 'size-14 p-[3px]'
+  }
   const ring = {
     play: { lit: 'bg-play shadow-[0_0_10px] shadow-play/60', unlit: 'bg-play/45' },
     cue: { lit: 'bg-cue shadow-[0_0_10px] shadow-cue/60', unlit: 'bg-cue/45' }
@@ -26,7 +35,7 @@
   {...rest}
   class={[
     'deck-button shrink-0 touch-none rounded-full transition select-none disabled:cursor-not-allowed disabled:opacity-30',
-    size === 'lg' ? 'size-14 p-[3px]' : 'size-8 p-[2px]',
+    dimensions[size],
     ring[tone][lit ? 'lit' : 'unlit']
   ]}
 >

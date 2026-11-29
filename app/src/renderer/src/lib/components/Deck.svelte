@@ -17,7 +17,7 @@
   import TempoSteppers from './deck/TempoSteppers.svelte'
   import MasterTempoButton from './deck/MasterTempoButton.svelte'
   import DeckShell from './deck/DeckShell.svelte'
-  import { segmentGroup, segmentButton } from './deck/segment'
+  import { Pencil } from '@lucide/svelte'
 
   // Fixed for the component's life: key the deck on it to swap.
   let { player }: { player: Player } = $props()
@@ -53,13 +53,14 @@
     if (saved && !grid.editing) library.setTrackBpm(saved.id, saved.bpm)
   }
 
-  function beginGridEdit(): void {
-    if (!editingGrid && gridEditable) grid.begin()
-  }
-
   function toggleGridEdit(): void {
     if (editingGrid) void saveGrid()
-    else beginGridEdit()
+    else if (gridEditable) grid.begin()
+  }
+
+  function togglePhraseEdit(): void {
+    if (editingPhrases) void phrases.save()
+    else if (phrasesEditable) phrases.begin()
   }
 
   $effect(() => {
@@ -79,15 +80,40 @@
   })
 
   const gridTitle = $derived(
-    (deviceTrack
-      ? DEVICE_TRACKS_READ_ONLY
+    (editingGrid
+      ? 'Save the beatgrid'
+      : deviceTrack
+        ? DEVICE_TRACKS_READ_ONLY
+        : !library.writable
+          ? 'Unlock editing to change the beatgrid'
+          : grid.canEdit
+            ? 'Edit the beatgrid'
+            : 'This track has no beatgrid') + shortcut('deck.gridEdit')
+  )
+
+  const phraseTitle = $derived(
+    editingPhrases
+      ? 'Save the phrases'
       : !library.writable
-        ? 'Unlock editing to change the beatgrid'
-        : grid.canEdit
-          ? 'Edit the beatgrid'
-          : 'This track has no beatgrid') + shortcut('deck.gridEdit')
+        ? 'Unlock editing to change the phrases'
+        : 'Edit the phrases (developer option)'
   )
 </script>
+
+{#snippet editButton(label: string, editing: boolean, editable: boolean, title: string, onclick: () => void)}
+  <button
+    class={[
+      'flex items-center gap-1 rounded px-2 py-0.5 disabled:opacity-40',
+      editing ? 'bg-accent-soft text-accent' : 'text-faint enabled:hover:text-muted'
+    ]}
+    disabled={!editing && !editable}
+    aria-pressed={editing}
+    {title}
+    {onclick}
+  >
+    <Pencil class="size-3" />{label}
+  </button>
+{/snippet}
 
 <svelte:window
   onkeydown={(e) => {
@@ -108,75 +134,47 @@
   }}
 >
   {#snippet waveformOverlay()}
-    <WaveformToolbar />
+    <WaveformToolbar>
+      <div
+        class="flex rounded-md border border-line bg-bg/80 p-0.5 text-[10.5px] font-semibold backdrop-blur"
+        role="group"
+        aria-label="Edit"
+      >
+        {@render editButton('Grid', editingGrid, gridEditable, gridTitle, toggleGridEdit)}
+        {#if decks.prefs.showPhrases || editingPhrases}
+          {@render editButton('Phrases', editingPhrases, phrasesEditable, phraseTitle, togglePhraseEdit)}
+        {/if}
+      </div>
+    </WaveformToolbar>
   {/snippet}
   {#if editingGrid && player.waveform}
     <TempoLane />
   {/if}
 
-  <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5 px-4 py-3">
-    <div class="flex items-center gap-3">
-      <Transport class="flex-col" />
-      <TrackInfo size="lg" class="min-w-[360px] flex-1" />
-    </div>
+  <div class="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5 px-4 py-3">
+    <Transport size="md" class="row-span-2 flex-col" />
+    <!-- Contained so a long title can't widen the column past the utilities below it. -->
+    <TrackInfo size="lg" class="contain-inline-size" />
     <div class="relative h-[52px] overflow-hidden rounded bg-wave">
       <WaveformOverview />
     </div>
 
     <div class="flex items-center gap-3">
-      <LoopControls />
-      <div class="flex shrink-0 items-center gap-1">
+      <div class="flex items-center gap-1">
         <TempoSteppers />
         <MasterTempoButton rememberAsDefault />
       </div>
+      <LoopControls />
     </div>
-    <div class="flex items-center gap-3">
-      <div class={segmentGroup} role="group" aria-label="Hot cues, beatgrid or phrases">
-        <button
-          class={segmentButton(!editingGrid && !editingPhrases, 'accent')}
-          aria-pressed={!editingGrid && !editingPhrases}
-          title={editingGrid
-            ? 'Save the beatgrid and go back to the hot cues'
-            : editingPhrases
-              ? 'Save the phrases and go back to the hot cues'
-              : 'Hot cues'}
-          onclick={() => {
-            if (editingGrid) void saveGrid()
-            else if (editingPhrases) void phrases.save()
-          }}>CUES</button
-        >
-        <button
-          class={segmentButton(editingGrid, 'accent')}
-          disabled={!editingGrid && !gridEditable}
-          aria-pressed={editingGrid}
-          title={editingGrid ? 'Editing the beatgrid' : gridTitle}
-          onclick={beginGridEdit}>GRID</button
-        >
-        {#if decks.prefs.showPhrases || editingPhrases}
-          <button
-            class={segmentButton(editingPhrases, 'accent')}
-            disabled={!editingPhrases && !phrasesEditable}
-            aria-pressed={editingPhrases}
-            title={editingPhrases
-              ? 'Editing the phrases'
-              : !library.writable
-                ? 'Unlock editing to change the phrases'
-                : 'Edit the phrases (developer option)'}
-            onclick={() => {
-              if (!editingPhrases && phrasesEditable) phrases.begin()
-            }}>PHRASE</button
-          >
-        {/if}
-      </div>
-      <div class="flex min-w-0 flex-1 justify-center">
-        {#if editingGrid}
-          <GridEditorBar onsave={saveGrid} />
-        {:else if editingPhrases}
-          <PhraseEditorBar />
-        {:else}
-          <HotCueBar class="w-full max-w-[618px]" />
-        {/if}
-      </div>
+
+    <div class="flex justify-center">
+      {#if editingGrid}
+        <GridEditorBar onsave={saveGrid} />
+      {:else if editingPhrases}
+        <PhraseEditorBar />
+      {:else}
+        <HotCueBar />
+      {/if}
     </div>
   </div>
 </DeckShell>
