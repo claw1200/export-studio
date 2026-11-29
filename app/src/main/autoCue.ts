@@ -1,7 +1,8 @@
 import { BrowserWindow, ipcMain } from 'electron'
 import type { AutoCueFinished, AutoCueProgress, AutoCueRequest, CueSort } from '../preload/autoCue'
 import { AUTO_CUE_COMMENT } from '../shared/cues'
-import type { NativeCuedTrack, NativeGrid, NativeModule } from './audio/native'
+import { nativeBuild, type NativeCuedTrack, type NativeGrid, type NativeModule } from './audio/native'
+import { CueStyleCache } from './cueStyleCache'
 import type { Library } from './library'
 
 const CONCURRENCY = 3
@@ -29,6 +30,7 @@ const isOwn = (cue: DetailCue): boolean => cue.comment !== AUTO_CUE_COMMENT
 export class AutoCue {
   private progress: AutoCueProgress | null = null
   private queue: string[] = []
+  private styles = new CueStyleCache()
 
   constructor(
     private library: Library,
@@ -53,7 +55,10 @@ export class AutoCue {
     return path && detail.beatgrid?.times.length ? { path, detail } : null
   }
 
-  /** The style, as JSON, learnt from the DJ's own cues of `sort` on the palette's tracks. */
+  /**
+   * The style, as JSON, learnt from the DJ's own cues of `sort` on the palette's tracks, or kept
+   * from the last time it was learnt from the same tracks, cues and learner.
+   */
   private async learn(paletteIds: string[], sort: CueSort): Promise<string> {
     const tracks: NativeCuedTrack[] = []
     for (const id of paletteIds) {
@@ -65,7 +70,12 @@ export class AutoCue {
       if (cues.length) tracks.push({ path: found.path, grid: found.detail.beatgrid, cues })
     }
     if (!tracks.length) throw new Error(`No track in the cue palette has ${sort} cues to learn from`)
-    return this.addon().learnCueStyle(tracks, sort === 'hot')
+    const learntFrom = CueStyleCache.fingerprint({ learner: nativeBuild(), tracks })
+    const kept = this.styles.style(sort, learntFrom)
+    if (kept) return kept
+    const style = await this.addon().learnCueStyle(tracks, sort === 'hot')
+    this.styles.keep(sort, learntFrom, style)
+    return style
   }
 
   private async run({ trackIds, paletteIds, sort }: AutoCueRequest): Promise<void> {

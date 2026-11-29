@@ -1,11 +1,14 @@
 //! Learning a DJ's cue style from tracks they have cued, and placing cues with it, off the main
 //! thread. Sections are always found on the track's own grid, since that is what its cues sit on.
 
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::{LazyLock, Mutex, PoisonError};
+use std::time::SystemTime;
 
 use es_analyse::cue_style::{CueStyle, Learning, TrainingTrack};
-use es_analyse::structure::sections_on;
-use es_analyse::{beat_of_cue, decode_mono, SAMPLE_RATE};
+use es_analyse::structure::{sections_on, Section};
+use es_analyse::{beat_of_cue, decode_mono, Beat, SAMPLE_RATE};
 use napi::bindgen_prelude::*;
 use napi::{Env, Task};
 use napi_derive::napi;
@@ -36,13 +39,39 @@ pub struct PlacedCueJs {
     pub start_ms: u32,
 }
 
+#[derive(PartialEq, Eq, Hash)]
+struct TrackOnGrid {
+    path: String,
+    modified: Option<SystemTime>,
+    beats: Vec<(u8, u32)>,
+}
+
+/// Sections found this session, so learning again after one palette track changes decodes only that
+/// track.
+static SECTIONS: LazyLock<Mutex<HashMap<TrackOnGrid, Vec<Section>>>> = LazyLock::new(Mutex::default);
+
+fn sections_of(path: &str, grid: &[Beat]) -> Result<Vec<Section>> {
+    let track = TrackOnGrid {
+        path: path.to_owned(),
+        modified: std::fs::metadata(path).and_then(|metadata| metadata.modified()).ok(),
+        beats: grid.iter().map(|beat| (beat.number, beat.time_ms)).collect(),
+    };
+    let known = || SECTIONS.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(sections) = known().get(&track) {
+        return Ok(sections.clone());
+    }
+    let sections = sections_on(&decode_mono(Path::new(path)).map_err(failure)?, f64::from(SAMPLE_RATE), grid);
+    known().insert(track, sections.clone());
+    Ok(sections)
+}
+
 fn failure(error: impl std::fmt::Display) -> Error {
     Error::new(Status::GenericFailure, error.to_string())
 }
 
 fn training_track(track: &CuedTrackJs) -> Option<TrainingTrack> {
     let grid = track.grid.beats();
-    let mono = decode_mono(Path::new(&track.path)).ok()?;
+    let sections = sections_of(&track.path, &grid).ok()?;
     let cues = track
         .cues
         .iter()
@@ -52,7 +81,7 @@ fn training_track(track: &CuedTrackJs) -> Option<TrainingTrack> {
             Some((pad, beat))
         })
         .collect();
-    Some(TrainingTrack { sections: sections_on(&mono, f64::from(SAMPLE_RATE), &grid), beat_count: grid.len(), cues })
+    Some(TrainingTrack { sections, beat_count: grid.len(), cues })
 }
 
 pub struct LearnCueStyle {
@@ -97,8 +126,7 @@ impl Task for PlaceCues {
     fn compute(&mut self) -> Result<Self::Output> {
         let style: CueStyle = serde_json::from_str(&self.style).map_err(failure)?;
         let grid = self.grid.beats();
-        let mono = decode_mono(Path::new(&self.path)).map_err(failure)?;
-        let sections = sections_on(&mono, f64::from(SAMPLE_RATE), &grid);
+        let sections = sections_of(&self.path, &grid)?;
         Ok(style
             .place(&sections, grid.len())
             .into_iter()

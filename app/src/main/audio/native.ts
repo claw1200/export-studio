@@ -1,5 +1,6 @@
 import { app } from 'electron'
 import { join, sep } from 'path'
+import { statSync } from 'fs'
 
 export interface NativeDeckEvent {
   kind: 'loaded' | 'error'
@@ -202,6 +203,12 @@ function addonPath(): string {
     `app.asar${sep}`,
     `app.asar.unpacked${sep}`
   )
+}
+
+/** Changes whenever the addon is rebuilt, so results it learnt can be told from a newer build's. */
+export function nativeBuild(): string {
+  const { size, mtimeMs } = statSync(addonPath())
+  return `${size}:${mtimeMs}`
 }
 
 export function loadNative(): NativeModule {
