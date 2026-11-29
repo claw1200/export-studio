@@ -11,6 +11,7 @@ import { handleMediaProtocol, registerMediaScheme } from './media'
 import { ffmpegBinary, Library, usbExport } from './library'
 import { flushSettings, loadSettings, registerSettings } from './settings'
 import { registerUpdates } from './updates'
+import { rememberWindowBounds, restoredWindowBounds } from './windowBounds'
 import type { EngineCallArgs } from '../preload/engine'
 
 const AUDIO_EXTENSIONS = ['mp3', 'm4a', 'aac', 'mp4', 'flac', 'wav', 'aif', 'aiff', 'ogg', 'alac']
@@ -25,9 +26,9 @@ registerMediaScheme()
 
 function createWindow(): BrowserWindow {
   const isMac = process.platform === 'darwin'
+  const { bounds, maximized } = restoredWindowBounds()
   const win = new BrowserWindow({
-    width: 1440,
-    height: 900,
+    ...bounds,
     minWidth: 960,
     minHeight: 600,
     show: false,
@@ -45,7 +46,11 @@ function createWindow(): BrowserWindow {
     }
   })
 
-  win.on('ready-to-show', () => win.show())
+  rememberWindowBounds(win)
+  win.on('ready-to-show', () => {
+    if (maximized) win.maximize()
+    win.show()
+  })
   win.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
     return { action: 'deny' }
