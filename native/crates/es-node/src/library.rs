@@ -286,6 +286,14 @@ impl Run {
         }
     }
 
+    fn convert(&self, ids: &[String], preset: &str, mode: &str) -> napi::Result<Value> {
+        let mode = es_engine::convert::Mode::parse(mode).map_err(failure)?;
+        let preset =
+            es_engine::convert::clean_preset(&serde_json::from_str(preset).map_err(failure)?).map_err(failure)?;
+        let emit = |event| self.core.emit_service_event(event);
+        json_of(&LibraryService::track_convert(&self.core.service, ids, &preset, mode, &emit).map_err(failure)?)
+    }
+
     fn perform(&self, service: &mut LibraryService) -> napi::Result<Value> {
         match &self.op {
             Op::Open(path) => {
@@ -497,13 +505,6 @@ impl Run {
                 };
                 return json_of(&service.track_apply_analysis(id, &analysis, chosen).map_err(failure)?);
             }
-            Op::Convert { ids, preset, mode } => {
-                let mode = es_engine::convert::Mode::parse(mode).map_err(failure)?;
-                let preset = es_engine::convert::clean_preset(&serde_json::from_str(preset).map_err(failure)?)
-                    .map_err(failure)?;
-                let emit = |event| self.core.emit_service_event(event);
-                return json_of(&service.track_convert(ids, &preset, mode, &emit).map_err(failure)?);
-            }
             _ => {}
         }
         match &self.op {
@@ -567,6 +568,10 @@ impl Task for Run {
         let result = match &self.op {
             Op::DailyBackup | Op::BackupCreate => self.backup_off_lock(service),
             Op::Usb(sync @ UsbOp::Sync { .. }) => crate::usb::sync_off_lock(&self.core, service, sync),
+            Op::Convert { ids, preset, mode } => {
+                drop(service);
+                self.convert(ids, preset, mode)
+            }
             _ => self.perform(&mut service),
         };
         if profile {

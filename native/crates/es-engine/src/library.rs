@@ -55,6 +55,25 @@ impl BackupJob {
     }
 }
 
+fn lock_service(service: &Mutex<LibraryService>) -> Result<MutexGuard<'_, LibraryService>> {
+    service.lock().map_err(|_| crate::Error::Other("the library lock was poisoned".into()))
+}
+
+struct Unlocked<'a>(&'a Mutex<LibraryService>);
+
+impl crate::convert::ConversionLibrary for Unlocked<'_> {
+    fn source_file(&mut self, id: &str) -> Result<PathBuf> {
+        crate::convert::source_file(lock_service(self.0)?.open_session()?.database(), id)
+    }
+
+    fn record(&mut self, id: &str, encoded: &crate::convert::Encoded, mode: crate::convert::Mode) -> Result<String> {
+        let mut service = lock_service(self.0)?;
+        let session = service.open_session_mut()?;
+        let share = session.database().share_dir();
+        session.with_live(|database| crate::convert::record(database, &share, id, encoded, mode))
+    }
+}
+
 fn lock_gate(gate: &Mutex<()>) -> MutexGuard<'_, ()> {
     gate.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -265,6 +284,14 @@ impl LibraryService {
 
     pub fn session_mut(&mut self) -> Option<&mut LibrarySession> {
         self.session.as_mut()
+    }
+
+    fn open_session(&self) -> Result<&LibrarySession> {
+        self.session.as_ref().ok_or_else(|| crate::Error::Other("Library not open".into()))
+    }
+
+    fn open_session_mut(&mut self) -> Result<&mut LibrarySession> {
+        self.session.as_mut().ok_or_else(|| crate::Error::Other("Library not open".into()))
     }
 
     fn read_model(&self) -> Result<LibraryRead<'_>> {
@@ -646,22 +673,21 @@ impl LibraryService {
         Ok(self.tracks_by_id(&[id.to_owned()])?.into_iter().next())
     }
 
+    /// Takes the service only to read and record each track, so the library stays usable while ffmpeg runs.
     pub fn track_convert(
-        &mut self,
+        service: &Mutex<LibraryService>,
         ids: &[String],
         preset: &crate::convert::Preset,
         mode: crate::convert::Mode,
         emit: &impl Fn(ServiceEvent),
     ) -> Result<TrackConvertResult> {
-        let session = self.session.as_mut().ok_or_else(|| crate::Error::Other("Library not open".into()))?;
-        let share = session.database().share_dir();
-        let outcome = session.with_live(|database| {
-            Ok(crate::convert::convert_tracks(database, &share, ids, preset, mode, &|done, total, id| {
+        lock_service(service)?.open_session()?.ensure_editable()?;
+        let outcome =
+            crate::convert::convert_tracks_in(&mut Unlocked(service), ids, preset, mode, &|done, total, id| {
                 emit(ServiceEvent::ConvertProgress { done, total, id: id.map(str::to_owned) });
-            }))
-        })?;
+            });
         Ok(TrackConvertResult {
-            tracks: self.tracks_by_id(&outcome.ids)?,
+            tracks: lock_service(service)?.tracks_by_id(&outcome.ids)?,
             ids: outcome.ids,
             originals: outcome.originals,
             failed: outcome.failed.into_iter().map(|(id, error)| TrackConvertFailure { id, error }).collect(),
@@ -901,14 +927,19 @@ impl LibrarySession {
         self.backed_up = true;
     }
 
-    /// Run an edit against the guarded live database, then refresh the read snapshot.
-    pub fn with_live<T>(&mut self, work: impl FnOnce(&mut Database) -> Result<T>) -> Result<T> {
+    pub fn ensure_editable(&self) -> Result<()> {
         if !self.writable {
             return Err(crate::Error::Other("Unlock editing to make changes to the library".into()));
         }
         if self.guard == Guard::RefuseWhileRunning && rb_library::rekordbox_running() {
             return Err(rb_library::Error::RekordboxRunning.into());
         }
+        Ok(())
+    }
+
+    /// Run an edit against the guarded live database, then refresh the read snapshot.
+    pub fn with_live<T>(&mut self, work: impl FnOnce(&mut Database) -> Result<T>) -> Result<T> {
+        self.ensure_editable()?;
         let live = self
             .live
             .as_mut()
