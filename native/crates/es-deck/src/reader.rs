@@ -181,6 +181,11 @@ impl DeckReader {
         let mut position = None;
         let mut done = 0;
         while done < frames {
+            // Before any frame is taken, on every path: a stopped deck must not take up the audio
+            // a seek queued, or it stamps the position a frame past where the seek put it.
+            if !sounding && self.ramp.is_silent() {
+                break;
+            }
             if self.generation != target && self.ramp.is_silent() {
                 self.adopt(target, start + done as u64);
             }
@@ -227,9 +232,6 @@ impl DeckReader {
             done += 1;
             if owing {
                 self.owed += rate;
-            }
-            if !sounding && self.ramp.is_silent() {
-                break;
             }
         }
 
