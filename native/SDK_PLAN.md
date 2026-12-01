@@ -142,13 +142,15 @@ Every `rb-anlz` write (new files, waveform tags, timeline shifts, path, grid,
 extended-grid and phrase rewrites) produced byte-identical output across 600 real
 files.
 
-`rb-device` gained `AnalysisFiles` and `Device::cues`. A stick with only
-`export.pdb` now shows and imports its hot and memory cues, read from the `.EXT`, or
-from the `.DAT` when there is no `.EXT`.
+`rb-device` gained `AnalysisFiles` and `Device::cues`. A track takes its cues from
+the stick's database when `exportLibrary.db` has some for it, otherwise from its
+`.EXT`, or its `.DAT` when there is no `.EXT`, as players do. `export.pdb` has no cue
+table, and rekordbox 7 left `exportLibrary.db`'s `cue` table empty on a real export
+whose analysis files held four hot cues and eight memory cues; both now show.
 
 Validation: the SDK gate passes 635 tests; the native app passes 230; the layer and
-provenance checks pass. No stick was mounted, so the equivalence run covered the
-library's share folder only.
+provenance checks pass. The codec equivalence run covered the library's share folder;
+the cue fix was checked on a rekordbox 7 stick with both databases.
 
 ## SDK Boundary
 
