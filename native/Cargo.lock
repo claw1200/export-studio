@@ -1475,7 +1475,6 @@ dependencies = [
  "rb-model",
  "serde",
  "thiserror 2.0.21",
- "tracing",
 ]
 
 [[package]]
@@ -1537,7 +1536,6 @@ dependencies = [
  "rusqlite",
  "tempfile",
  "thiserror 2.0.21",
- "tracing",
 ]
 
 [[package]]
@@ -1545,7 +1543,6 @@ name = "rb-pdb"
 version = "0.1.0"
 dependencies = [
  "thiserror 2.0.21",
- "tracing",
 ]
 
 [[package]]
