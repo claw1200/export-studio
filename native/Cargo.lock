@@ -1500,7 +1500,6 @@ dependencies = [
  "rb-onelibrary",
  "rb-pdb",
  "rb-storage",
- "rbl-export",
  "rusqlite",
  "serde",
  "serde_json",
@@ -1567,21 +1566,12 @@ dependencies = [
 name = "rb-usb"
 version = "0.1.0"
 dependencies = [
- "rb-anlz",
- "rb-model",
- "rbl-export",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "rbl-export"
-version = "1.9.0"
-dependencies = [
  "blake3",
  "chrono",
  "fs2",
  "rb-anlz",
  "rb-audio",
+ "rb-device",
  "rb-model",
  "rb-onelibrary",
  "rb-pdb",

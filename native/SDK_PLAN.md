@@ -55,7 +55,7 @@ Implemented on 2026-10-18. The SDK has six application-independent entry package
 | `rb-device` | USB/volume discovery, paths and device-library reads |
 | `rb-usb` | Source-record preparation and recoverable export, progress and results |
 
-`rb-pdb`, `rb-onelibrary`, `rb-anlz`, `rb-audio` and the export engine (`rbl-export`)
+`rb-pdb`, `rb-onelibrary`, `rb-anlz`, `rb-audio` and `rb-usb`'s export engine
 are the lower-level implementation crates. UI projections, session policy, playback/analysis workflows and
 profiling stay outside the SDK. `rb-library::Library::open` uses the write guard
 by default; explicit snapshot access and the existing fixture APIs are retained.
@@ -189,7 +189,7 @@ same rule; if it would, the rule belongs in the SDK.
      extended grid. Add whole operations (`set_beatgrid`, `set_phrases`,
      `apply_analysis`) to `rb-library`/`rb-anlz` and let `es-engine` call them.
    - Stick cue mapping: `es-engine/device_import.rs` has its own `library_kind`,
-     which stores every memory loop as kind 4. `rbl-anlz` uses kind 4 only for the
+     which stores every memory loop as kind 4. `rb-anlz` uses kind 4 only for the
      Active Loop and stores other memory loops as kind 0. Decide which is right
      against rekordbox, then have `rb-device` return library-ready cues
      (`Device::cues` already does for the browser) and delete the app copy.
@@ -204,9 +204,6 @@ same rule; if it would, the rule belongs in the SDK.
      and retention stay in the app.
    - Auto cues: `AUTO_CUE_COMMENT` and `replace_auto_cues` in `rb-library` are the
      smart-cue feature. The SDK should take cues with a comment; the app chooses it.
-   - `rb-device` depends on `rbl-export` only for `menu_rows`. Move that function
-     to `rb-pdb` or `rb-device` so reading a stick doesn't pull in the export
-     engine.
    - Stop passing rekordbox file-type codes through to `app/src/renderer/src/lib/types.ts`.
    - Decide whether track rows on an `export.pdb` stick should count cues from
      analysis files. Upstream had to cap the reads (rbxport 74695232, c3b9696c), so
@@ -230,10 +227,16 @@ same rule; if it would, the rule belongs in the SDK.
    5. Done 2026-12-01. Renamed `rbl-pdb` and `rbl-onelibrary` to `rb-pdb` and
       `rb-onelibrary`: the stick database formats, used by both device reading and
       export.
-   6. Fold `rbl-export` into `rb-usb`. It is the largest step, so it goes last.
-   7. Format each crate as it is folded, in its own commit, and prune public items
-      nothing uses (for example `rb-anlz`'s `encode::author`, rbxport's own
-      waveform authoring, which Export Studio's analyser replaces).
+   6. Done 2026-12-01. Folded `rbl-export` into `rb-usb` as `rb_usb::engine`.
+      `menu_rows` moved to `rb-device`'s settings first, so reading a stick no
+      longer depends on the export engine. The SDK has no `rbl-*` crate left, every
+      crate is formatted, and CI now requires `cargo fmt --check` and clippy with
+      `-D warnings`.
+   7. Prune public items nothing uses. Examples:
+      - `rb-anlz`'s `encode::author`: rbxport's own waveform authoring, which
+        Export Studio's analyser replaces.
+      - Most of `rb_usb::engine`: it is public only because its tests drive it
+        directly.
 
    Separately, decide whether the `es-usb` process still earns its place. The app
    already links the GPL crates through `rb-device`, so it isn't keeping licences
