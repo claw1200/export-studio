@@ -1519,7 +1519,10 @@ dependencies = [
 name = "rb-anlz"
 version = "0.1.0"
 dependencies = [
- "rbl-anlz",
+ "rbl-core",
+ "serde",
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -1584,21 +1587,11 @@ dependencies = [
 name = "rb-usb"
 version = "0.1.0"
 dependencies = [
+ "rb-anlz",
  "rb-model",
- "rbl-anlz",
  "rbl-core",
  "rbl-export",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "rbl-anlz"
-version = "1.9.0"
-dependencies = [
- "rbl-core",
- "serde",
- "thiserror 2.0.21",
- "tracing",
 ]
 
 [[package]]
@@ -1632,8 +1625,8 @@ version = "1.9.0"
 dependencies = [
  "blake3",
  "fs2",
+ "rb-anlz",
  "rb-model",
- "rbl-anlz",
  "rbl-audio",
  "rbl-core",
  "rbl-onelibrary",
@@ -1651,7 +1644,7 @@ name = "rbl-onelibrary"
 version = "1.9.0"
 dependencies = [
  "flate2",
- "rbl-anlz",
+ "rb-anlz",
  "rbl-core",
  "rusqlite",
  "tempfile",

@@ -213,22 +213,27 @@ same rule; if it would, the rule belongs in the SDK.
    - Decide whether track rows on an `export.pdb` stick should count cues from
      analysis files. Upstream had to cap the reads (rbxport 74695232, c3b9696c), so
      measure before enabling it.
-8. Slim the upstream footprint.
-   - Drop `rbl-db`, `rbl-index`, `rbl-analysis` and `rbl-devices` (about 36k lines
-     with their tests). Nothing shipped uses them; they exist for upstream tests and
-     examples. Delete or rewrite the `rbl-export` and `rbl-anlz` tests and examples
-     that need them, and remove the entries from `upstream-sources.json`.
-   - Decide whether to keep `rbl-export`. It is the largest crate, carries most of
-     our edits, and changes most upstream.
-   - Keep an `upstream` vendor branch in the SDK repository for the format crates
-     that stay (`rbl-pdb`, `rbl-onelibrary`, `rbl-anlz`, `rbl-core`), converted to
-     our layout with the same rules `check-upstream.mjs` applies. Refresh it from
-     upstream release tags and merge it into `main`, so git applies upstream
-     changes and reports only real conflicts. Port anything else selectively, as
-     the Maintenance Contract says.
-   - Decide whether the separate `es-usb` process still earns its place. The app
-     already links the GPL crates through `rb-device`, so it isn't keeping licences
-     apart; keep it only if it isolates crashes or cancellation.
+8. Own the SDK outright. The `rbl-*` crates are a modified fork of rbxport 1.9.0 that
+   is no longer merged, so they are folded into the `rb-*` crates: one SDK whose
+   boundary we define, with upstream as a reference we port fixes from (see the
+   Maintenance Contract). Each step is a behaviour-neutral move with the full gate.
+   1. Done 2026-12-01. Retired the checksum audit (`check-upstream.mjs`,
+      `upstream-sources.json`); `UPSTREAM.md` records the origin and every ported
+      upstream commit. Removed `rbl-db`, `rbl-index`, `rbl-analysis` and
+      `rbl-devices`, which only supported rbxport's tests.
+   2. Done 2026-12-01. Folded `rbl-anlz` into `rb-anlz`, with one phrase model.
+   3. Split `rbl-core` into `rb-model`, `rb-storage` and `rb-audio`, then remove it.
+   4. Fold `rbl-audio` into `rb-audio`.
+   5. Rename `rbl-pdb` and `rbl-onelibrary` to `rb-pdb` and `rb-onelibrary`: the stick
+      database formats, used by both device reading and export.
+   6. Fold `rbl-export` into `rb-usb`. It is the largest step, so it goes last.
+   7. Format each crate as it is folded, in its own commit, and prune public items
+      nothing uses (for example `rb-anlz`'s `encode::author`, rbxport's own
+      waveform authoring, which Export Studio's analyser replaces).
+
+   Separately, decide whether the `es-usb` process still earns its place. The app
+   already links the GPL crates through `rb-device`, so it isn't keeping licences
+   apart; keep it only if it isolates crashes or cancellation.
 
 Deferred: a vendor-neutral DJ model and backend traits, until a second SDK (for
 example Serato) exists. Once the app only calls whole SDK operations (Phase 7), the
@@ -240,12 +245,13 @@ does not reintroduce the closed deletion-only review PR.
 ## Maintenance Contract
 
 Retain tested implementations rather than rewriting format compatibility. Preserve
-source commit/path mappings, copyright notices, full applicable license texts and
-GPL corresponding-source obligations. Attribution alone does not replace those
-obligations, and renamed packages are not relicensed.
+copyright notices, full applicable license texts and GPL corresponding-source
+obligations. Attribution alone does not replace those obligations, and renamed or
+folded crates are not relicensed.
 
-Once implementation diverges structurally, port upstream fixes selectively with
-regression tests and attribution. Keep semantic comparison fixtures and enforce
+The SDK does not track upstream. Port the upstream fixes it needs one at a time,
+with a regression test, naming the upstream commit in the commit message and in
+`UPSTREAM.md`. Keep semantic comparison fixtures and enforce
 dependency direction: SDK crates cannot depend on Export Studio application crates,
 Electron, NAPI, application resource paths or UI state. Upstream private firmware
 tests do not establish compatibility of the derived SDK.
