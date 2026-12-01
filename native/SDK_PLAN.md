@@ -222,7 +222,10 @@ same rule; if it would, the rule belongs in the SDK.
       upstream commit. Removed `rbl-db`, `rbl-index`, `rbl-analysis` and
       `rbl-devices`, which only supported rbxport's tests.
    2. Done 2026-12-01. Folded `rbl-anlz` into `rb-anlz`, with one phrase model.
-   3. Split `rbl-core` into `rb-model`, `rb-storage` and `rb-audio`, then remove it.
+   3. Done 2026-12-01. Removed `rbl-core`. Callers use `rb-model` and `rb-storage`
+      directly, the MP3 timeline lead moved to `rb-audio`, and the export timestamps
+      to `rbl-export`, their only user. Its unused ids, key, XML and settings-path
+      modules were deleted.
    4. Fold `rbl-audio` into `rb-audio`.
    5. Rename `rbl-pdb` and `rbl-onelibrary` to `rb-pdb` and `rb-onelibrary`: the stick
       database formats, used by both device reading and export.
