@@ -1518,6 +1518,9 @@ dependencies = [
 [[package]]
 name = "rb-anlz"
 version = "0.1.0"
+dependencies = [
+ "rbl-anlz",
+]
 
 [[package]]
 name = "rb-audio"
@@ -1532,6 +1535,7 @@ version = "0.1.0"
 dependencies = [
  "fs2",
  "plist",
+ "rb-anlz",
  "rb-storage",
  "rbl-export",
  "rbl-onelibrary",

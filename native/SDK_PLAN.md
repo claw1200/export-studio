@@ -127,6 +127,38 @@ Codec consolidation, a complete conflict taxonomy and externally published/stabl
 crate APIs are not claimed by this extraction. Standalone repository extraction
 and a CLI/example remain Phase 5 work.
 
+## Phase 6 Status
+
+Completed on 2026-12-01. `rbl-anlz` is the only ANLZ codec. `rb-anlz` keeps what
+upstream lacks and builds it on `rbl-anlz` sections: file location, waveform
+interpretation, waveform tags from our analyser, `PSSI` reading and writing, and the
+timeline shift. Upstream's legacy `PCOB` cue reader was ported (rbxport 33f66970,
+23b948eb, 0346919f, 024ce470, and `library_kind` from bbd8a4d9).
+
+Equivalence evidence, gathered before the old parser was deleted: both codecs read
+all 3,005 analysis files of a real library with no differences in parsing, beat
+grids, cues, phrases or section bytes, and every file round-tripped byte for byte.
+Every `rb-anlz` write (new files, waveform tags, timeline shifts, path, grid,
+extended-grid and phrase rewrites) produced byte-identical output across 600 real
+files.
+
+`rb-device` gained `AnalysisFiles` and `Device::cues`. A stick with only
+`export.pdb` now shows and imports its hot and memory cues, read from the `.EXT`, or
+from the `.DAT` when there is no `.EXT`.
+
+Validation: the SDK gate passes 635 tests; the native app passes 230; the layer and
+provenance checks pass. No stick was mounted, so the equivalence run covered the
+library's share folder only.
+
+## SDK Boundary
+
+The ownership table in `ARCHITECTURE.md` is the rule. The SDK owns anything
+rekordbox requires for correctness: tag names, cue kind codes, which file or
+database holds what, and how a stick or library is laid out. The app owns product
+decisions: auto-cue labelling, backup schedules, file placement, review UX and
+product names. When unsure, ask whether a second app using the SDK would need the
+same rule; if it would, the rule belongs in the SDK.
+
 ## Phases
 
 1. Refresh to pinned rbxport 1.9.0, preserve existing USB state names, adopt upstream
@@ -147,6 +179,58 @@ and a CLI/example remain Phase 5 work.
 5. Completed. Extracted the standalone SDK workspace, published the private GitHub
    repository, integrated it as an Export Studio submodule, removed duplicate and
    forwarding crates, and added independent SDK/app test gates. No CLI was built.
+
+6. Completed. One ANLZ codec, and cues for sticks with only `export.pdb`. See Phase 6
+   Status.
+7. Move rekordbox rules out of the app. Each item replaces app code with an SDK
+   operation the app calls; the app keeps the decision of when to call it.
+   - Beat grid and phrase writes: `es-engine/analysis.rs` still chooses tags
+     (`PQTZ`, `PQT2`, `PSSI`) and knows that editing the grid must clear the
+     extended grid. Add whole operations (`set_beatgrid`, `set_phrases`,
+     `apply_analysis`) to `rb-library`/`rb-anlz` and let `es-engine` call them.
+   - Stick cue mapping: `es-engine/device_import.rs` has its own `library_kind`,
+     which stores every memory loop as kind 4. `rbl-anlz` uses kind 4 only for the
+     Active Loop and stores other memory loops as kind 0. Decide which is right
+     against rekordbox, then have `rb-device` return library-ready cues
+     (`Device::cues` already does for the browser) and delete the app copy.
+   - Cue kind rules: `es-index` decides hot versus memory with `kind > 0` and counts
+     with `cue_counts`, so an Active Loop (kind 4) is drawn as a hot cue. Give the
+     SDK cue types a typed kind (memory, hot slot, active loop) and have the app
+     read that.
+   - File type codes: `es-engine/import.rs` `file_type_code` and `rb-device`
+     `file_type_of` are the same table. Keep one in the SDK.
+   - Library file set: `es-backup` lists `master.db`, its WAL and the playlist XMLs.
+     `rb-library` should name the files that make up a library; backup scheduling
+     and retention stay in the app.
+   - Auto cues: `AUTO_CUE_COMMENT` and `replace_auto_cues` in `rb-library` are the
+     smart-cue feature. The SDK should take cues with a comment; the app chooses it.
+   - `rb-device` depends on `rbl-export` only for `menu_rows`. Move that function
+     to `rbl-pdb` or `rb-device` so reading a stick doesn't pull in the export
+     engine.
+   - Stop passing rekordbox file-type codes through to `app/src/renderer/src/lib/types.ts`.
+   - Decide whether track rows on an `export.pdb` stick should count cues from
+     analysis files. Upstream had to cap the reads (rbxport 74695232, c3b9696c), so
+     measure before enabling it.
+8. Slim the upstream footprint.
+   - Drop `rbl-db`, `rbl-index`, `rbl-analysis` and `rbl-devices` (about 36k lines
+     with their tests). Nothing shipped uses them; they exist for upstream tests and
+     examples. Delete or rewrite the `rbl-export` and `rbl-anlz` tests and examples
+     that need them, and remove the entries from `upstream-sources.json`.
+   - Decide whether to keep `rbl-export`. It is the largest crate, carries most of
+     our edits, and changes most upstream.
+   - Keep an `upstream` vendor branch in the SDK repository for the format crates
+     that stay (`rbl-pdb`, `rbl-onelibrary`, `rbl-anlz`, `rbl-core`), converted to
+     our layout with the same rules `check-upstream.mjs` applies. Refresh it from
+     upstream release tags and merge it into `main`, so git applies upstream
+     changes and reports only real conflicts. Port anything else selectively, as
+     the Maintenance Contract says.
+   - Decide whether the separate `es-usb` process still earns its place. The app
+     already links the GPL crates through `rb-device`, so it isn't keeping licences
+     apart; keep it only if it isolates crashes or cancellation.
+
+Deferred: a vendor-neutral DJ model and backend traits, until a second SDK (for
+example Serato) exists. Once the app only calls whole SDK operations (Phase 7), the
+traits can be drawn from what it actually calls.
 
 Each phase must pass independently before the next starts. The baseline refresh
 does not reintroduce the closed deletion-only review PR.

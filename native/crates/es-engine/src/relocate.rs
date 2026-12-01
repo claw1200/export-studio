@@ -3,7 +3,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use rb_anlz::decode::Tags;
 use rb_library::Library;
 
 use crate::{Error, Result};
@@ -70,11 +69,11 @@ pub fn relocate(lib: &mut Library, share: &Path, moves: &[(String, String)]) -> 
         let mut touched = Vec::new();
         for path in rb_anlz::files(share, relative).into_iter().filter(|p| p.is_file()) {
             let old = std::fs::read(&path).map_err(|e| Error::Other(e.to_string()))?;
-            let Ok(tags) = Tags::parse(old.clone()) else { continue };
-            if tags.first("PPTH").is_none() {
+            let records_its_audio = rb_anlz::parse(&old).is_ok_and(|file| file.section(b"PPTH").is_some());
+            if !records_its_audio {
                 continue;
             }
-            let new = rb_anlz::write::replace_tags(&old, &[("PPTH", rb_anlz::write::path_tag(&item.stored))])
+            let new = rb_anlz::write::replace_tags(&old, &[rb_anlz::write::path_tag(&item.stored)])
                 .map_err(|e| Error::Other(e.to_string()))?;
             touched.push(path.clone());
             writes.push((path, old, new));

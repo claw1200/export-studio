@@ -6,8 +6,9 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
-use rb_anlz::decode::{self, Grid, Tags};
+use rb_anlz::decode::{self, Grid};
 use rb_anlz::phrase::{self, Mood, SongStructure};
+use rb_anlz::Anlz;
 use rb_library::{Library, PlaylistKind, PlaylistNode, Track};
 use serde_json::json;
 
@@ -93,7 +94,7 @@ fn playlist_track_ids(lib: &Library, wanted: &str) -> Result<Vec<String>, Box<dy
 fn survey(lib: &Library, share: &Path, track: Track) -> rb_library::Result<SurveyedTrack> {
     let analysis = |suffix| {
         let relative = track.analysis_path.as_deref()?;
-        Tags::read(&rb_anlz::file(share, relative, suffix)?).ok()
+        Anlz::read(&rb_anlz::file(share, relative, suffix)?).ok()
     };
     let grid = analysis("DAT").as_ref().and_then(decode::beatgrid);
     let structure = analysis("EXT").as_ref().and_then(phrase::song_structure);

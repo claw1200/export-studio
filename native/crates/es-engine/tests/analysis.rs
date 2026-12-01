@@ -3,7 +3,7 @@ use std::path::Path;
 use es_analyse::structure::SectionKind;
 use es_engine::analysis::{apply_analysis, set_beatgrid, set_phrases, Analysis, Grid, Options, SectionStart};
 use es_engine::import::{import_files, Options as ImportOptions};
-use rb_anlz::decode::{self, Tags};
+use rb_anlz::{decode, Anlz};
 use rb_library::fixture;
 use rb_library::{CueMove, Guard, Library};
 
@@ -63,9 +63,9 @@ fn an_analysis_creates_files_and_fills_the_row() {
 
     let files = lib.track_files(&id).unwrap().unwrap();
     let relative = files.analysis_path.expect("an analysis path is recorded");
-    let dat = Tags::read(&rb_anlz::file(&share, &relative, "DAT").unwrap()).unwrap();
+    let dat = Anlz::read(&rb_anlz::file(&share, &relative, "DAT").unwrap()).unwrap();
     assert_eq!(decode::beatgrid(&dat).unwrap().times, vec![0, 469, 938, 1406]);
-    let ext = Tags::read(&rb_anlz::file(&share, &relative, "EXT").unwrap()).unwrap();
+    let ext = Anlz::read(&rb_anlz::file(&share, &relative, "EXT").unwrap()).unwrap();
     assert_eq!(decode::rgb(&ext).unwrap().length, 300);
     let row = lib.tracks(Some(std::slice::from_ref(&id))).unwrap().remove(0);
     assert_eq!(row.bpm_x100, 12800);
@@ -92,7 +92,7 @@ fn sections(kinds: &[(usize, SectionKind)]) -> Vec<SectionStart> {
 
 fn phrases(lib: &Library, share: &Path, id: &str) -> Option<Vec<(u16, String)>> {
     let relative = lib.track_files(id).unwrap().unwrap().analysis_path.unwrap();
-    let ext = Tags::read(&rb_anlz::file(share, &relative, "EXT").unwrap()).unwrap();
+    let ext = Anlz::read(&rb_anlz::file(share, &relative, "EXT").unwrap()).unwrap();
     let structure = rb_anlz::phrase::song_structure(&ext)?;
     Some(structure.phrases.iter().map(|phrase| (phrase.first_beat, phrase.to_string())).collect())
 }
@@ -168,7 +168,7 @@ fn a_hand_edited_grid_is_written_and_moves_cues() {
     assert_eq!(bpm, Some(122.0));
 
     let relative = lib.track_files(&id).unwrap().unwrap().analysis_path.unwrap();
-    let dat = Tags::read(&rb_anlz::file(&share, &relative, "DAT").unwrap()).unwrap();
+    let dat = Anlz::read(&rb_anlz::file(&share, &relative, "DAT").unwrap()).unwrap();
     assert_eq!(decode::beatgrid(&dat).unwrap().times, vec![10, 500, 990]);
     assert_eq!(lib.cues(&id).unwrap().remove(0).start_ms, 510);
     assert_eq!(lib.tracks(Some(std::slice::from_ref(&id))).unwrap().remove(0).bpm_x100, 12200);

@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 
 use es_analyse::structure::SectionKind;
 use rb_anlz::build::{self, Beat};
-use rb_anlz::decode::{self, Tags};
 use rb_anlz::phrase::{self, Mood, Phrase, PhraseKind, SongStructure};
 use rb_anlz::write::{build_beatgrid, clear_extended_beatgrid, patch_tags};
+use rb_anlz::{decode, Anlz, Section};
 use rb_library::{AnalysisWrite, CueMove, Library};
 
 use crate::relocate::back_up_once;
@@ -90,26 +90,21 @@ pub fn set_beatgrid(lib: &mut Library, share: &Path, id: &str, grid: &Grid, move
         .filter(|p| p.is_file())
         .ok_or_else(|| Error::Other("This track has no analysis file to hold a beatgrid".into()))?;
     let old_dat = std::fs::read(&dat).map_err(other)?;
-    let tags = Tags::parse(old_dat.clone()).map_err(other)?;
-    let pqtz = tags.first("PQTZ").ok_or_else(|| Error::Other("This track has no beatgrid to edit".into()))?;
+    let parsed_dat = rb_anlz::parse(&old_dat).map_err(other)?;
+    let pqtz = parsed_dat.section(b"PQTZ").ok_or_else(|| Error::Other("This track has no beatgrid to edit".into()))?;
     let times: Vec<u32> = grid.times.iter().map(|t| u32::try_from(*t).unwrap_or(0)).collect();
     let beats: Vec<u16> = grid.beats.iter().map(|b| u16::try_from(*b).unwrap_or(0)).collect();
     let bpms: Vec<f64> = grid.bpms.iter().map(|b| (b * 100.0).round_ties_even() / 100.0).collect();
-    let mut writes = vec![(
-        dat.clone(),
-        patch_tags(&old_dat, &[("PQTZ", build_beatgrid(pqtz, &times, &beats, &bpms))], &[]).map_err(other)?,
-    )];
+    let mut writes =
+        vec![(dat.clone(), patch_tags(&old_dat, &[build_beatgrid(pqtz, &times, &beats, &bpms)], &[]).map_err(other)?)];
     let mut previous = vec![(dat.clone(), Some(old_dat.clone()))];
 
     let ext = dat.with_extension("EXT");
     if ext.is_file() {
         let old_ext = std::fs::read(&ext).map_err(other)?;
-        let ext_tags = Tags::parse(old_ext.clone()).map_err(other)?;
-        if let Some(pqt2) = ext_tags.first("PQT2") {
-            writes.push((
-                ext.clone(),
-                patch_tags(&old_ext, &[("PQT2", clear_extended_beatgrid(pqt2))], &[]).map_err(other)?,
-            ));
+        let parsed_ext = rb_anlz::parse(&old_ext).map_err(other)?;
+        if let Some(pqt2) = parsed_ext.section(b"PQT2") {
+            writes.push((ext.clone(), patch_tags(&old_ext, &[clear_extended_beatgrid(pqt2)], &[]).map_err(other)?));
             previous.push((ext, Some(old_ext)));
         }
     }
@@ -142,7 +137,7 @@ pub fn set_phrases(lib: &Library, share: &Path, id: &str, sections: &[SectionSta
         .and_then(|rel| rb_anlz::file(share, rel, "DAT"))
         .filter(|p| p.is_file())
         .ok_or_else(|| Error::Other("Analyse this track before setting its phrases".into()))?;
-    let beat_count = Tags::read(&dat).ok().and_then(|tags| decode::beatgrid(&tags)).map_or(0, |grid| grid.times.len());
+    let beat_count = Anlz::read(&dat).ok().and_then(|file| decode::beatgrid(&file)).map_or(0, |grid| grid.times.len());
     if beat_count == 0 {
         return Err(Error::Other("This track has no beatgrid to count phrases on".into()));
     }
@@ -152,7 +147,7 @@ pub fn set_phrases(lib: &Library, share: &Path, id: &str, sections: &[SectionSta
     let patched = if sections.is_empty() {
         patch_tags(&old_ext, &[], &[rb_anlz::PHRASE_TAG])
     } else {
-        patch_tags(&old_ext, &[(rb_anlz::PHRASE_TAG, phrase_tag(sections, beat_count))], &[])
+        patch_tags(&old_ext, &[phrase_tag(sections, beat_count)], &[])
     }
     .map_err(other)?;
     back_up_once(id, std::slice::from_ref(&ext)).map_err(other)?;
@@ -190,7 +185,7 @@ fn phrase_kind(kind: SectionKind) -> PhraseKind {
 }
 
 /// The sections as rekordbox's phrases, in the high mood whose names fit dance music.
-fn phrase_tag(sections: &[SectionStart], beat_count: usize) -> Vec<u8> {
+fn phrase_tag(sections: &[SectionStart], beat_count: usize) -> Section {
     let beat_number = |index: usize| u16::try_from(index + 1).unwrap_or(u16::MAX);
     let phrases = sections
         .iter()
@@ -230,12 +225,12 @@ pub fn apply_analysis(lib: &mut Library, share: &Path, id: &str, result: &Analys
         }
     };
     let dat = share.join(relative.trim_matches(['/', '\\']));
-    let kinds: Vec<(&str, &[&str], PathBuf)> =
+    let kinds: Vec<(&str, &[&[u8; 4]], PathBuf)> =
         build::WAVE_TAGS.iter().map(|(kind, tags)| (*kind, *tags, dat.with_extension(kind))).collect();
-    let existing: Vec<Option<(Vec<u8>, Tags)>> = kinds
+    let existing: Vec<Option<(Vec<u8>, Anlz)>> = kinds
         .iter()
         .map(|(_, _, path)| match std::fs::read(path) {
-            Ok(bytes) => Tags::parse(bytes.clone()).map(|t| Some((bytes, t))).map_err(other),
+            Ok(bytes) => rb_anlz::parse(&bytes).map(|parsed| Some((bytes, parsed))).map_err(other),
             Err(_) => Ok(None),
         })
         .collect::<Result<_>>()?;
@@ -245,7 +240,7 @@ pub fn apply_analysis(lib: &mut Library, share: &Path, id: &str, result: &Analys
     let final_beat_count = if write_grid { result.beats.len() } else { kept_beat_count };
     let sections_fit_final_grid = write_grid || result.beats.is_empty();
     let has_phrases = kinds.iter().zip(&existing).any(|((kind, _, _), file)| {
-        *kind == "EXT" && file.as_ref().is_some_and(|(_, t)| t.first(rb_anlz::PHRASE_TAG).is_some())
+        *kind == "EXT" && file.as_ref().is_some_and(|(_, parsed)| parsed.section(rb_anlz::PHRASE_TAG).is_some())
     });
     let phrases = (sections_fit_final_grid
         && !result.sections.is_empty()
@@ -257,35 +252,33 @@ pub fn apply_analysis(lib: &mut Library, share: &Path, id: &str, result: &Analys
     let waves = if features.is_empty() { Vec::new() } else { build::wave_tags(&features) };
     let mut writes: Vec<(PathBuf, Vec<u8>)> = Vec::new();
     for (index, (kind, wave_kinds, path)) in kinds.iter().enumerate() {
-        let Some((bytes, tags)) = &existing[index] else {
+        let Some((bytes, parsed)) = &existing[index] else {
             if let Some((_, data)) = fresh.iter().find(|(k, _)| k == kind) {
                 let data = match (&phrases, *kind) {
-                    (Some(tag), "EXT") => {
-                        patch_tags(data, &[(rb_anlz::PHRASE_TAG, tag.clone())], &[]).map_err(other)?
-                    }
+                    (Some(tag), "EXT") => patch_tags(data, std::slice::from_ref(tag), &[]).map_err(other)?,
                     _ => data.clone(),
                 };
                 writes.push((path.clone(), data));
             }
             continue;
         };
-        let mut replace: Vec<(&str, Vec<u8>)> = wave_kinds
+        let mut replace: Vec<Section> = wave_kinds
             .iter()
-            .filter_map(|k| waves.iter().find(|(w, _)| w == k).map(|(_, t)| (*k, t.clone())))
-            .filter(|(k, _)| options.overwrite || tags.first(k).is_none())
+            .filter_map(|k| waves.iter().find(|wave| wave.tag.0 == **k).cloned())
+            .filter(|wave| options.overwrite || parsed.section(&wave.tag.0).is_none())
             .collect();
-        let mut drop: Vec<&str> = Vec::new();
+        let mut drop: Vec<&[u8; 4]> = Vec::new();
         if write_grid && *kind == "DAT" {
-            replace.push(("PQTZ", build::beatgrid_tag(&result.beats)));
+            replace.push(build::beatgrid_tag(&result.beats));
         }
         if write_grid && *kind == "EXT" {
-            if let Some(pqt2) = tags.first("PQT2") {
-                replace.push(("PQT2", clear_extended_beatgrid(pqt2)));
+            if let Some(pqt2) = parsed.section(b"PQT2") {
+                replace.push(clear_extended_beatgrid(pqt2));
             }
         }
         if *kind == "EXT" {
             match &phrases {
-                Some(tag) => replace.push((rb_anlz::PHRASE_TAG, tag.clone())),
+                Some(tag) => replace.push(tag.clone()),
                 None if write_grid => drop.push(rb_anlz::PHRASE_TAG),
                 None => {}
             }

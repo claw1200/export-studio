@@ -7,7 +7,7 @@ use es_engine::convert::{
     clean_preset, convert_tracks, convert_tracks_in, delay_offset_ms, ffmpeg_path, ConversionLibrary, Encoded, Mode,
 };
 use es_engine::import::{import_files, Options};
-use rb_anlz::decode::{self, Tags};
+use rb_anlz::{decode, Anlz};
 use rb_library::fixture;
 use rb_library::{Guard, Library};
 use serde_json::json;
@@ -92,9 +92,9 @@ fn a_delay_moves_the_grid_and_the_detail_waveforms() {
     apply_analysis(&mut lib, &share, &id, &analysis, AnalysisOptions { overwrite: true, grid: true, key: false })
         .unwrap();
     let relative = lib.track_files(&id).unwrap().unwrap().analysis_path.unwrap();
-    let read = |suffix: &str| Tags::read(&rb_anlz::file(&share, &relative, suffix).unwrap()).unwrap();
+    let read = |suffix: &str| Anlz::read(&rb_anlz::file(&share, &relative, suffix).unwrap()).unwrap();
     let before = decode::rgb(&read("EXT")).unwrap();
-    let before_bands = decode::bands(&read("2EX"), "PWV7").unwrap();
+    let before_bands = decode::bands(&read("2EX"), b"PWV7").unwrap();
 
     let preset = clean_preset(&json!({ "format": "mp3", "bitrate": 128 })).unwrap();
     let out = convert_tracks(&mut lib, &share, std::slice::from_ref(&id), &preset, Mode::Update, &|_, _, _| {});
@@ -116,7 +116,7 @@ fn a_delay_moves_the_grid_and_the_detail_waveforms() {
     );
     assert_eq!(after.heights[columns..], before.heights[..]);
     assert_eq!(after.colors[columns * 3..], before.colors[..]);
-    let bands = decode::bands(&read("2EX"), "PWV7").unwrap();
+    let bands = decode::bands(&read("2EX"), b"PWV7").unwrap();
     assert_eq!(bands.length, before_bands.length + columns);
     assert!(bands.bands[..columns * 3].iter().all(|v| *v == 0), "the new start is silent");
     assert_eq!(bands.bands[columns * 3..], before_bands.bands[..]);

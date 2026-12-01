@@ -34,12 +34,12 @@ Renderer
     -> Electron main adapter
       -> es-node (N-API adapter)
         -> es-engine (application service and use cases)
-          -> es-db       Rekordbox database access and writes
+          -> rb-library  Rekordbox database access and writes
           -> es-index    read models and query projections
-          -> es-device   device discovery, parsing, and device models
+          -> rb-device   device discovery, parsing, and device models
           -> es-backup   backup storage and archive operations
           -> es-tags     audio metadata format operations
-          -> es-anlz     Rekordbox analysis-file format operations
+          -> rb-anlz     Rekordbox analysis-file format operations
           -> es-decode / es-analyse / es-wave / es-deck as needed
 ```
 
@@ -54,11 +54,11 @@ Dependencies point inward toward domain and storage capabilities. Data and forma
 | Electron main | Window/process lifecycle, dialogs, OS integration, timer scheduling, native-module loading | Library session state, database transactions, backup policy decisions, workflow implementation |
 | `es-node` | N-API type conversion, async task setup, callback adaptation, Rust error conversion | Command routing policy, SQL, backup decisions, use-case sequencing, device-cache policy |
 | `es-engine` | Library service/session, application workflows, validation and policy, workflow events | SQL schema details, N-API/Electron types, low-level file-format parsing |
-| `es-db` | Rekordbox connection, snapshot/live modes, schema queries, transactions, USN/XML bookkeeping | UI policy, filesystem import workflow, N-API serialization |
+| `rb-library` | Rekordbox connection, snapshot/live modes, schema queries, transactions, USN/XML bookkeeping | UI policy, filesystem import workflow, N-API serialization |
 | `es-index` | Read-only projections and view queries | Mutations or transaction ownership |
-| `es-device` | Device formats, parsing, selection metadata, volume primitives | Library session, UI events, library mutation workflows |
+| `rb-device` | Device formats, parsing, selection metadata, volume primitives | Library session, UI events, library mutation workflows |
 | `es-backup` | Backup archive format, storage, verification primitives | When the app should back up or whether an edit is allowed |
-| `es-tags` / `es-anlz` | Tag and analysis-file read/write formats | Multi-resource workflow policy |
+| `es-tags` / `rb-anlz` | Tag and analysis-file read/write formats | Multi-resource workflow policy |
 
 The Rust application service owns the open library session and decides when a workflow needs a snapshot, guarded live access, backup, or refresh. Electron may schedule a periodic service call, but the decision to perform a daily or pre-edit backup belongs to one Rust policy owner.
 
@@ -68,22 +68,22 @@ The Rust application service owns the open library session and decides when a wo
 
 - A service instance represents one selected library and owns its source path, read snapshot, optional writable live connection, writable state, and session-scoped caches.
 - Snapshot reads do not mutate the source database.
-- Unlocking checks backup policy and the Rekordbox process guard, then opens one guarded live connection for the writable session. While unlocked, service reads use that connection and writes commit through `es-db` transactions without rebuilding the full snapshot after each operation.
+- Unlocking checks backup policy and the Rekordbox process guard, then opens one guarded live connection for the writable session. While unlocked, service reads use that connection and writes commit through `rb-library` transactions without rebuilding the full snapshot after each operation.
 - Locking editing closes the live connection and refreshes one read snapshot. `sourceChanged` compares the source to that snapshot only while read-only, so the app does not report its own writes as an external change while unlocked.
 - A failed snapshot refresh during relock must leave writable/read-only state explicit and recoverable.
 - Switching or restoring a library invalidates session caches and produces one well-defined reload event.
 
 ### Database Writes
 
-- `es-db` is the only crate that issues SQL against `master.db` or owns a transaction.
+- `rb-library` is the only crate that issues SQL against `master.db` or owns a transaction.
 - Each logical database edit is one transaction through `Tx`; USN counters, row stamps, dependent-row handling, and playlist XML updates stay inside that boundary.
-- Use cases express intent through typed `es-db` operations; they do not compose ad hoc SQL in `es-engine` or `es-node`.
+- Use cases express intent through typed `rb-library` operations; they do not compose ad hoc SQL in `es-engine` or `es-node`.
 - Filesystem changes that cannot share the database transaction must have an explicit order and recovery strategy. Prefer staging and atomic rename where practical; otherwise report partial outcomes clearly and test them.
 
 ### Files, Devices, and Backups
 
 - Use cases may coordinate database and file operations, but format-specific behavior stays in its owning crate.
-- `es-device` parses device data and exposes device models; `es-engine` decides what importing or syncing those models means for the library.
+- `rb-device` parses device data and exposes device models; `es-engine` decides what importing or syncing those models means for the library.
 - `es-backup` performs archive operations; `es-engine` decides when a backup is required and how backup progress affects a workflow.
 - USB publication remains behind an explicit publisher interface. The current subprocess can be its implementation. Its job/result schema, versioning, validation, progress, and failure semantics must be documented and tested.
 
@@ -194,7 +194,7 @@ For each new module or refactor, ask:
 
 - Does this layer make a business decision, or merely adapt a value between APIs?
 - Is this resource or policy already owned elsewhere?
-- Does any code outside `es-db` issue Rekordbox SQL or manage a transaction?
+- Does any code outside `rb-library` issue Rekordbox SQL or manage a transaction?
 - Does a lower-level crate depend on an application, UI, N-API, or transport type?
 - Are errors and partial outcomes explicit at the boundary?
 - Can this workflow be tested with fixtures without Electron or installed Rekordbox data?
@@ -210,5 +210,5 @@ The redesign is complete when:
 - `es-engine` owns library-session policy and application workflows through typed APIs.
 - Database access, projections, device parsing, backups, and file formats have single, enforced owners.
 - The service concurrency policy is explicit, and any expansion beyond serialized access is backed by measurements and race tests.
-- Rust unit/integration tests cover service workflows and `es-db` invariants; boundary tests cover N-API and Electron adapters.
+- Rust unit/integration tests cover service workflows and `rb-library` invariants; boundary tests cover N-API and Electron adapters.
 - Real-library smoke checks are documented and run against disposable copies, including opening Rust-written copies in Rekordbox.

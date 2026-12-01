@@ -57,7 +57,7 @@ impl AudioConverter for Ffmpeg {
     }
 
     fn shift_analysis(&self, _extension: &str, bytes: &[u8], offset_ms: i64) -> io::Result<Vec<u8>> {
-        rb_anlz::write::shift_timeline(bytes, offset_ms)
+        rb_anlz::write::shift_timeline(bytes, offset_ms).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
     }
 
     fn estimate_bytes(&self, duration_sec: u64) -> u64 {

@@ -323,7 +323,7 @@ pub(crate) fn perform(core: &Core, service: &mut LibraryService, op: &UsbOp) -> 
             let volume = mounted(&volume)?;
             let device = require(core.devices.load(&volume)?)?;
             let track = device.track(export_id).ok_or_else(|| failure(format!("Unknown device track {key}")))?;
-            json_of(&es_index::device::detail(&volume, key, track))
+            json_of(&es_index::device::detail(&volume, key, &device, track))
         }
         UsbOp::Media(key) => {
             let found = es_index::device::parse_track_key(key).and_then(|(volume, export_id)| {
