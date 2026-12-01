@@ -55,10 +55,8 @@ Implemented on 2026-10-18. The SDK has six application-independent entry package
 | `rb-device` | USB/volume discovery, paths and device-library reads |
 | `rb-usb` | Source-record preparation and recoverable export, progress and results |
 
-The proven `rbl-pdb`, `rbl-onelibrary`, `rbl-anlz`, audio and export engine remain
-lower-level implementation crates. Three `es-*` compatibility crates and core
-re-exports keep existing application and engine imports working without duplicate
-implementations. UI projections, session policy, playback/analysis workflows and
+`rb-pdb`, `rb-onelibrary`, `rb-anlz`, `rb-audio` and the export engine (`rbl-export`)
+are the lower-level implementation crates. UI projections, session policy, playback/analysis workflows and
 profiling stay outside the SDK. `rb-library::Library::open` uses the write guard
 by default; explicit snapshot access and the existing fixture APIs are retained.
 
@@ -207,7 +205,7 @@ same rule; if it would, the rule belongs in the SDK.
    - Auto cues: `AUTO_CUE_COMMENT` and `replace_auto_cues` in `rb-library` are the
      smart-cue feature. The SDK should take cues with a comment; the app chooses it.
    - `rb-device` depends on `rbl-export` only for `menu_rows`. Move that function
-     to `rbl-pdb` or `rb-device` so reading a stick doesn't pull in the export
+     to `rb-pdb` or `rb-device` so reading a stick doesn't pull in the export
      engine.
    - Stop passing rekordbox file-type codes through to `app/src/renderer/src/lib/types.ts`.
    - Decide whether track rows on an `export.pdb` stick should count cues from
@@ -229,8 +227,9 @@ same rule; if it would, the rule belongs in the SDK.
    4. Done 2026-12-01. Folded `rbl-audio`'s conversion into `rb-audio`. Its mono
       decoding for analysis was removed: only tests used it, and the app decodes in
       `es-analyse`.
-   5. Rename `rbl-pdb` and `rbl-onelibrary` to `rb-pdb` and `rb-onelibrary`: the stick
-      database formats, used by both device reading and export.
+   5. Done 2026-12-01. Renamed `rbl-pdb` and `rbl-onelibrary` to `rb-pdb` and
+      `rb-onelibrary`: the stick database formats, used by both device reading and
+      export.
    6. Fold `rbl-export` into `rb-usb`. It is the largest step, so it goes last.
    7. Format each crate as it is folded, in its own commit, and prune public items
       nothing uses (for example `rb-anlz`'s `encode::author`, rbxport's own
