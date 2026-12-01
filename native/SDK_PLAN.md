@@ -226,7 +226,9 @@ same rule; if it would, the rule belongs in the SDK.
       directly, the MP3 timeline lead moved to `rb-audio`, and the export timestamps
       to `rbl-export`, their only user. Its unused ids, key, XML and settings-path
       modules were deleted.
-   4. Fold `rbl-audio` into `rb-audio`.
+   4. Done 2026-12-01. Folded `rbl-audio`'s conversion into `rb-audio`. Its mono
+      decoding for analysis was removed: only tests used it, and the app decodes in
+      `es-analyse`.
    5. Rename `rbl-pdb` and `rbl-onelibrary` to `rb-pdb` and `rb-onelibrary`: the stick
       database formats, used by both device reading and export.
    6. Fold `rbl-export` into `rb-usb`. It is the largest step, so it goes last.
