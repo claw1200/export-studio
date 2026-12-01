@@ -425,7 +425,7 @@ fn carry(
 
     let source = if track.analysis.is_empty() { None } else { volume_path(&track.analysis, volume).ok() };
     let mut written: Vec<PathBuf> = Vec::new();
-    let mut ext_bytes: Option<Vec<u8>> = None;
+    let (mut stick_dat, mut stick_ext) = (None, None);
     let outcome = (|| -> Result<()> {
         let Some(source) = &source else { return Ok(()) };
         for suffix in ["DAT", "EXT", "2EX"] {
@@ -434,7 +434,7 @@ fn carry(
                 continue;
             }
             let data = std::fs::read(&from).map_err(|e| Error::Other(e.to_string()))?;
-            let patched = rb_anlz::write::replace_tags(&data, &[("PPTH", path_tag.clone())])
+            let patched = rb_anlz::write::replace_tags(&data, std::slice::from_ref(&path_tag))
                 .map_err(|e| Error::Other(e.to_string()))?;
             let to = dat.with_extension(suffix);
             if let Some(parent) = to.parent() {
@@ -442,8 +442,10 @@ fn carry(
             }
             std::fs::write(&to, patched).map_err(|e| Error::Other(e.to_string()))?;
             written.push(to);
-            if suffix == "EXT" {
-                ext_bytes = Some(data);
+            match suffix {
+                "DAT" => stick_dat = rb_anlz::parse(&data).ok(),
+                "EXT" => stick_ext = rb_anlz::parse(&data).ok(),
+                _ => {}
             }
         }
         Ok(())
@@ -454,22 +456,17 @@ fn carry(
     }
 
     let cues: Vec<NewCue> = if track.cues.is_empty() {
-        ext_bytes
-            .and_then(|bytes| rb_anlz::decode::Tags::parse(bytes).ok())
-            .map(|tags| {
-                rb_anlz::decode::extended_cues(&tags)
-                    .into_iter()
-                    .map(|c| NewCue {
-                        kind: library_kind(c.slot, c.is_loop),
-                        start_ms: i64::from(c.start_ms),
-                        end_ms: c.loop_end_ms.filter(|_| c.is_loop).map(i64::from),
-                        color_index: c.color_code.map(i64::from).filter(|c| *c != 0),
-                        comment: c.comment,
-                        active_loop: false,
-                    })
-                    .collect()
+        rb_anlz::decode::cues(stick_dat.as_ref(), stick_ext.as_ref())
+            .into_iter()
+            .map(|c| NewCue {
+                kind: library_kind(c.slot, c.is_loop),
+                start_ms: i64::from(c.start_ms),
+                end_ms: c.loop_end_ms.filter(|_| c.is_loop).map(i64::from),
+                color_index: c.color_code.map(i64::from).filter(|c| *c != 0),
+                comment: c.comment,
+                active_loop: false,
             })
-            .unwrap_or_default()
+            .collect()
     } else {
         track.cues.iter().map(from_device_cue).collect()
     };

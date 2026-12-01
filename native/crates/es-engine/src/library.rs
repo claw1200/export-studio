@@ -996,7 +996,7 @@ impl<'a> LibraryRead<'a> {
     }
 
     pub fn cues(&self, id: &str) -> Result<Vec<es_index::detail::Cue>> {
-        Ok(es_index::detail::cues_for(self.database, &self.share, id)?)
+        Ok(es_index::detail::cues(self.database, id)?)
     }
 
     pub fn beatgrid(&self, id: &str) -> Result<Option<es_index::detail::Grid>> {

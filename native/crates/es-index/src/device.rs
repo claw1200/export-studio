@@ -2,14 +2,12 @@
 
 use std::path::Path;
 
-use base64::engine::general_purpose::STANDARD;
-use base64::Engine as _;
-use rb_anlz::decode::{self, Tags};
+use rb_anlz::decode;
 use rb_device::paths::volume_path;
-use rb_device::{Cue as DeviceCue, Device, History, LibraryKind, Playlist, Track};
+use rb_device::{AnalysisFiles, Cue as DeviceCue, Device, History, LibraryKind, Playlist, Track};
 use serde::Serialize;
 
-use crate::detail::{Bands, Colour, Cue, Detail, Grid, Mono, Preview, Waveform};
+use crate::detail::{listing_order, shown_hot_cue_color, Cue, Detail, Grid, Preview};
 use crate::{cue_counts, stored_file_type, Node, TrackRow};
 
 /// The key the interface uses for a track on a stick: `usb:<volume>:<id>`, the volume percent-encoded.
@@ -203,69 +201,32 @@ pub fn history_tracks(volume: &Path, device: &Device, history_id: &str) -> Resul
     Ok(history.track_ids.iter().filter_map(|t| device.track(*t)).map(|t| track_row(volume, t)).collect())
 }
 
-fn b64(bytes: &[u8]) -> String {
-    STANDARD.encode(bytes)
-}
-
-fn device_cues(track: &Track, ext: Option<&Tags>) -> Vec<Cue> {
-    let colors = ext.map(decode::hot_cue_colors).unwrap_or_default();
-    let mut out: Vec<Cue> = track
-        .cues
-        .iter()
-        .enumerate()
-        .map(|(index, c): (usize, &DeviceCue)| {
-            let hot = c.kind > 0;
-            let mut cue = Cue {
-                id: format!("{}:{}", track.export_id, index + 1),
-                kind: if hot { "hot" } else { "memory" },
-                slot: c.kind,
-                start: c.start_ms,
-                end: c.end_ms,
-                color: None,
-                color_index: c.color_index,
-                color_code: None,
-                comment: c.comment.clone(),
-                rgb: None,
-            };
-            cue.apply_analysis_color(&colors);
-            cue
-        })
-        .collect();
-    out.sort_by_key(|c| (c.kind != "hot", c.slot, c.start));
-    out
+fn device_cues(track: &Track, cues: &[DeviceCue]) -> Vec<Cue> {
+    let cues = cues.iter().enumerate().map(|(index, c)| Cue {
+        id: format!("{}:{}", track.export_id, index + 1),
+        kind: if c.kind > 0 { "hot" } else { "memory" },
+        slot: c.kind,
+        start: c.start_ms,
+        end: c.end_ms,
+        color: None,
+        color_index: c.color_index,
+        comment: c.comment.clone(),
+        shown_color: shown_hot_cue_color(c.kind, c.start_ms, c.end_ms, c.color_index),
+    });
+    listing_order(cues.collect())
 }
 
 /// A stick track's cues, beat grid and waveforms.
-pub fn detail(volume: &Path, key: &str, track: &Track) -> Detail {
-    let base = (!track.analysis.is_empty()).then(|| volume_path(&track.analysis, volume).ok()).flatten();
-    let read = |suffix: &str| base.as_ref().and_then(|b| Tags::read(&b.with_extension(suffix)).ok());
-    let (dat, ext, ex2) = (read("DAT"), read("EXT"), read("2EX"));
-    let rgb = ext.as_ref().and_then(decode::rgb);
-    let bands = |kind: &str| {
-        ex2.as_ref().and_then(|t| decode::bands(t, kind)).map(|b| Bands { length: b.length, bands: b64(&b.bands) })
-    };
+pub fn detail(volume: &Path, key: &str, device: &Device, track: &Track) -> Detail {
+    let files = AnalysisFiles::read(volume, track);
     let audio = audio_path(volume, track);
     Detail {
         id: key.to_owned(),
         file_exists: audio.as_ref().is_some_and(|p| p.is_file()),
-        cues: device_cues(track, ext.as_ref()),
-        beatgrid: dat.as_ref().and_then(decode::beatgrid).map(Grid::from),
-        phrases: crate::detail::phrases(ext.as_ref()),
-        waveform: Waveform {
-            rate: 150,
-            three_band: bands("PWV7"),
-            three_band_preview: bands("PWV6"),
-            mono: if rgb.is_some() {
-                None
-            } else {
-                ext.as_ref().and_then(decode::mono).map(|m| Mono {
-                    length: m.length,
-                    heights: b64(&m.heights),
-                    whiteness: b64(&m.whiteness),
-                })
-            },
-            rgb: rgb.map(|r| Colour { length: r.length, heights: b64(&r.heights), colors: b64(&r.colors) }),
-        },
+        cues: device_cues(track, &device.cues(track, &files)),
+        beatgrid: files.dat.as_ref().and_then(decode::beatgrid).map(Grid::from),
+        phrases: crate::detail::phrases(files.ext.as_ref()),
+        waveform: crate::detail::waveform(files.ext.as_ref(), files.ex2.as_ref()),
     }
 }
 
@@ -299,9 +260,9 @@ pub fn previews(read: &mut dyn FnMut(&Path) -> Option<std::sync::Arc<Device>>, k
             let volume = std::path::PathBuf::from(volume);
             let device = read(&volume)?;
             let track = device.track(export_id)?;
-            let base = (!track.analysis.is_empty()).then(|| volume_path(&track.analysis, &volume).ok()).flatten();
-            let tags = |suffix: &str| base.as_ref().and_then(|b| Tags::read(&b.with_extension(suffix)).ok());
-            Some(Preview::build(key, device_cues(track, None), tags("EXT").as_ref(), tags("2EX").as_ref()))
+            let files = AnalysisFiles::read(&volume, track);
+            let cues = device_cues(track, &device.cues(track, &files));
+            Some(Preview::build(key, cues, files.ext.as_ref(), files.ex2.as_ref()))
         });
         out.push(found.unwrap_or_else(|| Preview::blank(key)));
     }

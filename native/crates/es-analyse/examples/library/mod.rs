@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use es_analyse::Beat;
-use rb_anlz::decode::{self, Tags};
+use rb_anlz::{decode, Anlz};
 use rb_library::{Library, PlaylistKind, Track};
 
 pub struct Snapshot {
@@ -51,9 +51,9 @@ impl Snapshot {
 
 impl Share {
     /// The track's analysis file with this suffix: "DAT", "EXT" or "2EX".
-    pub fn analysis(&self, track: &Track, suffix: &str) -> Option<Tags> {
+    pub fn analysis(&self, track: &Track, suffix: &str) -> Option<Anlz> {
         let relative = track.analysis_path.as_deref()?;
-        Tags::read(&rb_anlz::file(&self.0, relative, suffix)?).ok()
+        Anlz::read(&rb_anlz::file(&self.0, relative, suffix)?).ok()
     }
 
     pub fn grid(&self, track: &Track) -> Option<Vec<Beat>> {

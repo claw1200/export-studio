@@ -2,7 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-use rb_anlz::decode::Tags;
 use rb_anlz::write::{patch_tags, path_tag, timeline_patches};
 use rb_library::{ConversionTarget, Library, Stream};
 
@@ -134,10 +133,10 @@ fn record_unchecked(lib: &mut Library, share: &Path, id: &str, encoded: &Encoded
             let Some(suffix) = source_file.extension() else { continue };
             let path = dat.with_extension(suffix);
             let bytes = std::fs::read(source_file).map_err(|e| Error::Other(e.to_string()))?;
-            let mut replace = vec![("PPTH", path_tag(&format!("?/{name}")))];
+            let mut replace = vec![path_tag(&format!("?/{name}"))];
             if *offset_ms != 0 {
-                if let Ok(tags) = Tags::parse(bytes.clone()) {
-                    replace.extend(timeline_patches(&tags, *offset_ms));
+                if let Ok(file) = rb_anlz::parse(&bytes) {
+                    replace.extend(timeline_patches(&file, *offset_ms));
                 }
             }
             let patched = patch_tags(&bytes, &replace, &[]).map_err(|e| Error::Other(e.to_string()))?;
