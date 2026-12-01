@@ -98,7 +98,7 @@ fn survey(lib: &Library, share: &Path, track: Track) -> rb_library::Result<Surve
     };
     let grid = analysis("DAT").as_ref().and_then(decode::beatgrid);
     let structure = analysis("EXT").as_ref().and_then(phrase::song_structure);
-    let cues = es_index::detail::cues(lib, &track.id, None)?;
+    let cues = es_index::detail::cues(lib, &track.id)?;
     Ok(SurveyedTrack { track, grid, structure, cues })
 }
 

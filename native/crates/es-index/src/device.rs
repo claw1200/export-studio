@@ -2,12 +2,12 @@
 
 use std::path::Path;
 
-use rb_anlz::{decode, Anlz};
+use rb_anlz::decode;
 use rb_device::paths::volume_path;
 use rb_device::{AnalysisFiles, Cue as DeviceCue, Device, History, LibraryKind, Playlist, Track};
 use serde::Serialize;
 
-use crate::detail::{Cue, Detail, Grid, Preview};
+use crate::detail::{listing_order, shown_hot_cue_color, Cue, Detail, Grid, Preview};
 use crate::{cue_counts, stored_file_type, Node, TrackRow};
 
 /// The key the interface uses for a track on a stick: `usb:<volume>:<id>`, the volume percent-encoded.
@@ -201,31 +201,19 @@ pub fn history_tracks(volume: &Path, device: &Device, history_id: &str) -> Resul
     Ok(history.track_ids.iter().filter_map(|t| device.track(*t)).map(|t| track_row(volume, t)).collect())
 }
 
-fn device_cues(track: &Track, cues: &[DeviceCue], ext: Option<&Anlz>) -> Vec<Cue> {
-    let colors = ext.map(decode::hot_cue_colors).unwrap_or_default();
-    let mut out: Vec<Cue> = cues
-        .iter()
-        .enumerate()
-        .map(|(index, c): (usize, &DeviceCue)| {
-            let hot = c.kind > 0;
-            let mut cue = Cue {
-                id: format!("{}:{}", track.export_id, index + 1),
-                kind: if hot { "hot" } else { "memory" },
-                slot: c.kind,
-                start: c.start_ms,
-                end: c.end_ms,
-                color: None,
-                color_index: c.color_index,
-                color_code: None,
-                comment: c.comment.clone(),
-                rgb: None,
-            };
-            cue.apply_analysis_color(&colors);
-            cue
-        })
-        .collect();
-    out.sort_by_key(|c| (c.kind != "hot", c.slot, c.start));
-    out
+fn device_cues(track: &Track, cues: &[DeviceCue]) -> Vec<Cue> {
+    let cues = cues.iter().enumerate().map(|(index, c)| Cue {
+        id: format!("{}:{}", track.export_id, index + 1),
+        kind: if c.kind > 0 { "hot" } else { "memory" },
+        slot: c.kind,
+        start: c.start_ms,
+        end: c.end_ms,
+        color: None,
+        color_index: c.color_index,
+        comment: c.comment.clone(),
+        shown_color: shown_hot_cue_color(c.kind, c.start_ms, c.end_ms, c.color_index),
+    });
+    listing_order(cues.collect())
 }
 
 /// A stick track's cues, beat grid and waveforms.
@@ -235,7 +223,7 @@ pub fn detail(volume: &Path, key: &str, device: &Device, track: &Track) -> Detai
     Detail {
         id: key.to_owned(),
         file_exists: audio.as_ref().is_some_and(|p| p.is_file()),
-        cues: device_cues(track, &device.cues(track, &files), files.ext.as_ref()),
+        cues: device_cues(track, &device.cues(track, &files)),
         beatgrid: files.dat.as_ref().and_then(decode::beatgrid).map(Grid::from),
         phrases: crate::detail::phrases(files.ext.as_ref()),
         waveform: crate::detail::waveform(files.ext.as_ref(), files.ex2.as_ref()),
@@ -273,7 +261,7 @@ pub fn previews(read: &mut dyn FnMut(&Path) -> Option<std::sync::Arc<Device>>, k
             let device = read(&volume)?;
             let track = device.track(export_id)?;
             let files = AnalysisFiles::read(&volume, track);
-            let cues = device_cues(track, &device.cues(track, &files), None);
+            let cues = device_cues(track, &device.cues(track, &files));
             Some(Preview::build(key, cues, files.ext.as_ref(), files.ex2.as_ref()))
         });
         out.push(found.unwrap_or_else(|| Preview::blank(key)));

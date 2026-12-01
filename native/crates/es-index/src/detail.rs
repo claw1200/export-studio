@@ -1,6 +1,5 @@
 //! One track's detail: its cues, beat grid and waveforms, as the interface draws them.
 
-use std::collections::HashMap;
 use std::path::Path;
 
 use base64::engine::general_purpose::STANDARD;
@@ -22,20 +21,23 @@ pub struct Cue {
     pub end: Option<i64>,
     pub color: Option<i64>,
     pub color_index: Option<i64>,
-    pub color_code: Option<u8>,
     pub comment: String,
-    pub rgb: Option<String>,
+    pub shown_color: Option<String>,
 }
 
-impl Cue {
-    pub(crate) fn apply_analysis_color(&mut self, colors: &HashMap<(u32, u32), decode::HotCueColor>) {
-        let slot = if self.slot >= 5 { self.slot - 1 } else { self.slot };
-        let color = (self.kind == "hot")
-            .then(|| u32::try_from(slot).ok().zip(u32::try_from(self.start).ok()).and_then(|key| colors.get(&key)))
-            .flatten();
-        self.color_code = color.and_then(|color| color.code);
-        self.rgb = color.map(|color| color.rgb.clone());
-    }
+/// `None` for a memory cue.
+pub(crate) fn shown_hot_cue_color(
+    kind: i64,
+    start: i64,
+    end: Option<i64>,
+    colour_index: Option<i64>,
+) -> Option<String> {
+    let slot = u32::try_from(if kind >= 5 { kind - 1 } else { kind }).ok().filter(|slot| *slot > 0)?;
+    let own_index = colour_index.and_then(|index| u8::try_from(index).ok()).unwrap_or_default();
+    let is_loop = end.is_some_and(|end| end > start);
+    let shown_index = Some(rb_anlz::hot_cue_colour_index(own_index, slot, is_loop)).filter(|index| *index != 0)?;
+    let [r, g, b] = rb_anlz::cue_colour_drawn(shown_index)?;
+    Some(format!("#{r:02x}{g:02x}{b:02x}"))
 }
 
 #[derive(Debug, Serialize)]
@@ -139,38 +141,27 @@ pub(crate) fn waveform(ext: Option<&Anlz>, ex2: Option<&Anlz>) -> Waveform {
 }
 
 /// Cues in the order the interface lists them: hot cues first, by slot then time.
-pub fn cues(lib: &Library, content_id: &str, ext: Option<&Anlz>) -> Result<Vec<Cue>> {
-    let colors = ext.map(decode::hot_cue_colors).unwrap_or_default();
-    let mut out: Vec<Cue> = lib
-        .cues(content_id)?
-        .into_iter()
-        .map(|q| {
-            let hot = q.kind > 0;
-            let mut cue = Cue {
-                rgb: None,
-                id: q.id,
-                kind: if hot { "hot" } else { "memory" },
-                slot: q.kind,
-                start: q.start_ms,
-                end: q.end_ms.filter(|e| *e >= 0),
-                color: q.color.filter(|c| *c >= 0),
-                color_index: q.color_index,
-                color_code: None,
-                comment: q.comment,
-            };
-            cue.apply_analysis_color(&colors);
-            cue
-        })
-        .collect();
-    out.sort_by_key(|c| (c.kind != "hot", c.slot, c.start));
-    Ok(out)
+pub(crate) fn listing_order(mut cues: Vec<Cue>) -> Vec<Cue> {
+    cues.sort_by_key(|c| (c.kind != "hot", c.slot, c.start));
+    cues
 }
 
-/// A track's cues, with hot cue colours read from its analysis file.
-pub fn cues_for(lib: &Library, share: &Path, id: &str) -> Result<Vec<Cue>> {
-    let files = lib.track_files(id)?.ok_or_else(|| Error::NotFound(format!("track {id}")))?;
-    let ext = analysis_file(share, files.analysis_path.as_deref(), "EXT");
-    cues(lib, id, ext.as_ref())
+pub fn cues(lib: &Library, content_id: &str) -> Result<Vec<Cue>> {
+    let cues = lib.cues(content_id)?.into_iter().map(|q| {
+        let end = q.end_ms.filter(|e| *e >= 0);
+        Cue {
+            shown_color: shown_hot_cue_color(q.kind, q.start_ms, end, q.color_index),
+            id: q.id,
+            kind: if q.kind > 0 { "hot" } else { "memory" },
+            slot: q.kind,
+            start: q.start_ms,
+            end,
+            color: q.color.filter(|c| *c >= 0),
+            color_index: q.color_index,
+            comment: q.comment,
+        }
+    });
+    Ok(listing_order(cues.collect()))
 }
 
 pub fn track_detail(lib: &Library, share: &Path, id: &str) -> Result<Detail> {
@@ -182,7 +173,7 @@ pub fn track_detail(lib: &Library, share: &Path, id: &str) -> Result<Detail> {
     Ok(Detail {
         id: id.to_owned(),
         file_exists: Path::new(&files.folder_path).is_file(),
-        cues: cues(lib, id, ext.as_ref())?,
+        cues: cues(lib, id)?,
         beatgrid: dat.as_ref().and_then(decode::beatgrid).map(Grid::from),
         phrases: phrases(ext.as_ref()),
         waveform: waveform(ext.as_ref(), ex2.as_ref()),
@@ -235,14 +226,8 @@ impl Preview {
         Self { id: id.to_owned(), memory: false, hot: false, phrase: false, cues: Vec::new(), waveform: None }
     }
 
-    /// `cues` unpainted; their colours come from `ext`.
     #[must_use]
-    pub fn build(id: &str, mut cues: Vec<Cue>, ext: Option<&Anlz>, ex2: Option<&Anlz>) -> Self {
-        let colors = ext.map(decode::hot_cue_colors).unwrap_or_default();
-        for cue in &mut cues {
-            cue.apply_analysis_color(&colors);
-        }
-        cues.sort_by_key(|c| (c.kind != "hot", c.slot, c.start));
+    pub fn build(id: &str, cues: Vec<Cue>, ext: Option<&Anlz>, ex2: Option<&Anlz>) -> Self {
         let hot = cues.iter().any(|c| (1..=9).contains(&c.slot) && c.slot != 4);
         let memory = cues.iter().any(|c| c.slot == 0);
         let waveform = decode::overview(ext, ex2).map(|o| Overview {
@@ -276,7 +261,7 @@ pub fn previews(lib: &Library, share: &Path, ids: &[String]) -> Result<Vec<Previ
         let Some(files) = lib.track_files(id)? else { continue };
         let ext = analysis_file(share, files.analysis_path.as_deref(), "EXT");
         let ex2 = analysis_file(share, files.analysis_path.as_deref(), "2EX");
-        out.push(Preview::build(id, cues(lib, id, None)?, ext.as_ref(), ex2.as_ref()));
+        out.push(Preview::build(id, cues(lib, id)?, ext.as_ref(), ex2.as_ref()));
     }
     Ok(out)
 }
