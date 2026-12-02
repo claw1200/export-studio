@@ -5,7 +5,7 @@ type Tone = 'cue' | 'accent' | 'solid' | 'flag'
 const LIT: Record<Tone, string> = {
   cue: 'bg-cue text-bg',
   accent: 'bg-accent-soft text-accent',
-  solid: 'bg-accent text-bg',
+  solid: 'bg-accent text-on-accent',
   flag: 'bg-flag/15 text-flag'
 }
 

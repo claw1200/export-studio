@@ -195,11 +195,7 @@
       >
         Cancel
       </button>
-      <button
-        value="confirm"
-        disabled={busy || !chosen.length}
-        class="h-7 rounded-md bg-accent px-3 text-[12.5px] font-medium text-bg hover:bg-accent/90 disabled:opacity-40"
-      >
+      <button value="confirm" disabled={busy || !chosen.length} class="h-7 primary-button px-3 text-[12.5px]">
         {applying ? 'Relocating…' : chosen.length ? `Relocate ${plural(chosen.length, 'track')}` : 'Relocate'}
       </button>
     </div>

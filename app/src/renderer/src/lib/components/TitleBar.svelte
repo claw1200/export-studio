@@ -19,6 +19,7 @@
   import { chordLabel, shortcutHint } from '$lib/keymap'
   import type { MenuRequest } from '$lib/menu'
   import ContextMenu from './ContextMenu.svelte'
+  import RangeSlider from './RangeSlider.svelte'
   import SettingsDialog from './settings/SettingsDialog.svelte'
   import type { SettingsSection } from './settings/sections'
 
@@ -46,6 +47,7 @@
   const output = decks.output
   const prefs = decks.prefs
   const silent = $derived(output.muted || output.volume === 0)
+  const volumePercent = $derived(Math.round(output.volume * 100))
   const isMac = window.api.platform === 'darwin'
   let importMenu = $state<MenuRequest | null>(null)
 
@@ -256,16 +258,16 @@
           <Volume2 class="size-3.5" />
         {/if}
       </button>
-      <input
-        class="h-4 w-16 cursor-pointer accent-accent"
-        type="range"
-        min="0"
-        max="1"
-        step="0.01"
-        aria-label="Volume"
-        aria-valuetext="{Math.round(output.volume * 100)}%"
-        title="Volume {Math.round(output.volume * 100)}%"
-        bind:value={() => output.volume, (v) => output.setVolume(v)}
+      <RangeSlider
+        class="w-16"
+        min={0}
+        max={1}
+        step={0.01}
+        value={output.volume}
+        label="Volume"
+        valueText="{volumePercent}%"
+        title="Volume {volumePercent}%"
+        onchange={(volume) => output.setVolume(volume)}
       />
     </div>
 

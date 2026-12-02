@@ -83,7 +83,7 @@
       class={[
         'h-7 w-full rounded-md text-[11px] font-bold tracking-wider transition-colors disabled:cursor-not-allowed disabled:opacity-40',
         mixer.synced
-          ? 'bg-accent text-bg hover:brightness-110'
+          ? 'bg-accent text-on-accent hover:brightness-110'
           : 'border border-line text-muted hover:bg-hover hover:text-fg'
       ]}
       disabled={!mixer.canSync}

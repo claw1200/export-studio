@@ -318,7 +318,7 @@
       >
       <button
         type="submit"
-        class="flex h-8 items-center gap-2 rounded-md bg-accent px-4 text-[12.5px] font-medium text-white disabled:opacity-40"
+        class="flex h-8 items-center gap-2 primary-button px-4 text-[12.5px]"
         disabled={locked || !dirty}
       >
         {#if saving}<LoaderCircle class="size-3.5 animate-spin" />{/if}{saving ? 'Saving' : 'Apply'}

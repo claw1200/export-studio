@@ -6,6 +6,7 @@
 </script>
 
 <button
+  type="button"
   class="flex w-full items-start gap-3 rounded-md px-2 py-2 text-left enabled:hover:bg-hover"
   role="switch"
   aria-checked={on}
@@ -18,8 +19,8 @@
   >
     <span
       class={[
-        'absolute top-0.5 left-0.5 size-3.5 rounded-full bg-white shadow transition-transform',
-        on && 'translate-x-3.5'
+        'absolute top-0.5 left-0.5 size-3.5 rounded-full shadow transition-transform',
+        on ? 'translate-x-3.5 bg-on-accent' : 'bg-fg'
       ]}
     ></span>
   </span>

@@ -116,7 +116,7 @@
       title="Discard grid changes (Esc)">CANCEL</button
     >
     <button
-      class="flex h-6 items-center gap-1 rounded bg-accent px-2.5 text-[10.5px] font-bold tracking-wide text-bg transition hover:brightness-110 disabled:opacity-40"
+      class="flex h-6 items-center gap-1 rounded bg-accent px-2.5 text-[10.5px] font-bold tracking-wide text-on-accent transition hover:brightness-110 disabled:opacity-40"
       disabled={player.editing}
       onclick={onsave}
       title={(grid.dirty ? 'Save the beatgrid to rekordbox' : 'No changes to save; close the editor') +

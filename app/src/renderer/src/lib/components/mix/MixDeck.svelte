@@ -59,7 +59,7 @@
     <span
       class={[
         'pointer-events-none absolute top-2 left-2 grid size-6 place-items-center rounded text-[12px] font-bold',
-        focused ? 'bg-accent text-bg' : 'bg-raised text-muted'
+        focused ? 'bg-accent text-on-accent' : 'bg-raised text-muted'
       ]}>{label}</span
     >
     {#if track}

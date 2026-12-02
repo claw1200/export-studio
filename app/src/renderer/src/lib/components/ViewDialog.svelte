@@ -286,7 +286,7 @@
                   type="button"
                   class={[
                     'h-6 rounded-md px-2 text-[12px]',
-                    on ? 'bg-accent text-bg' : 'bg-bg text-muted hover:bg-hover hover:text-fg'
+                    on ? 'bg-accent text-on-accent' : 'bg-bg text-muted hover:bg-hover hover:text-fg'
                   ]}
                   aria-pressed={on}
                   onclick={() => toggleKey(key)}
@@ -415,10 +415,7 @@
       <button value="cancel" class="h-7 rounded-md px-3 text-[12.5px] text-muted hover:bg-hover hover:text-fg">
         Cancel
       </button>
-      <button
-        value="confirm"
-        class="h-7 rounded-md bg-accent px-3 text-[12.5px] font-medium text-bg hover:bg-accent/90"
-      >
+      <button value="confirm" class="h-7 primary-button px-3 text-[12.5px]">
         {creating ? 'Create' : 'Save'}
       </button>
     </div>

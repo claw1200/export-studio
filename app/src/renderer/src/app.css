@@ -17,6 +17,7 @@
   --color-faint: oklch(0.52 0.012 260);
 
   --color-accent: #00aaff;
+  --color-on-accent: oklch(from var(--color-accent) clamp(0, (0.7 - l) * 999, 1) 0 0);
   --color-accent-soft: color-mix(in oklab, var(--color-accent) 14%, transparent);
   --color-select: color-mix(in oklab, var(--color-accent) 32%, transparent);
   --color-select-strong: color-mix(in oklab, var(--color-accent) 48%, transparent);
@@ -86,6 +87,32 @@
 
 @utility tabular {
   font-variant-numeric: tabular-nums;
+}
+
+@utility primary-button {
+  @apply rounded-md bg-accent font-medium text-on-accent hover:bg-accent/90 disabled:opacity-40;
+}
+
+@utility range-slider {
+  @apply h-4 shrink-0 cursor-pointer appearance-none bg-transparent;
+
+  &::-webkit-slider-runnable-track {
+    @apply h-1 rounded-full;
+    background: linear-gradient(to right, var(--color-accent) var(--filled), var(--color-line) var(--filled));
+  }
+
+  &::-webkit-slider-thumb {
+    @apply -mt-[3px] size-2.5 appearance-none rounded-full bg-fg shadow-sm shadow-black/50 transition-transform;
+  }
+
+  &:hover::-webkit-slider-thumb,
+  &:active::-webkit-slider-thumb {
+    @apply scale-125;
+  }
+
+  &:focus-visible::-webkit-slider-thumb {
+    @apply ring-2 ring-accent/60;
+  }
 }
 
 @utility selected-row {

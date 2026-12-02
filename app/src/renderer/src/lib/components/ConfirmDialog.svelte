@@ -50,8 +50,8 @@
       <button
         value="confirm"
         class={[
-          'h-7 rounded-md px-3 text-[12.5px] font-medium',
-          danger ? 'bg-danger/90 text-bg hover:bg-danger' : 'bg-accent text-bg hover:bg-accent/90'
+          'h-7 px-3 text-[12.5px]',
+          danger ? 'rounded-md bg-danger/90 font-medium text-bg hover:bg-danger' : 'primary-button'
         ]}
       >
         {confirmLabel}

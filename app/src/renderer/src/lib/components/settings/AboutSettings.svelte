@@ -32,12 +32,7 @@
           Checking for updates…
         </span>
       {:else if update}
-        <a
-          class="flex h-7 items-center gap-1.5 rounded-md bg-accent px-3 font-medium text-bg hover:bg-accent/90"
-          href={update.url}
-          target="_blank"
-          rel="noreferrer"
-        >
+        <a class="flex h-7 items-center gap-1.5 primary-button px-3" href={update.url} target="_blank" rel="noreferrer">
           Download version {update.version}
           <ExternalLink class="size-3.5" />
         </a>
@@ -61,7 +56,7 @@
         Find Export Studio useful? A star on GitHub helps other DJs find it.
       </p>
       <a
-        class="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-accent px-3 text-[12px] font-medium text-bg hover:bg-accent/90"
+        class="flex h-7 shrink-0 items-center gap-1.5 primary-button px-3 text-[12px]"
         href={REPO_URL}
         target="_blank"
         rel="noreferrer"
