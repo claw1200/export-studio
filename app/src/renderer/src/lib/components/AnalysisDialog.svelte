@@ -5,6 +5,7 @@
   import { suspendModal } from '$lib/modal'
   import type { Track } from '$lib/types'
   import type { GridMode } from '../../../../preload/analysis'
+  import SettingToggle from './settings/SettingToggle.svelte'
 
   let {
     tracks,
@@ -117,34 +118,34 @@
           </select>
         </label>
 
-        {@render toggle(
-          'High precision',
-          'Place each beat on the start of a kick or snare.',
-          draft.highPrecision,
-          () => (draft.highPrecision = !draft.highPrecision)
-        )}
-        {@render toggle(
-          'Round BPM',
-          'Snap tempos very close to a whole number.',
-          draft.roundBpm,
-          () => (draft.roundBpm = !draft.roundBpm)
-        )}
+        <SettingToggle
+          label="High precision"
+          description="Place each beat on the start of a kick or snare."
+          on={draft.highPrecision}
+          onflip={() => (draft.highPrecision = !draft.highPrecision)}
+        />
+        <SettingToggle
+          label="Round BPM"
+          description="Snap tempos very close to a whole number."
+          on={draft.roundBpm}
+          onflip={() => (draft.roundBpm = !draft.roundBpm)}
+        />
       </section>
 
       <section>
         <h3 class="mb-1 px-2 text-[10.5px] font-semibold tracking-wider text-faint uppercase">More</h3>
-        {@render toggle(
-          'Detect key',
-          'Analyse the musical key as well as the beatgrid.',
-          draft.key,
-          () => (draft.key = !draft.key)
-        )}
-        {@render toggle(
-          'Detect phrases',
-          'Find the intro, builds, drops, breakdowns and outro.',
-          draft.phrases,
-          () => (draft.phrases = !draft.phrases)
-        )}
+        <SettingToggle
+          label="Detect key"
+          description="Analyse the musical key as well as the beatgrid."
+          on={draft.key}
+          onflip={() => (draft.key = !draft.key)}
+        />
+        <SettingToggle
+          label="Detect phrases"
+          description="Find the intro, builds, drops, breakdowns and outro."
+          on={draft.phrases}
+          onflip={() => (draft.phrases = !draft.phrases)}
+        />
         <label class="flex items-start gap-3 rounded-md px-2 py-2">
           <span class="min-w-0 flex-1">
             <span class="block text-[12.5px] font-medium">Tracks analysed at once</span>
@@ -176,7 +177,7 @@
       </button>
       <button
         type="button"
-        class="flex h-7 items-center gap-1.5 rounded-md bg-accent px-3 text-[12.5px] font-medium text-bg hover:bg-accent/90"
+        class="flex h-7 items-center gap-1.5 primary-button px-3 text-[12.5px]"
         onclick={(e) => {
           const dialog = e.currentTarget.closest('dialog')
           if (dialog) run(dialog)
@@ -188,29 +189,3 @@
     </footer>
   </div>
 </dialog>
-
-{#snippet toggle(label: string, description: string, on: boolean, flip: () => void)}
-  <button
-    type="button"
-    class="flex w-full items-start gap-3 rounded-md px-2 py-2 text-left hover:bg-hover"
-    role="switch"
-    aria-checked={on}
-    onclick={flip}
-  >
-    <span class="min-w-0 flex-1">
-      <span class="block text-[12.5px] font-medium">{label}</span>
-      <span class="mt-0.5 block text-[11px] leading-snug text-faint">{description}</span>
-    </span>
-    <span
-      class={['relative mt-0.5 h-[18px] w-8 shrink-0 rounded-full transition-colors', on ? 'bg-accent' : 'bg-line']}
-      aria-hidden="true"
-    >
-      <span
-        class={[
-          'absolute top-0.5 left-0.5 size-3.5 rounded-full bg-white shadow transition-transform',
-          on && 'translate-x-3.5'
-        ]}
-      ></span>
-    </span>
-  </button>
-{/snippet}

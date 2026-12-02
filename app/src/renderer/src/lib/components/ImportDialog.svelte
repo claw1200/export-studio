@@ -314,7 +314,7 @@
         <button
           value="confirm"
           disabled={locked || loading || !importable || !library.writable}
-          class="h-8 rounded-md bg-accent px-4 text-[12.5px] font-medium text-bg hover:bg-accent/90 disabled:opacity-40"
+          class="h-8 primary-button px-4 text-[12.5px]"
         >
           Import
         </button>

@@ -890,11 +890,7 @@
           Stop sync
         </button>
       {:else}
-        <button
-          value="confirm"
-          disabled={!canSync}
-          class="h-8 shrink-0 rounded-md bg-accent px-5 text-[12.5px] font-medium text-bg hover:bg-accent/90 disabled:opacity-40"
-        >
+        <button value="confirm" disabled={!canSync} class="h-8 shrink-0 primary-button px-5 text-[12.5px]">
           Sync
         </button>
       {/if}

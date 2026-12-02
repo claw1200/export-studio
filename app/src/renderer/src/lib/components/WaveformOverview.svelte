@@ -189,7 +189,7 @@
           class={[
             'tabular absolute bottom-px h-[13px] cursor-pointer overflow-hidden rounded-[3px] text-center text-[9.5px] leading-[13px] font-semibold transition-colors',
             current
-              ? 'bg-accent text-bg'
+              ? 'bg-accent text-on-accent'
               : played
                 ? 'bg-white/[0.06] text-faint hover:bg-white/[0.2] hover:text-fg'
                 : 'bg-white/[0.13] text-muted hover:bg-white/[0.24] hover:text-fg'

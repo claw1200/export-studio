@@ -47,9 +47,7 @@
       {/await}
     {/each}
     <div class="mt-5 flex justify-end">
-      <button value="close" class="h-7 rounded-md bg-accent px-3 text-[12.5px] font-medium text-bg hover:bg-accent/90">
-        Done
-      </button>
+      <button value="close" class="h-7 primary-button px-3 text-[12.5px]"> Done </button>
     </div>
   </form>
 </dialog>

@@ -96,7 +96,7 @@
         </select>
       {/if}
       <button
-        class="flex h-7 items-center gap-1 rounded-md bg-accent px-3 text-[12.5px] font-medium text-bg hover:bg-accent/90 disabled:opacity-40"
+        class="flex h-7 items-center gap-1 primary-button px-3 text-[12.5px]"
         disabled={draftTaken}
         onclick={() => setPresets([...presets, draft])}
       >

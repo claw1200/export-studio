@@ -22,11 +22,9 @@ function paint(color: string): void {
   const root = document.documentElement
   if (color === DEFAULT_ACCENT) {
     root.style.removeProperty('--color-accent')
-    root.style.removeProperty('--color-accent-soft')
     return
   }
   root.style.setProperty('--color-accent', color)
-  root.style.setProperty('--color-accent-soft', `color-mix(in oklab, ${color} 14%, transparent)`)
 }
 
 /** The highlight color, kept between sessions. */
