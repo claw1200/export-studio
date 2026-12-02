@@ -1,6 +1,6 @@
 import { api } from './api'
 import { bpmAt, nearestBeat } from './beat'
-import type { Seconds } from './deck/clock'
+import type { LoopRange, Seconds } from './deck/clock'
 import { CueEditor } from './deck/cues.svelte'
 import { Deck, type DeckLoop } from './deck/deck.svelte'
 import { GridEditor } from './deck/grid.svelte'
@@ -12,10 +12,13 @@ import { phraseSections, type PhraseSection } from './deck/sections'
 import { TempoControl } from './deck/tempo.svelte'
 import { Listeners } from './listeners'
 import {
+  beatJump,
+  type BeatJumpSize,
   beatLoop,
   CUE_TOLERANCE,
   cueRange,
   cueToStore,
+  DEFAULT_BEAT_JUMP,
   type Hold,
   loopOf,
   pressCue,
@@ -23,6 +26,7 @@ import {
   releaseHold,
   resizeLoop,
   SHORTEST_LOOP,
+  stepBeatJumpSize,
   type TransportState
 } from './deck/transport'
 import type { Beatgrid, Cue, Track, TrackDetail } from './types'
@@ -65,6 +69,7 @@ export class Player {
   /** Also the loop in point: LOOP OUT closes a loop from here. */
   cuePoint = $state<Seconds>(0)
   previewAt = $state<Seconds | null>(null)
+  beatJumpSize = $state<BeatJumpSize>(DEFAULT_BEAT_JUMP)
   private holding = $state.raw<(Hold & { key: HoldButton }) | null>(null)
   private importAwaitingAnalysis = $state(false)
   private previewOwner: string | null = null
@@ -497,9 +502,8 @@ export class Player {
     const range = beatLoop(this.position, beats, this.displayGrid, this.track.bpm ?? 0, this.quantise)
     if (!range) return
     const [start, end] = range
-    const loop = this.loop
-    const insideActiveLoop = loop?.active && this.position >= loop.start && this.position < loop.end
-    if (!insideActiveLoop) {
+    const loop = this.activeLoopAroundPlayhead()
+    if (!loop) {
       this.cuePoint = start
       this.deck.setLoop(start, this.notPastEnd(end))
       return
@@ -509,6 +513,42 @@ export class Player {
     const pressedSameLengthAgain = Math.abs(loopLength - length) < SAME_LOOP_LENGTH_TOLERANCE
     if (pressedSameLengthAgain) this.deck.setLooping(false)
     else this.resizeLoop(length / loopLength)
+  }
+
+  private activeLoopAroundPlayhead(): DeckLoop | null {
+    const loop = this.loop
+    const around = loop?.active && this.position >= loop.start && this.position < loop.end
+    return around ? loop : null
+  }
+
+  stepBeatJumpSize(steps: number): void {
+    this.beatJumpSize = stepBeatJumpSize(this.beatJumpSize, steps)
+  }
+
+  resetBeatJumpSize(): void {
+    this.beatJumpSize = DEFAULT_BEAT_JUMP
+  }
+
+  /** Inside an active loop, the loop moves with the playhead, as on a CDJ. */
+  beatJump(direction: -1 | 1): void {
+    if (!this.playable) return
+    const beats = direction * this.beatJumpSize
+    const jumped = (from: Seconds): Seconds | null => beatJump(from, beats, this.displayGrid, this.track.bpm ?? 0)
+    const to = jumped(this.position)
+    if (to == null) return
+    const loop = this.activeLoopAroundPlayhead()
+    if (loop) {
+      const moved = this.loopInsideFile(jumped(loop.start), jumped(loop.end))
+      if (!moved) return
+      this.cuePoint = moved[0]
+      this.deck.setLoop(...moved)
+    }
+    this.seek(to)
+  }
+
+  private loopInsideFile(start: Seconds | null, end: Seconds | null): LoopRange | null {
+    const inside = start != null && end != null && start >= 0 && end <= this.duration
+    return inside ? [start, end] : null
   }
 
   resizeLoop(factor: number): void {

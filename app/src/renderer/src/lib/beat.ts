@@ -96,13 +96,28 @@ export function bpmAt(seconds: number, grid: Beatgrid | null, fallback = 0): num
 
 export const beatMs = (bpm: number): number => 60_000 / bpm
 
+const UNKNOWN_TEMPO_BEAT_MS = beatMs(120)
+
+function beatMsFrom(grid: Beatgrid, index: number): number {
+  const bpm = grid.bpms[index]
+  return bpm > 0 ? beatMs(bpm) : UNKNOWN_TEMPO_BEAT_MS
+}
+
 export function fractionalBeatIndex(grid: Beatgrid, ms: number): number {
-  const { times, bpms } = grid
+  const { times } = grid
   const last = times.length - 1
-  const step = (i: number): number => (bpms[i] > 0 ? beatMs(bpms[i]) : 500)
-  if (ms < times[0]) return (ms - times[0]) / step(0)
-  if (ms >= times[last]) return last + (ms - times[last]) / step(last)
+  if (ms < times[0]) return (ms - times[0]) / beatMsFrom(grid, 0)
+  if (ms >= times[last]) return last + (ms - times[last]) / beatMsFrom(grid, last)
   const i = lastIndexAtOrBefore(times, ms)
   const span = times[i + 1] - times[i]
   return i + (span > 0 ? (ms - times[i]) / span : 0)
+}
+
+export function msAtFractionalBeatIndex(grid: Beatgrid, index: number): number {
+  const { times } = grid
+  const last = times.length - 1
+  if (index < 0) return times[0] + index * beatMsFrom(grid, 0)
+  if (index >= last) return times[last] + (index - last) * beatMsFrom(grid, last)
+  const i = Math.floor(index)
+  return times[i] + (index - i) * (times[i + 1] - times[i])
 }
