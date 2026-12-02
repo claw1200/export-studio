@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { getApp } from '$lib/context'
   import { ipcErrorMessage } from '$lib/ipcError'
+  import type { OutputDevice } from '../../../../../shared/engine'
   import type { Choice } from './choice'
   import SettingMenu from './SettingMenu.svelte'
 
@@ -10,14 +11,14 @@
 
   const SYSTEM_DEFAULT = ''
 
-  let connected = $state<string[]>([])
-  const savedButMissing = $derived(
-    output.deviceName && !connected.includes(output.deviceName) ? output.deviceName : null
+  let connected = $state<OutputDevice[]>([])
+  const chosenButUnplugged = $derived(
+    output.device && !connected.some((device) => device.id === output.device?.id) ? output.device : null
   )
   const options = $derived<Choice[]>([
     { id: SYSTEM_DEFAULT, label: 'System default' },
-    ...connected.map((name) => ({ id: name, label: name })),
-    ...(savedButMissing ? [{ id: savedButMissing, label: `${savedButMissing} (not connected)` }] : [])
+    ...connected.map((device) => ({ id: device.id, label: device.name })),
+    ...(chosenButUnplugged ? [{ id: chosenButUnplugged.id, label: `${chosenButUnplugged.name} (not connected)` }] : [])
   ])
 
   onMount(async () => {
@@ -26,7 +27,7 @@
 
   async function pick(id: string): Promise<void> {
     try {
-      await output.switchDevice(id === SYSTEM_DEFAULT ? null : id)
+      await output.switchDevice(connected.find((device) => device.id === id) ?? null)
     } catch (err) {
       library.notify(ipcErrorMessage(err), 'error')
     }
@@ -35,8 +36,8 @@
 
 <SettingMenu
   label="Output device"
-  description="Where the decks and preview play. Switching keeps every track playing."
+  description="Where the decks and preview play."
   {options}
-  current={output.deviceName ?? SYSTEM_DEFAULT}
+  current={output.device?.id ?? SYSTEM_DEFAULT}
   onpick={(id) => void pick(id)}
 />

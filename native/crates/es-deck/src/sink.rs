@@ -1,6 +1,5 @@
 //! Where the mixed audio goes: an output device, or a test harness.
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
@@ -30,59 +29,42 @@ const CHUNK_FRAMES: usize = 1024;
 /// How long the device keeps running after the last sound, so stop fades reach the speakers.
 const IDLE_GRACE: Duration = Duration::from_millis(150);
 
-/// Which output the sink plays through, found again by name each time it opens.
+/// Which output the sink plays through. `Chosen` holds a [`ConnectedOutput::id`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OutputDevice {
     SystemDefault,
-    Named(String),
+    Chosen(String),
 }
 
 impl From<Option<String>> for OutputDevice {
-    fn from(name: Option<String>) -> Self {
-        name.map_or(Self::SystemDefault, Self::Named)
+    fn from(id: Option<String>) -> Self {
+        id.map_or(Self::SystemDefault, Self::Chosen)
     }
 }
 
-/// The names of the outputs the system offers now, in its order.
-pub fn output_device_names() -> Vec<String> {
+/// An output the system offers now. The id stays the same across launches and renames.
+#[derive(Debug, Clone)]
+pub struct ConnectedOutput {
+    pub id: String,
+    pub name: String,
+}
+
+pub fn connected_outputs() -> Vec<ConnectedOutput> {
     let Ok(devices) = cpal::default_host().output_devices() else {
         return Vec::new();
     };
-    devices.filter_map(|device| device.name().ok()).collect()
+    devices
+        .filter_map(|device| {
+            let id = device.id().ok()?.to_string();
+            let name = device.description().ok()?.name().to_owned();
+            Some(ConnectedOutput { id, name })
+        })
+        .collect()
 }
 
 /// Shared between the streams the sink builds, so a new device takes over the same mix. Only the
 /// callback of the stream playing at the time locks it, and it only ever tries.
 type SharedRender = Arc<Mutex<Render>>;
-
-/// A stream that stops pulling the mix once dropped. cpal 0.15 on macOS never frees a dropped
-/// stream (its disconnect listener holds it), so without this an old device keeps consuming the
-/// mix alongside the new one and playback runs fast.
-struct OutputStream {
-    stream: cpal::Stream,
-    pulls_mix: Arc<AtomicBool>,
-}
-
-impl OutputStream {
-    fn take_over_mix(&self) {
-        self.pulls_mix.store(true, Ordering::Release);
-    }
-
-    fn play(&self) -> bool {
-        self.stream.play().is_ok()
-    }
-
-    fn pause(&self) {
-        let _ = self.stream.pause();
-    }
-}
-
-impl Drop for OutputStream {
-    fn drop(&mut self) {
-        self.pulls_mix.store(false, Ordering::Release);
-        self.pause();
-    }
-}
 
 enum SinkCommand {
     Start,
@@ -91,8 +73,7 @@ enum SinkCommand {
     Quit,
 }
 
-/// An output device, driven from a thread that owns the stream (cpal streams cannot move between
-/// threads).
+/// An output device, driven from a thread that owns the stream so it can idle once the sound stops.
 pub struct CpalSink {
     sample_rate: u32,
     commands: Mutex<Sender<SinkCommand>>,
@@ -107,10 +88,7 @@ impl CpalSink {
         let (tx, rx) = mpsc::channel::<SinkCommand>();
         let thread = thread::Builder::new().name("es-audio-device".into()).spawn(move || {
             let (mut stream, sample_rate) = match open_stream(&render, &device) {
-                Ok((stream, sample_rate)) => {
-                    stream.take_over_mix();
-                    (stream, sample_rate)
-                }
+                Ok(opened) => opened,
                 Err(e) => {
                     let _ = ready_tx.send(Err(e));
                     return;
@@ -136,16 +114,15 @@ impl CpalSink {
                     Some(SinkCommand::Start) => {
                         stop_pending = false;
                         if !running {
-                            running = stream.play();
+                            running = stream.play().is_ok();
                         }
                     }
                     Some(SinkCommand::Stop) => stop_pending = running,
                     Some(SinkCommand::Switch(device, reply)) => {
                         let switched = switch_stream(&render, &device, sample_rate).map(|next| {
                             stream = next;
-                            stream.take_over_mix();
                             if running {
-                                running = stream.play();
+                                running = stream.play().is_ok();
                             }
                         });
                         let _ = reply.send(switched);
@@ -154,7 +131,7 @@ impl CpalSink {
                     None => {
                         stop_pending = false;
                         if running {
-                            stream.pause();
+                            let _ = stream.pause();
                             running = false;
                         }
                     }
@@ -207,9 +184,7 @@ impl Sink for CpalSink {
 fn find_device(host: &cpal::Host, device: &OutputDevice) -> Option<cpal::Device> {
     match device {
         OutputDevice::SystemDefault => host.default_output_device(),
-        OutputDevice::Named(name) => {
-            host.output_devices().ok()?.find(|candidate| candidate.name().is_ok_and(|n| n == *name))
-        }
+        OutputDevice::Chosen(id) => host.device_by_id(&id.parse().ok()?),
     }
 }
 
@@ -217,16 +192,16 @@ fn device_error(e: impl std::fmt::Display) -> EngineError {
     EngineError::Device(e.to_string())
 }
 
-fn open_stream(render: &SharedRender, device: &OutputDevice) -> Result<(OutputStream, u32)> {
+fn open_stream(render: &SharedRender, device: &OutputDevice) -> Result<(cpal::Stream, u32)> {
     let host = cpal::default_host();
     let device = find_device(&host, device).or_else(|| host.default_output_device()).ok_or(EngineError::NoDevice)?;
     let config = device.default_output_config().map_err(device_error)?;
-    let rate = config.sample_rate().0;
+    let rate = config.sample_rate();
     Ok((build_stream(render, &device, config)?, rate))
 }
 
 /// The rest of the engine is timed at `sample_rate`, so the new device has to run at it too.
-fn switch_stream(render: &SharedRender, device: &OutputDevice, sample_rate: u32) -> Result<OutputStream> {
+fn switch_stream(render: &SharedRender, device: &OutputDevice, sample_rate: u32) -> Result<cpal::Stream> {
     let host = cpal::default_host();
     let device = find_device(&host, device).ok_or(EngineError::NotConnected)?;
     build_stream(render, &device, config_at_rate(&device, sample_rate)?)
@@ -234,20 +209,17 @@ fn switch_stream(render: &SharedRender, device: &OutputDevice, sample_rate: u32)
 
 fn config_at_rate(device: &cpal::Device, sample_rate: u32) -> Result<cpal::SupportedStreamConfig> {
     let preferred = device.default_output_config().map_err(device_error)?;
-    if preferred.sample_rate().0 == sample_rate {
+    if preferred.sample_rate() == sample_rate {
         return Ok(preferred);
     }
     device
         .supported_output_configs()
         .map_err(device_error)?
-        .filter(|range| {
-            playable(range.sample_format())
-                && (range.min_sample_rate().0..=range.max_sample_rate().0).contains(&sample_rate)
+        .filter(|range| playable(range.sample_format()))
+        .filter_map(|range| range.try_with_sample_rate(sample_rate))
+        .max_by_key(|config| {
+            (config.sample_format() == preferred.sample_format(), config.channels() == preferred.channels())
         })
-        .max_by_key(|range| {
-            (range.sample_format() == preferred.sample_format(), range.channels() == preferred.channels())
-        })
-        .map(|range| range.with_sample_rate(cpal::SampleRate(sample_rate)))
         .ok_or(EngineError::RateUnsupported(sample_rate))
 }
 
@@ -259,30 +231,23 @@ fn build_stream(
     render: &SharedRender,
     device: &cpal::Device,
     supported: cpal::SupportedStreamConfig,
-) -> Result<OutputStream> {
+) -> Result<cpal::Stream> {
     let format = supported.sample_format();
     let config: cpal::StreamConfig = supported.into();
-    let pulls_mix = Arc::new(AtomicBool::new(false));
-    let feed = MixFeed { render: Arc::clone(render), pulls_mix: Arc::clone(&pulls_mix) };
+    let render = Arc::clone(render);
     let stream = match format {
-        SampleFormat::F32 => output::<f32>(device, &config, feed),
-        SampleFormat::I16 => output::<i16>(device, &config, feed),
-        SampleFormat::U16 => output::<u16>(device, &config, feed),
-        SampleFormat::I32 => output::<i32>(device, &config, feed),
+        SampleFormat::F32 => output::<f32>(device, config, render),
+        SampleFormat::I16 => output::<i16>(device, config, render),
+        SampleFormat::U16 => output::<u16>(device, config, render),
+        SampleFormat::I32 => output::<i32>(device, config, render),
         other => Err(EngineError::Device(format!("unsupported sample format {other}"))),
     }?;
-    let stream = OutputStream { stream, pulls_mix };
-    // Built paused: nothing plays until a deck asks for it.
-    stream.pause();
+    // Nothing plays until a deck asks for it.
+    let _ = stream.pause();
     Ok(stream)
 }
 
-struct MixFeed {
-    render: SharedRender,
-    pulls_mix: Arc<AtomicBool>,
-}
-
-fn output<T>(device: &cpal::Device, config: &cpal::StreamConfig, feed: MixFeed) -> Result<cpal::Stream>
+fn output<T>(device: &cpal::Device, config: cpal::StreamConfig, render: SharedRender) -> Result<cpal::Stream>
 where
     T: SizedSample + FromSample<f32>,
 {
@@ -292,13 +257,12 @@ where
         .build_output_stream(
             config,
             move |data: &mut [T], _| {
-                let mut render =
-                    if feed.pulls_mix.load(Ordering::Acquire) { feed.render.try_lock().ok() } else { None };
+                let mut render = render.try_lock();
                 for chunk in data.chunks_mut(CHUNK_FRAMES * channels) {
                     let frames = chunk.len() / channels;
                     let buffer = &mut stereo[..frames * 2];
                     buffer.fill(0.0);
-                    if let Some(render) = render.as_mut() {
+                    if let Ok(render) = render.as_mut() {
                         render(buffer);
                     }
                     for (frame, pair) in chunk.chunks_exact_mut(channels).zip(buffer.chunks_exact(2)) {

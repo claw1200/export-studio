@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { join, sep } from 'path'
 import { statSync } from 'fs'
+import type { OutputDevice } from '../../shared/engine'
 
 export interface NativeDeckEvent {
   kind: 'loaded' | 'error'
@@ -38,7 +39,7 @@ export interface NativeWave {
 export interface NativeEngine {
   readonly sampleRate: number
   /** Null is the system default. Throws, keeping the current output, when the device is gone or cannot run at `sampleRate`. */
-  switchOutput(deviceName: string | null): void
+  switchOutput(deviceId: string | null): void
   load(deck: number, path: string, request: number): void
   unload(deck: number): void
   play(deck: number): void
@@ -193,9 +194,9 @@ export interface NativeLibrary {
 }
 
 export interface NativeModule {
-  /** A null `deviceName`, or one not connected, opens the system default. */
-  AudioEngine: new (decks: number, deviceName: string | null, onEvent: (event: NativeDeckEvent) => void) => NativeEngine
-  outputDeviceNames(): string[]
+  /** A null `deviceId`, or one not connected, opens the system default. */
+  AudioEngine: new (decks: number, deviceId: string | null, onEvent: (event: NativeDeckEvent) => void) => NativeEngine
+  connectedOutputs(): OutputDevice[]
   RekordboxLibrary: new () => NativeLibrary
   analyse(path: string, bands: boolean, quality: number): Promise<NativeWave | null>
   analyseTrack(path: string, options: NativeTrackAnalysisOptions): Promise<NativeTrackAnalysis>

@@ -1,4 +1,4 @@
-import { OUTPUT_DEVICE_SETTING } from '../../../../shared/engine'
+import { saveOutputDevice, savedOutputDevice, type OutputDevice } from '../../../../shared/engine'
 import { getSetting, setSetting } from '../settings'
 import { clampUnit, storedChoice, storedFlag, storedVolume, storeFlag } from './stored'
 
@@ -13,7 +13,7 @@ export class Output {
   muted = $state(storedFlag('muted'))
   normalisation = $state(storedChoice('normalisation', NORMALISATIONS, DEFAULT_NORMALISATION))
   /** Null is the system default. */
-  deviceName = $state<string | null>(getSetting(OUTPUT_DEVICE_SETTING) || null)
+  device = $state<OutputDevice | null>(savedOutputDevice(getSetting))
   /** What unmuting goes back to when the level was dragged to zero. */
   private unmuteVolume = 1
 
@@ -24,10 +24,10 @@ export class Output {
   }
 
   /** Rejects, keeping the current device, when the new one cannot be used. */
-  async switchDevice(deviceName: string | null): Promise<void> {
-    await window.audio.switchOutput(deviceName)
-    this.deviceName = deviceName
-    setSetting(OUTPUT_DEVICE_SETTING, deviceName ?? '')
+  async switchDevice(device: OutputDevice | null): Promise<void> {
+    await window.audio.switchOutput(device?.id ?? null)
+    this.device = device
+    saveOutputDevice(setSetting, device)
   }
 
   setNormalisation(normalisation: Normalisation): void {

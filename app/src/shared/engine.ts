@@ -5,8 +5,30 @@
  */
 export const ENGINE_DECKS = 4
 
-/** The saved output's name. Empty means the system default. */
-export const OUTPUT_DEVICE_SETTING = 'outputDevice'
+/** An output the engine can play through. `id` finds it again; `name` labels it even when it is unplugged. */
+export type OutputDevice = { id: string; name: string }
+
+const OUTPUT_DEVICE_SETTING = 'outputDevice'
+
+/** The output chosen in settings. Null is the system default. */
+export function savedOutputDevice(readSetting: (key: string) => string | null | undefined): OutputDevice | null {
+  try {
+    const saved: unknown = JSON.parse(readSetting(OUTPUT_DEVICE_SETTING) ?? 'null')
+    const device = saved as Partial<OutputDevice> | null
+    return typeof device?.id === 'string' && typeof device.name === 'string'
+      ? { id: device.id, name: device.name }
+      : null
+  } catch {
+    return null
+  }
+}
+
+export function saveOutputDevice(
+  writeSetting: (key: string, value: string) => void,
+  device: OutputDevice | null
+): void {
+  writeSetting(OUTPUT_DEVICE_SETTING, JSON.stringify(device))
+}
 
 /** Slowest and fastest a deck plays, as a multiple of the file's speed (the engine clamps to these). */
 export const MIN_TEMPO = 0.5

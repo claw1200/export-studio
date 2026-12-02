@@ -31,7 +31,7 @@ pub use block::{BLOCK_FRAMES, RING_BLOCKS, RING_CAPACITY};
 pub use clock::DeckSnapshot;
 pub use fade::FADE_FRAMES;
 pub use normalise::Decibels;
-pub use sink::{output_device_names, CpalSink, NullSink, OutputDevice, Render, Sink};
+pub use sink::{connected_outputs, ConnectedOutput, CpalSink, NullSink, OutputDevice, Render, Sink};
 pub use tempo::{MAX_TEMPO, MIN_TEMPO};
 
 use clock::{DeckClock, KeepTime};

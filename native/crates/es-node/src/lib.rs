@@ -90,10 +90,19 @@ fn engine_error(e: es_deck::EngineError) -> Error {
     Error::new(Status::GenericFailure, e.to_string())
 }
 
-/// The outputs the system offers now, by name.
+#[napi(object)]
+pub struct ConnectedOutputJs {
+    pub id: String,
+    pub name: String,
+}
+
+/// The outputs the system offers now.
 #[napi]
-pub fn output_device_names() -> Vec<String> {
-    es_deck::output_device_names()
+pub fn connected_outputs() -> Vec<ConnectedOutputJs> {
+    es_deck::connected_outputs()
+        .into_iter()
+        .map(|output| ConnectedOutputJs { id: output.id, name: output.name })
+        .collect()
 }
 
 fn deck_index(deck: u32) -> usize {
@@ -107,13 +116,13 @@ pub struct AudioEngine {
 
 #[napi]
 impl AudioEngine {
-    /// Opens the named output device (paused), or the system default for null or when it is not
+    /// Opens the output with `device_id` (paused), or the system default for null or when it is not
     /// connected, and starts `decks` decode threads.
     #[napi(constructor)]
     pub fn new(
         env: Env,
         decks: u32,
-        device_name: Option<String>,
+        device_id: Option<String>,
         #[napi(ts_arg_type = "(event: DeckEventJs) => void")] on_event: JsFunction,
     ) -> Result<Self> {
         let mut tsfn: ThreadsafeFunction<DeckEventJs, ErrorStrategy::Fatal> =
@@ -124,17 +133,18 @@ impl AudioEngine {
             tsfn.call(event_js(event), ThreadsafeFunctionCallMode::NonBlocking);
         });
         let engine =
-            Engine::new(decks.max(1) as usize, &events, OutputDevice::from(device_name)).map_err(engine_error)?;
+            Engine::new(decks.max(1) as usize, &events, OutputDevice::from(device_id)).map_err(engine_error)?;
         Ok(Self { engine: Some(engine) })
     }
 
-    /// Moves playback to the named output, or the system default for null, keeping every deck as it was.
+    /// Moves playback to the output with `device_id`, or the system default for null, keeping every
+    /// deck as it was.
     #[napi]
-    pub fn switch_output(&self, device_name: Option<String>) -> Result<()> {
+    pub fn switch_output(&self, device_id: Option<String>) -> Result<()> {
         let Some(engine) = self.engine() else {
             return Ok(());
         };
-        engine.switch_output(OutputDevice::from(device_name)).map_err(engine_error)
+        engine.switch_output(OutputDevice::from(device_id)).map_err(engine_error)
     }
 
     /// Stops playback and drops the device and decode threads. Further commands do nothing.

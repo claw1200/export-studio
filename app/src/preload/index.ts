@@ -131,7 +131,7 @@ const audio: AudioApi = {
     return sequence
   },
   outputDevices: () => ipcRenderer.invoke('audio:outputDevices'),
-  switchOutput: (deviceName) => ipcRenderer.invoke('audio:switchOutput', deviceName),
+  switchOutput: (deviceId) => ipcRenderer.invoke('audio:switchOutput', deviceId),
   onTick: (listener) => subscribe<Tick>('deck:tick', listener),
   onEvent: (listener) => subscribe<DeckEvent>('deck:event', listener),
   analyse: (trackId, bands, quality = 100) => ipcRenderer.invoke('wave:analyse', trackId, bands, quality)
