@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RangeSlider from '../RangeSlider.svelte'
   import SettingText from './SettingText.svelte'
 
   let {
@@ -24,16 +25,6 @@
 
 <div class="flex items-center gap-3 rounded-md px-2 py-2">
   <SettingText {label} {description} />
-  <input
-    class="h-4 w-28 shrink-0 cursor-pointer accent-accent"
-    type="range"
-    {min}
-    {max}
-    {step}
-    aria-label={label}
-    aria-valuetext={valueText}
-    {value}
-    oninput={(e) => onchange(Number(e.currentTarget.value))}
-  />
+  <RangeSlider class="w-28" {min} {max} {step} {value} {label} {valueText} {onchange} />
   <span class="w-9 shrink-0 text-right font-mono text-[11px] text-muted tabular-nums">{valueText}</span>
 </div>
