@@ -9,6 +9,7 @@
   import EjectButton from '../deck/EjectButton.svelte'
   import HotCueBar from '../deck/HotCueBar.svelte'
   import LoopControls from '../deck/LoopControls.svelte'
+  import BeatJump from '../deck/BeatJump.svelte'
   import MasterTempoButton from '../deck/MasterTempoButton.svelte'
   import TempoSteppers from '../deck/TempoSteppers.svelte'
   import TrackInfo from '../deck/TrackInfo.svelte'
@@ -80,6 +81,7 @@
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 pt-2">
     <Transport playTitle="Play deck {label} on its own{following ? ', in time with the master' : ''}" />
     <LoopControls showBeatLoop={false} />
+    <BeatJump />
 
     <div class="ml-auto flex items-center gap-2">
       <div class={segmentGroup}>

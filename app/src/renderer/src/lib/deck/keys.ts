@@ -16,6 +16,8 @@ export function playOnlyKeys(player: Player): DeckHandlers {
     'deck.beatLoop': () => player.beatLoop(BEAT_LOOP_BEATS),
     'deck.loopHalve': () => player.resizeLoop(0.5),
     'deck.loopDouble': () => player.resizeLoop(2),
+    'deck.beatJumpBack': () => player.beatJump(-1),
+    'deck.beatJumpForward': () => player.beatJump(1),
     'deck.quantise': () => player.setQuantise(!player.quantise),
     'deck.seekBack': () => player.seek(player.position - 2),
     'deck.seekForward': () => player.seek(player.position + 2),

@@ -31,7 +31,7 @@ export function formatBpm(bpm: number): string {
 }
 
 export function formatBeatLength(beats: number): string {
-  if (beats % 4) return `${beats} beats`
+  if (beats % 4) return beats === 1 ? '1 beat' : `${beats} beats`
   return beats === 4 ? '1 bar' : `${beats / 4} bars`
 }
 

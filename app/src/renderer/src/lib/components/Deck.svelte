@@ -14,6 +14,7 @@
   import Transport from './deck/Transport.svelte'
   import HotCueBar from './deck/HotCueBar.svelte'
   import LoopControls from './deck/LoopControls.svelte'
+  import BeatJump from './deck/BeatJump.svelte'
   import TempoSteppers from './deck/TempoSteppers.svelte'
   import MasterTempoButton from './deck/MasterTempoButton.svelte'
   import DeckShell from './deck/DeckShell.svelte'
@@ -165,6 +166,7 @@
         <MasterTempoButton rememberAsDefault />
       </div>
       <LoopControls />
+      <BeatJump />
     </div>
 
     <div class="flex justify-center">

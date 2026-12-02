@@ -1,5 +1,5 @@
 // Pure, so the CDJ semantics can be tested without the engine.
-import { firstIndexAtOrAfter, nearestBeat } from '../beat'
+import { firstIndexAtOrAfter, fractionalBeatIndex, msAtFractionalBeatIndex, nearestBeat } from '../beat'
 import type { Beatgrid, Cue } from '../types'
 import type { LoopRange, Seconds } from './clock'
 import type { DeckLoop } from './deck.svelte'
@@ -7,6 +7,9 @@ import type { DeckLoop } from './deck.svelte'
 export const CUE_TOLERANCE: Seconds = 0.001
 export const SHORTEST_LOOP: Seconds = 0.01
 export const BEAT_LOOP_BEATS = 4
+export const BEAT_JUMP_SIZES = [1, 2, 4, 8, 16, 32, 64] as const
+export type BeatJumpSize = (typeof BEAT_JUMP_SIZES)[number]
+export const DEFAULT_BEAT_JUMP: BeatJumpSize = 16
 const ON_BEAT_TOLERANCE_MS = 0.5
 
 export interface TransportState {
@@ -106,4 +109,15 @@ export function beatLoop(
 export function resizeLoop([start, end]: LoopRange, factor: number): LoopRange | null {
   const length = (end - start) * factor
   return length > SHORTEST_LOOP ? [start, start + length] : null
+}
+
+/** Keeps the playhead's phase, so a jump on a beat lands on a beat. */
+export function beatJump(from: Seconds, beats: number, grid: Beatgrid | null, fallbackBpm: number): Seconds | null {
+  if (grid?.times.length) return msAtFractionalBeatIndex(grid, fractionalBeatIndex(grid, from * 1000) + beats) / 1000
+  return fallbackBpm > 0 ? from + beats * secondsPerBeat(fallbackBpm) : null
+}
+
+export function stepBeatJumpSize(size: BeatJumpSize, steps: number): BeatJumpSize {
+  const index = BEAT_JUMP_SIZES.indexOf(size) + steps
+  return BEAT_JUMP_SIZES[Math.max(0, Math.min(BEAT_JUMP_SIZES.length - 1, index))]
 }
