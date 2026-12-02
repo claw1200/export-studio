@@ -13,6 +13,7 @@
   import TrackInfo from './deck/TrackInfo.svelte'
   import Transport from './deck/Transport.svelte'
   import HotCueBar from './deck/HotCueBar.svelte'
+  import MemoryCueButtons from './deck/MemoryCueButtons.svelte'
   import LoopControls from './deck/LoopControls.svelte'
   import BeatJump from './deck/BeatJump.svelte'
   import TempoSteppers from './deck/TempoSteppers.svelte'
@@ -175,7 +176,10 @@
       {:else if editingPhrases}
         <PhraseEditorBar />
       {:else}
-        <HotCueBar />
+        <div class="flex min-w-0 items-center gap-3">
+          <HotCueBar />
+          <MemoryCueButtons />
+        </div>
       {/if}
     </div>
   </div>

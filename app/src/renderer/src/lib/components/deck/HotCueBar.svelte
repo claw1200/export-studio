@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { isDeviceTrack } from '$lib/trackIds'
   import { Pencil, Plus, X } from '@lucide/svelte'
   import { getApp } from '$lib/context'
   import type { ClassValue } from 'svelte/elements'
@@ -17,9 +16,7 @@
     const bySlot = new Map((player.detail?.cues ?? []).filter((c) => c.kind === 'hot').map((c) => [c.slot, c]))
     return HOT_CUE_KINDS.map((kind) => ({ letter: hotCueLetter(kind), kind, cue: bySlot.get(kind) ?? null }))
   })
-  const editable = $derived(
-    !playOnly && library.writable && !!player.detail && !player.grid.editing && !isDeviceTrack(player.track?.id)
-  )
+  const editable = $derived(!playOnly && library.writable && player.cues.canWrite)
   const columnsWithRoomForEditButtons = 'grid-cols-[repeat(8,minmax(4.5rem,1fr))]'
   const pad = 'flex h-6 w-full min-w-0 items-center gap-1.5 rounded px-2 text-[11px] font-semibold'
   const placementLabel = $derived(player.cuePlacement === 'cuePoint' ? 'cue point' : 'playhead')

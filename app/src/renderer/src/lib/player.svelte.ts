@@ -202,6 +202,10 @@ export class Player {
     return this.grid.cues
   }
 
+  private get memoryCues(): Cue[] {
+    return this.displayCues.filter((c) => c.kind === 'memory')
+  }
+
   get atCue(): boolean {
     return Math.abs(this.position - this.cuePoint) < CUE_TOLERANCE
   }
@@ -468,7 +472,7 @@ export class Player {
   }
 
   callMemoryCue(direction: -1 | 1): void {
-    const memory = this.displayCues.filter((c) => c.kind === 'memory').sort((a, b) => a.start - b.start)
+    const memory = this.memoryCues.sort((a, b) => a.start - b.start)
     const from = direction < 0 && this.playing ? this.cuePoint : this.position
     const cue =
       direction > 0
@@ -579,7 +583,7 @@ export class Player {
 
   private get memoryCueLimitReached(): boolean {
     if (this.prefs.unlimitedMemoryCues) return false
-    return this.displayCues.filter((c) => c.kind === 'memory').length >= MEMORY_CUE_LIMIT
+    return this.memoryCues.length >= MEMORY_CUE_LIMIT
   }
 
   addMemoryCue(): Promise<void> {
@@ -590,11 +594,15 @@ export class Player {
     return this.cues.addMemoryCue(...this.newCueMs())
   }
 
-  private cueAtPlayhead(): Cue | null {
+  get memoryCueAtPlayhead(): Cue | null {
+    return this.nearestToPlayhead(this.memoryCues)
+  }
+
+  private nearestToPlayhead(cues: Cue[]): Cue | null {
     const tolerance = this.cueHitTolerance()
     let nearest: Cue | null = null
     let nearestGap = Infinity
-    for (const cue of this.displayCues) {
+    for (const cue of cues) {
       const gap = Math.abs(cue.start / 1000 - this.position)
       if (gap <= tolerance && gap < nearestGap) {
         nearest = cue
@@ -605,7 +613,7 @@ export class Player {
   }
 
   deleteCueAtPlayhead(): Promise<void> {
-    const cue = this.cueAtPlayhead()
+    const cue = this.nearestToPlayhead(this.displayCues)
     return cue ? this.cues.deleteCue(cue) : Promise.resolve()
   }
 

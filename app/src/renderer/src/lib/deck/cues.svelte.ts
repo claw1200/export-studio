@@ -5,7 +5,7 @@ import type { GridEditor } from './grid.svelte'
 import type { TrackSession } from './session.svelte'
 import { isDeviceTrack } from '../trackIds'
 
-/** Library writes to the track's hot cues and memory cues. Locked while the grid is being edited. */
+/** Library writes to the track's hot cues and memory cues. */
 export class CueEditor {
   constructor(
     private session: TrackSession,
@@ -30,10 +30,13 @@ export class CueEditor {
     return this.write((id) => api.setCueColor(id, cue.id, colorIndex))
   }
 
+  get canWrite(): boolean {
+    return !!this.session.detail && !this.grid.editing && !isDeviceTrack(this.session.track?.id)
+  }
+
   private async write(write: (id: string) => Promise<Cue[]>): Promise<void> {
-    if (this.grid.editing) return
+    if (!this.canWrite) return
     const id = this.session.track?.id
-    if (isDeviceTrack(id)) return
     const cues = await this.session.edit(write, (detail, next) => ({ ...detail, cues: next }))
     if (id && cues) browserPreviews.noteCues(id, cues)
   }
