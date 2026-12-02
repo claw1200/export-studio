@@ -10,6 +10,7 @@
   import { resetSettings } from '$lib/settings'
   import ConfirmDialog from '../ConfirmDialog.svelte'
   import type { Choice } from './choice'
+  import OutputDeviceSetting from './OutputDeviceSetting.svelte'
   import { allOf, setting } from './resettable'
   import SettingChoice from './SettingChoice.svelte'
   import SettingsGroup from './SettingsGroup.svelte'
@@ -116,6 +117,7 @@
       current={prefs.tempoReadout}
       onpick={(r) => prefs.setTempoReadout(r)}
     />
+    <OutputDeviceSetting />
     <SettingChoice
       label="Normalise playback"
       description="Every track plays with its loudest peak at this level, before the deck and master levels, so quiet and loud masters match."

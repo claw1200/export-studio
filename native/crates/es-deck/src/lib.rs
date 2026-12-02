@@ -31,7 +31,7 @@ pub use block::{BLOCK_FRAMES, RING_BLOCKS, RING_CAPACITY};
 pub use clock::DeckSnapshot;
 pub use fade::FADE_FRAMES;
 pub use normalise::Decibels;
-pub use sink::{CpalSink, NullSink, Render, Sink};
+pub use sink::{connected_outputs, ConnectedOutput, CpalSink, NullSink, OutputDevice, Render, Sink};
 pub use tempo::{MAX_TEMPO, MIN_TEMPO};
 
 use clock::{DeckClock, KeepTime};
@@ -47,6 +47,10 @@ pub enum EngineError {
     NoDevice,
     #[error("the audio device could not be used: {0}")]
     Device(String),
+    #[error("that audio device is not connected")]
+    NotConnected,
+    #[error("that audio device cannot play at {0} Hz, the rate playback runs at")]
+    RateUnsupported(u32),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
@@ -94,9 +98,9 @@ pub struct Engine {
 const ISOLATOR_OFF: f32 = -1.0;
 
 impl Engine {
-    /// `decks` decks on the system's default output.
-    pub fn new(decks: usize, events: &EventSink) -> Result<Self> {
-        Self::with_sink(decks, events, |render| Ok(Arc::new(CpalSink::open(render)?) as Arc<dyn Sink>))
+    /// `decks` decks on `device`, or on the system default when it is not connected.
+    pub fn new(decks: usize, events: &EventSink, device: OutputDevice) -> Result<Self> {
+        Self::with_sink(decks, events, |render| Ok(Arc::new(CpalSink::open(render, device)?) as Arc<dyn Sink>))
     }
 
     /// The same engine on a sink of the caller's choosing, which is how it is tested.
@@ -201,6 +205,11 @@ impl Engine {
 
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
+    }
+
+    /// Carries on playing through `device`, every deck as it was.
+    pub fn switch_output(&self, device: OutputDevice) -> Result<()> {
+        self.sink.switch_device(device)
     }
 
     pub fn deck_count(&self) -> usize {

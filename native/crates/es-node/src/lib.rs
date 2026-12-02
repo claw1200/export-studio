@@ -11,7 +11,7 @@ mod library;
 mod usb;
 mod usb_settings;
 
-use es_deck::{DeckEvent, DeckSnapshot, Engine, EventSink};
+use es_deck::{DeckEvent, DeckSnapshot, Engine, EventSink, OutputDevice};
 use napi::bindgen_prelude::*;
 use napi::threadsafe_function::{ErrorStrategy, ThreadSafeCallContext, ThreadsafeFunction, ThreadsafeFunctionCallMode};
 use napi::{Env, JsFunction, Task};
@@ -86,6 +86,25 @@ fn event_js(event: DeckEvent) -> DeckEventJs {
     }
 }
 
+fn engine_error(e: es_deck::EngineError) -> Error {
+    Error::new(Status::GenericFailure, e.to_string())
+}
+
+#[napi(object)]
+pub struct ConnectedOutputJs {
+    pub id: String,
+    pub name: String,
+}
+
+/// The outputs the system offers now.
+#[napi]
+pub fn connected_outputs() -> Vec<ConnectedOutputJs> {
+    es_deck::connected_outputs()
+        .into_iter()
+        .map(|output| ConnectedOutputJs { id: output.id, name: output.name })
+        .collect()
+}
+
 fn deck_index(deck: u32) -> usize {
     deck as usize
 }
@@ -97,11 +116,13 @@ pub struct AudioEngine {
 
 #[napi]
 impl AudioEngine {
-    /// Opens the default output device (paused) and starts `decks` decode threads.
+    /// Opens the output with `device_id` (paused), or the system default for null or when it is not
+    /// connected, and starts `decks` decode threads.
     #[napi(constructor)]
     pub fn new(
         env: Env,
         decks: u32,
+        device_id: Option<String>,
         #[napi(ts_arg_type = "(event: DeckEventJs) => void")] on_event: JsFunction,
     ) -> Result<Self> {
         let mut tsfn: ThreadsafeFunction<DeckEventJs, ErrorStrategy::Fatal> =
@@ -111,9 +132,19 @@ impl AudioEngine {
         let events: EventSink = Arc::new(move |event| {
             tsfn.call(event_js(event), ThreadsafeFunctionCallMode::NonBlocking);
         });
-        let engine = Engine::new(decks.max(1) as usize, &events)
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?;
+        let engine =
+            Engine::new(decks.max(1) as usize, &events, OutputDevice::from(device_id)).map_err(engine_error)?;
         Ok(Self { engine: Some(engine) })
+    }
+
+    /// Moves playback to the output with `device_id`, or the system default for null, keeping every
+    /// deck as it was.
+    #[napi]
+    pub fn switch_output(&self, device_id: Option<String>) -> Result<()> {
+        let Some(engine) = self.engine() else {
+            return Ok(());
+        };
+        engine.switch_output(OutputDevice::from(device_id)).map_err(engine_error)
     }
 
     /// Stops playback and drops the device and decode threads. Further commands do nothing.

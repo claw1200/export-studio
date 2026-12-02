@@ -17,7 +17,10 @@
     class="h-7 max-w-44 shrink-0 rounded-md border border-line bg-bg px-2 text-[12px] text-fg"
     aria-label={label}
     value={current}
-    onchange={(e) => onpick(e.currentTarget.value as Id)}
+    onchange={(e) => {
+      onpick(e.currentTarget.value as Id)
+      e.currentTarget.value = current
+    }}
   >
     {#each options as o (o.id)}
       <option value={o.id}>{o.label}</option>

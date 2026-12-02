@@ -1,3 +1,5 @@
+import type { OutputDevice } from '../shared/engine'
+
 /** Commands the renderer sends to the deck engine. Times are fractional milliseconds. */
 export type DeckCommand =
   | { op: 'load'; deck: number; trackId: string; request: number }
@@ -94,6 +96,9 @@ export interface AudioApi {
   status(): Promise<AudioStatus>
   /** Sends a command and returns its sequence number, which later ticks echo back. */
   send(command: DeckCommand): number
+  outputDevices(): Promise<OutputDevice[]>
+  /** Null is the system default. Rejects, leaving playback where it was, when the device cannot be used. */
+  switchOutput(deviceId: string | null): Promise<void>
   onTick(listener: (tick: Tick) => void): () => void
   onEvent(listener: (event: DeckEvent) => void): () => void
   /** `quality` is 1–100. 100 is the full scan; lower values thin it. Omitted means the full scan. */
