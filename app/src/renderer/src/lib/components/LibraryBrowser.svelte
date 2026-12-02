@@ -104,21 +104,25 @@
     onactivate?.(track)
   }
 
-  function moveSelection(step: number): void {
+  function extendSelection(track: Track): void {
+    library.selectRange(track.id)
+  }
+
+  function stepFromSelected(step: number, choose: (track: Track) => void): void {
     const list = library.visible
     if (!list.length) return
     const current = library.selectedId ? list.findIndex((t) => t.id === library.selectedId) : -1
     const next = Math.max(0, Math.min(list.length - 1, current < 0 ? 0 : current + step))
-    select(list[next])
+    choose(list[next])
     table?.ensureVisible(next)
   }
 
   $effect(() =>
     keybinds.register({
-      'library.next': () => moveSelection(1),
-      'library.previous': () => moveSelection(-1),
-      'library.nextPage': () => moveSelection(10),
-      'library.previousPage': () => moveSelection(-10),
+      'library.next': () => stepFromSelected(1, select),
+      'library.previous': () => stepFromSelected(-1, select),
+      'library.extendDown': () => stepFromSelected(1, extendSelection),
+      'library.extendUp': () => stepFromSelected(-1, extendSelection),
       'library.loadSelected': () => {
         if (library.selected) activate(library.selected)
       }
