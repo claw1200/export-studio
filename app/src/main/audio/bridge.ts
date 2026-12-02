@@ -1,7 +1,8 @@
 import { BrowserWindow, ipcMain } from 'electron'
 import type { AudioStatus, DeckCommand, DeckEvent, DeckTick, Tick, WaveAnalysis } from '../../preload/audio'
 import type { Library } from '../library'
-import { ENGINE_DECKS as DECKS } from '../../shared/engine'
+import { ENGINE_DECKS as DECKS, OUTPUT_DEVICE_SETTING } from '../../shared/engine'
+import { readSetting } from '../settings'
 import { loadNative, type NativeEngine, type NativeModule } from './native'
 
 /** Position ticks per second while a deck is sounding. The renderer extrapolates between them. */
@@ -51,6 +52,8 @@ export class AudioBridge {
       this.seq = Math.max(this.seq, seq)
       this.queueTick()
     })
+    ipcMain.handle('audio:outputDevices', () => this.native?.outputDeviceNames() ?? [])
+    ipcMain.handle('audio:switchOutput', (_e, deviceName: string | null) => this.switchOutput(deviceName))
     ipcMain.handle('wave:analyse', (_e, trackId: string, bands: boolean, quality?: number) =>
       this.analyse(trackId, bands, quality ?? 100)
     )
@@ -68,13 +71,21 @@ export class AudioBridge {
   private open(): NativeEngine | null {
     if (this.engine || this.failure || !this.native) return this.engine
     try {
-      this.engine = new this.native.AudioEngine(DECKS, (event) => this.broadcast('deck:event', event as DeckEvent))
+      this.engine = new this.native.AudioEngine(DECKS, readSetting(OUTPUT_DEVICE_SETTING) || null, (event) =>
+        this.broadcast('deck:event', event as DeckEvent)
+      )
       this.engine.setVolume(this.volume)
     } catch (err) {
       this.failure = `No audio output: ${(err as Error).message}`
       console.error('[audio]', this.failure)
     }
     return this.engine
+  }
+
+  private switchOutput(deviceName: string | null): void {
+    const engine = this.open()
+    if (!engine) throw new Error(this.failure ?? 'The audio engine is not available')
+    engine.switchOutput(deviceName)
   }
 
   private command(command: DeckCommand): void {

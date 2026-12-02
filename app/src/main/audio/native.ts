@@ -37,6 +37,8 @@ export interface NativeWave {
 
 export interface NativeEngine {
   readonly sampleRate: number
+  /** Null is the system default. Throws, keeping the current output, when the device is gone or cannot run at `sampleRate`. */
+  switchOutput(deviceName: string | null): void
   load(deck: number, path: string, request: number): void
   unload(deck: number): void
   play(deck: number): void
@@ -191,7 +193,9 @@ export interface NativeLibrary {
 }
 
 export interface NativeModule {
-  AudioEngine: new (decks: number, onEvent: (event: NativeDeckEvent) => void) => NativeEngine
+  /** A null `deviceName`, or one not connected, opens the system default. */
+  AudioEngine: new (decks: number, deviceName: string | null, onEvent: (event: NativeDeckEvent) => void) => NativeEngine
+  outputDeviceNames(): string[]
   RekordboxLibrary: new () => NativeLibrary
   analyse(path: string, bands: boolean, quality: number): Promise<NativeWave | null>
   analyseTrack(path: string, options: NativeTrackAnalysisOptions): Promise<NativeTrackAnalysis>

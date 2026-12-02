@@ -5,6 +5,9 @@
  */
 export const ENGINE_DECKS = 4
 
+/** The saved output's name. Empty means the system default. */
+export const OUTPUT_DEVICE_SETTING = 'outputDevice'
+
 /** Slowest and fastest a deck plays, as a multiple of the file's speed (the engine clamps to these). */
 export const MIN_TEMPO = 0.5
 export const MAX_TEMPO = 2
