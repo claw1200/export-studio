@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { join, sep } from 'path'
 import { statSync } from 'fs'
-import type { OutputDevice } from '../../shared/engine'
+import type { BandGains, OutputDevice } from '../../shared/engine'
 
 export interface NativeDeckEvent {
   kind: 'loaded' | 'error'
@@ -63,7 +63,7 @@ export interface NativeEngine {
   normaliseTo(peakDb: number): void
   stopNormalising(): void
   setDeckGain(deck: number, gain: number): void
-  setDeckLow(deck: number, gain: number | null): void
+  setDeckEq(deck: number, bands: BandGains | null): void
   setKeyShift(deck: number, semitones: number): void
   nudge(deck: number, deltaMs: number): void
   playTogether(decks: number[]): void

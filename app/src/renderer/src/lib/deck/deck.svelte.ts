@@ -1,5 +1,5 @@
 import type { DeckEvent, DeckTick, Tick } from '../../../../preload/audio'
-import { MAX_KEY_SHIFT } from '../../../../shared/engine'
+import { type BandGains, MAX_KEY_SHIFT } from '../../../../shared/engine'
 import { type Anchor, easeTowards, extrapolate, type LoopRange, NO_ANCHOR, reanchored, type Seconds } from './clock'
 import type { DeckPrefs } from './prefs.svelte'
 
@@ -110,12 +110,12 @@ export class Deck {
     this.send({ op: 'deckGain', deck: this.index, gain: linearGain })
   }
 
-  setIsolatorLow(linearGain: number): void {
-    this.send({ op: 'deckLow', deck: this.index, gain: linearGain })
+  setIsolator(bands: BandGains): void {
+    this.send({ op: 'deckEq', deck: this.index, bands })
   }
 
   bypassIsolator(): void {
-    this.send({ op: 'deckLow', deck: this.index, gain: null })
+    this.send({ op: 'deckEq', deck: this.index, bands: null })
   }
 
   pause(): void {

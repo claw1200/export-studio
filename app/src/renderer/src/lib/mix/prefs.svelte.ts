@@ -4,6 +4,12 @@ import type { KeyMatch } from './harmonic'
 
 export type CurveId = 'smooth' | 'normal' | 'sharp'
 export type SwapTimingId = 'early' | 'centre' | 'late'
+export type MixerLayoutId = 'simple' | 'eq'
+
+export const MIXER_LAYOUTS: { id: MixerLayoutId; label: string }[] = [
+  { id: 'simple', label: 'Simple' },
+  { id: 'eq', label: '3-band EQ' }
+]
 
 /** Crossfader curves, by how far each deck holds full level as the fader moves away. See `crossfade`. */
 export const CURVES: { id: CurveId; label: string; curve: number }[] = [
@@ -31,6 +37,7 @@ export const KEY_HIGHLIGHTS: { id: KeyHighlightId; label: string }[] = [
   { id: 'boost', label: '+7' }
 ]
 
+export const DEFAULT_MIXER_LAYOUT_ID: MixerLayoutId = 'simple'
 export const DEFAULT_CURVE_ID: CurveId = 'normal'
 export const DEFAULT_SWAP_TIMING_ID: SwapTimingId = 'centre'
 export const DEFAULT_KEY_HIGHLIGHT_ID: KeyHighlightId = 'adjacent'
@@ -41,13 +48,18 @@ function stored<T extends string>(key: string, ids: { id: T }[], fallback: T): T
   return ids.find((o) => o.id === raw)?.id ?? fallback
 }
 
-/** How mix mode's crossfader, bass swap, master deck and key highlighting behave, kept between sessions. */
+/** How mix mode's mixer, crossfader, bass swap, master deck and key highlighting behave, kept between sessions. */
 export class MixPrefs {
+  mixerLayoutId = $state<MixerLayoutId>(stored('mix.mixerLayout', MIXER_LAYOUTS, DEFAULT_MIXER_LAYOUT_ID))
   curveId = $state<CurveId>(stored('mix.curve', CURVES, DEFAULT_CURVE_ID))
   swapTimingId = $state<SwapTimingId>(stored('mix.swapTiming', SWAP_TIMINGS, DEFAULT_SWAP_TIMING_ID))
   /** The deck that alone has sound becomes the master. See `Mixer.makeSoleAudibleDeckMaster`. */
   autoMaster = $state((getSetting('mix.autoMaster') ?? String(DEFAULT_AUTO_MASTER)) !== 'false')
   keyHighlightId = $state<KeyHighlightId>(stored('mix.keyHighlight', KEY_HIGHLIGHTS, DEFAULT_KEY_HIGHLIGHT_ID))
+
+  get hasEqKnobs(): boolean {
+    return this.mixerLayoutId === 'eq'
+  }
 
   get curve(): number {
     return CURVES.find((c) => c.id === this.curveId)!.curve
@@ -60,6 +72,11 @@ export class MixPrefs {
   /** The loosest match highlighted, or null when highlighting is off. */
   get keyCutoff(): KeyMatch | null {
     return this.keyHighlightId === 'off' ? null : this.keyHighlightId
+  }
+
+  setMixerLayout(id: MixerLayoutId): void {
+    this.mixerLayoutId = id
+    setSetting('mix.mixerLayout', id)
   }
 
   setCurve(id: CurveId): void {

@@ -1,4 +1,4 @@
-import type { OutputDevice } from '../shared/engine'
+import type { BandGains, OutputDevice } from '../shared/engine'
 
 /** Commands the renderer sends to the deck engine. Times are fractional milliseconds. */
 export type DeckCommand =
@@ -37,8 +37,8 @@ export type DeckCommand =
   | { op: 'stopNormalising' }
   /** One deck's own level, linear, 0 to 1, under the master: what a crossfader sets. */
   | { op: 'deckGain'; deck: number; gain: number }
-  /** One deck's isolator low band, linear, 0 (killed) to 1 (full). Null takes the isolator out of its path. */
-  | { op: 'deckLow'; deck: number; gain: number | null }
+  /** One deck's isolator bands. Null takes the isolator out of its path. */
+  | { op: 'deckEq'; deck: number; bands: BandGains | null }
   /** Start several decks in the same instant, so the gap between their playheads holds. */
   | { op: 'playTogether'; decks: number[] }
   /** The deck's beats in ms into the file, each with the tempo from it on. Empty clears it. */
