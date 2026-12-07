@@ -1,5 +1,5 @@
 import { api } from './api'
-import { BROWSER_ROW_HEIGHT_KEY, clampRowHeight, readRowHeight, ROW_HEIGHT_DEFAULT } from './browserColumns'
+import { clampRowHeight, parseRowHeight, ROW_HEIGHT_DEFAULT } from './browserColumns'
 import { browserPreviews } from './browserPreview.svelte'
 import { CuePalette } from './cuePalette.svelte'
 import { clearDetailCache } from './deck/session.svelte'
@@ -12,9 +12,8 @@ import { DEFAULT_GREEN, playerById } from './hardware/players'
 import { isRekordboxPresetTrack } from './library/factory'
 import { loadViews, looseTrack, matchesTrack, pathKey, saveViews, type FileEntry } from './library/views'
 import { Listeners } from './listeners'
-import { storedFlag, storeFlag } from './deck/stored'
 import { syncPhaseLabel, syncStoppable } from './syncProgress'
-import { getSetting, setSetting } from './settings'
+import { defineSetting, flag, oneOf } from './settings'
 import type {
   ConvertMode,
   ConvertPreset,
@@ -64,17 +63,47 @@ export const DEFAULT_LIBRARY_PREFS = {
   hardwareGreen: DEFAULT_GREEN
 }
 
-function storedTrackStyle(): BrowserTrackStyle {
-  const stored = getSetting('browserTrackStyle')
-  if (stored === 'standard' || stored === 'alternative') return stored
-  // Earlier versions only had an artwork setting; whole artwork maps to the alternative style.
-  return getSetting('browserArtwork') === 'whole' ? 'alternative' : DEFAULT_LIBRARY_PREFS.browserTrackStyle
-}
-
-function storedPlayer(key: string, fallback: string): string {
-  const id = getSetting(key)
-  return id && playerById(id) ? id : fallback
-}
+const WRITE_FILE_TAGS = defineSetting('writeFileTags', {
+  tab: 'database',
+  parse: flag,
+  default: DEFAULT_LIBRARY_PREFS.writeFileTags
+})
+const IMPORT_ARTWORK = defineSetting('importArtwork', {
+  tab: 'analysis',
+  parse: flag,
+  default: DEFAULT_LIBRARY_PREFS.importArtwork
+})
+const DOUBLE_CLICK_TO_LOAD = defineSetting('doubleClickToLoad', {
+  tab: 'general',
+  parse: flag,
+  default: DEFAULT_LIBRARY_PREFS.doubleClickToLoad
+})
+const BROWSER_TRACK_STYLE = defineSetting<BrowserTrackStyle>('browserTrackStyle', {
+  tab: 'display',
+  parse: oneOf(['standard', 'alternative']),
+  default: DEFAULT_LIBRARY_PREFS.browserTrackStyle,
+  formerKey: { key: 'browserArtwork', parse: (raw) => (raw === 'whole' ? 'alternative' : undefined) }
+})
+const BROWSER_ROW_HEIGHT = defineSetting('browserRowHeight', {
+  tab: 'display',
+  parse: parseRowHeight,
+  default: DEFAULT_LIBRARY_PREFS.browserRowHeight
+})
+const HARDWARE_GREEN = defineSetting('hardwareGreen', {
+  tab: 'display',
+  parse: (raw) => (typeof raw === 'string' && playerById(raw) ? raw : undefined),
+  default: DEFAULT_LIBRARY_PREFS.hardwareGreen
+})
+const HIDE_STREAMING = defineSetting('hideStreaming', {
+  tab: 'display',
+  parse: flag,
+  default: DEFAULT_LIBRARY_PREFS.hideStreaming
+})
+const HIDE_PRESET_TRACKS = defineSetting('hidePresetTracks', {
+  tab: 'display',
+  parse: flag,
+  default: DEFAULT_LIBRARY_PREFS.hidePresetTracks
+})
 
 interface ProbeRecord {
   size: number
@@ -158,14 +187,14 @@ export class Library {
 
   editError = $state<string | null>(null)
   editLevel = $state<NoticeLevel>('info')
-  writeFileTags = $state(storedFlag('writeFileTags', DEFAULT_LIBRARY_PREFS.writeFileTags))
-  importArtwork = $state(storedFlag('importArtwork', DEFAULT_LIBRARY_PREFS.importArtwork))
-  hideStreaming = $state(storedFlag('hideStreaming', DEFAULT_LIBRARY_PREFS.hideStreaming))
-  hidePresetTracks = $state(storedFlag('hidePresetTracks', DEFAULT_LIBRARY_PREFS.hidePresetTracks))
-  doubleClickToLoad = $state(storedFlag('doubleClickToLoad', DEFAULT_LIBRARY_PREFS.doubleClickToLoad))
-  browserTrackStyle = $state<BrowserTrackStyle>(storedTrackStyle())
-  browserRowHeight = $state(readRowHeight(getSetting(BROWSER_ROW_HEIGHT_KEY)))
-  hardwareGreen = $state(storedPlayer('hardwareGreen', DEFAULT_LIBRARY_PREFS.hardwareGreen))
+  writeFileTags = $state(WRITE_FILE_TAGS.value)
+  importArtwork = $state(IMPORT_ARTWORK.value)
+  hideStreaming = $state(HIDE_STREAMING.value)
+  hidePresetTracks = $state(HIDE_PRESET_TRACKS.value)
+  doubleClickToLoad = $state(DOUBLE_CLICK_TO_LOAD.value)
+  browserTrackStyle = $state(BROWSER_TRACK_STYLE.value)
+  browserRowHeight = $state(BROWSER_ROW_HEIGHT.value)
+  hardwareGreen = $state(HARDWARE_GREEN.value)
   importing = $state(false)
   exportingZip = $state(false)
   zipProgress = $state.raw<ZipProgress | null>(null)
@@ -457,27 +486,27 @@ export class Library {
 
   setWriteFileTags(on: boolean): void {
     this.writeFileTags = on
-    storeFlag('writeFileTags', on)
+    WRITE_FILE_TAGS.set(on)
   }
 
   setImportArtwork(on: boolean): void {
     this.importArtwork = on
-    storeFlag('importArtwork', on)
+    IMPORT_ARTWORK.set(on)
   }
 
   setHideStreaming(on: boolean): void {
     this.hideStreaming = on
-    storeFlag('hideStreaming', on)
+    HIDE_STREAMING.set(on)
   }
 
   setHidePresetTracks(on: boolean): void {
     this.hidePresetTracks = on
-    storeFlag('hidePresetTracks', on)
+    HIDE_PRESET_TRACKS.set(on)
   }
 
   setDoubleClickToLoad(on: boolean): void {
     this.doubleClickToLoad = on
-    storeFlag('doubleClickToLoad', on)
+    DOUBLE_CLICK_TO_LOAD.set(on)
   }
 
   /** A row the browser lists. File-list rows that are not in the collection always stay. */
@@ -490,20 +519,20 @@ export class Library {
 
   setBrowserTrackStyle(style: BrowserTrackStyle): void {
     this.browserTrackStyle = style
-    setSetting('browserTrackStyle', style)
+    BROWSER_TRACK_STYLE.set(style)
   }
 
   setBrowserRowHeight(height: number): void {
     const next = clampRowHeight(height)
     if (this.browserRowHeight === next) return
     this.browserRowHeight = next
-    setSetting(BROWSER_ROW_HEIGHT_KEY, String(next))
+    BROWSER_ROW_HEIGHT.set(next)
   }
 
   setHardwareGreen(id: string): void {
     if (!playerById(id)) return
     this.hardwareGreen = id
-    setSetting('hardwareGreen', id)
+    HARDWARE_GREEN.set(id)
   }
 
   /** Red, then yellow, then green. Reads the probe cache so a finished header check can re-sort. */

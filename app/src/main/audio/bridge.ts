@@ -1,7 +1,7 @@
 import { BrowserWindow, ipcMain } from 'electron'
 import type { AudioStatus, DeckCommand, DeckEvent, DeckTick, Tick, WaveAnalysis } from '../../preload/audio'
 import type { Library } from '../library'
-import { ENGINE_DECKS as DECKS, savedOutputDevice } from '../../shared/engine'
+import { ENGINE_DECKS as DECKS, OUTPUT_DEVICE_SETTING, parseOutputDevice } from '../../shared/engine'
 import { settings } from '../settings'
 import { loadNative, type NativeEngine, type NativeModule } from './native'
 
@@ -73,7 +73,7 @@ export class AudioBridge {
     try {
       this.engine = new this.native.AudioEngine(
         DECKS,
-        savedOutputDevice((key) => settings.get(key))?.id ?? null,
+        parseOutputDevice(settings.get(OUTPUT_DEVICE_SETTING))?.id ?? null,
         (event) => this.broadcast('deck:event', event as DeckEvent)
       )
       this.engine.setVolume(this.volume)

@@ -40,7 +40,7 @@ export interface Api {
   onAutoCue(listener: (progress: AutoCueProgress) => void): () => void
   loadPersisted(file: PersistedFile): PersistedSnapshot
   writePersisted(file: PersistedFile, key: string, value: string): void
-  replacePersisted(file: PersistedFile, values: Record<string, string>): void
+  replacePersisted(file: PersistedFile, values: Record<string, unknown>): void
   /** Clears every preference and all app state, and quits the app. */
   resetSettings(): void
   readSettingsFile(): Promise<{ path: string; text: string }>

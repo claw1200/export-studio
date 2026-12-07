@@ -11,7 +11,7 @@ import {
   type LayerModifier,
   withoutModifier
 } from './keymap'
-import { getSetting, setSetting } from './settings'
+import { defineSetting } from './settings'
 
 export type ActionHandler = (() => void) | { down: () => void; up: () => void }
 
@@ -24,28 +24,25 @@ export type KeyLayer = 'plain' | 'modified'
 
 type Overrides = Partial<Record<ActionId, string[]>>
 
-const STORAGE_KEY = 'keybinds'
-const LAYER_MODIFIER_KEY = 'layerModifier'
 const TEXT_INPUTS = new Set(['text', 'search', 'email', 'password', 'url', 'number'])
 
-function storedOverrides(): Overrides {
-  try {
-    const parsed = JSON.parse(getSetting(STORAGE_KEY) ?? '{}')
-    const overrides: Overrides = {}
-    for (const id of ACTION_IDS) {
-      const chords = parsed?.[id]
-      if (Array.isArray(chords)) overrides[id] = chords.filter((c): c is string => typeof c === 'string')
-    }
-    return overrides
-  } catch {
-    return {}
+function parseOverrides(raw: unknown): Overrides | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const stored = raw as Record<string, unknown>
+  const overrides: Overrides = {}
+  for (const id of ACTION_IDS) {
+    const chords = stored[id]
+    if (Array.isArray(chords)) overrides[id] = chords.filter((c): c is string => typeof c === 'string')
   }
+  return overrides
 }
 
-function storedLayerModifier(): LayerModifier {
-  const stored = getSetting(LAYER_MODIFIER_KEY)
-  return isLayerModifier(stored) ? stored : DEFAULT_LAYER_MODIFIER
-}
+const OVERRIDES = defineSetting<Overrides>('keybinds', { tab: 'keyboard', parse: parseOverrides, default: {} })
+const LAYER_MODIFIER = defineSetting<LayerModifier>('layerModifier', {
+  tab: 'keyboard',
+  parse: (raw) => (isLayerModifier(raw) ? raw : undefined),
+  default: DEFAULT_LAYER_MODIFIER
+})
 
 function sameChords(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((c) => b.includes(c))
@@ -68,8 +65,8 @@ function firesIn(spec: ActionSpec, chord: string, target: EventTarget | null): b
 }
 
 export class Keybinds {
-  overrides = $state<Overrides>(storedOverrides())
-  layerModifier = $state<LayerModifier>(storedLayerModifier())
+  overrides = $state<Overrides>(structuredClone(OVERRIDES.value))
+  layerModifier = $state<LayerModifier>(LAYER_MODIFIER.value)
   readonly bindings: Record<ActionId, readonly string[]> = $derived({ ...DEFAULT_BINDINGS, ...this.overrides })
   private readonly actionByChord = $derived.by(() => {
     const map = new Map<string, ActionId>()
@@ -120,7 +117,7 @@ export class Keybinds {
   setLayerModifier(modifier: LayerModifier): void {
     this.releaseAll()
     this.layerModifier = modifier
-    setSetting(LAYER_MODIFIER_KEY, modifier)
+    LAYER_MODIFIER.set(modifier)
   }
 
   /** Returns the action the chord was taken from, if any. */
@@ -176,7 +173,7 @@ export class Keybinds {
   }
 
   private save(): void {
-    setSetting(STORAGE_KEY, JSON.stringify($state.snapshot(this.overrides)))
+    OVERRIDES.set($state.snapshot(this.overrides))
   }
 
   keydown = (e: KeyboardEvent): void => {

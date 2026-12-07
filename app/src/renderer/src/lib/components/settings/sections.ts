@@ -1,4 +1,5 @@
 import type { Component } from 'svelte'
+import type { SettingsTab } from '$lib/settings'
 import {
   AudioWaveform,
   Blend,
@@ -24,18 +25,7 @@ import KeyboardSettings from './KeyboardSettings.svelte'
 import MixSettings from './MixSettings.svelte'
 import ThemeSettings from './ThemeSettings.svelte'
 
-export type SettingsSection =
-  | 'general'
-  | 'display'
-  | 'theme'
-  | 'mix'
-  | 'analysis'
-  | 'convert'
-  | 'database'
-  | 'keyboard'
-  | 'developer'
-  | 'configFile'
-  | 'about'
+export type SettingsSection = SettingsTab | 'configFile' | 'about'
 
 export type SectionInfo = {
   id: SettingsSection

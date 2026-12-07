@@ -1,4 +1,4 @@
-import { getSetting, setSetting } from '../settings'
+import { defineSetting } from '../settings'
 
 export const BAND_NAMES_LOW_TO_HIGH = ['Low', 'Mid', 'High'] as const
 
@@ -27,7 +27,6 @@ export const DEFAULT_BAND_STYLE: Readonly<BandStyleValues> = {
   blend: 'hard-light'
 }
 
-const KEY = 'waveformBandStyle'
 const HEX = /^#[0-9a-f]{6}$/
 
 export function isBandList<T>(value: unknown, valid: (item: unknown) => item is T): value is T[] {
@@ -42,13 +41,9 @@ export const isHex = (value: unknown): value is string => typeof value === 'stri
 const isOpacity = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1
 const isBlend = (value: unknown): value is GlobalCompositeOperation => BLEND_MODES.some((mode) => mode.id === value)
 
-function stored(): BandStyleValues {
-  let saved: Partial<BandStyleValues> = {}
-  try {
-    saved = JSON.parse(getSetting(KEY) ?? '{}')
-  } catch {
-    saved = {}
-  }
+function parseBandStyle(raw: unknown): BandStyleValues | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const saved = raw as Partial<BandStyleValues>
   return {
     colors: isBandList(saved.colors, isHex) ? saved.colors : [...DEFAULT_BAND_STYLE.colors],
     layeredOpacities: isBandList(saved.layeredOpacities, isOpacity)
@@ -58,9 +53,15 @@ function stored(): BandStyleValues {
   }
 }
 
+const BAND_STYLE = defineSetting<BandStyleValues>('waveformBandStyle', {
+  tab: 'theme',
+  parse: parseBandStyle,
+  default: DEFAULT_BAND_STYLE
+})
+
 /** How the 3-band waveforms are coloured and layered, kept between sessions. */
 class BandStyle {
-  private values = $state(stored())
+  private values = $state(structuredClone(BAND_STYLE.value))
 
   get colors(): readonly string[] {
     return this.values.colors
@@ -116,7 +117,7 @@ class BandStyle {
   }
 
   private save(): void {
-    setSetting(KEY, JSON.stringify(this.values))
+    BAND_STYLE.set($state.snapshot(this.values))
   }
 }
 

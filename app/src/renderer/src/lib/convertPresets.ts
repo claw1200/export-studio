@@ -1,7 +1,5 @@
 import type { ConvertFormat, ConvertPreset, Track } from './types'
 
-export const CONVERT_PRESETS_KEY = 'convertPresets'
-
 export const FORMAT_NAMES: Record<ConvertFormat, string> = {
   wav: 'WAV',
   aiff: 'AIFF',
@@ -53,25 +51,23 @@ function valid(raw: unknown): ConvertPreset | null {
   return { format: f, bitrate: bitrate as number }
 }
 
-export function parsePresets(raw: string | null): ConvertPreset[] {
-  if (raw == null) return DEFAULT_PRESETS
-  try {
-    const list = JSON.parse(raw)
-    if (!Array.isArray(list)) return DEFAULT_PRESETS
-    const seen = new Set<string>()
-    return list
-      .map(valid)
-      .filter((p): p is ConvertPreset => !!p)
-      .filter((p) => !seen.has(presetKey(p)) && !!seen.add(presetKey(p)))
-  } catch {
-    return DEFAULT_PRESETS
-  }
+/** The valid presets, each once; undefined when `raw` is not a list. */
+export function parsePresets(raw: unknown): ConvertPreset[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const seen = new Set<string>()
+  return raw
+    .map(valid)
+    .filter((p): p is ConvertPreset => !!p)
+    .filter((p) => !seen.has(presetKey(p)) && !!seen.add(presetKey(p)))
 }
 
 /** Whether a track is already stored in `preset`'s format with matching quality. */
 export function matchesPreset(track: Track, preset: ConvertPreset): boolean {
   const type = track.fileType.toUpperCase()
-  if (type !== FORMAT_NAMES[preset.format] && !(type === 'M4A' && (preset.format === 'aac' || preset.format === 'alac')))
+  if (
+    type !== FORMAT_NAMES[preset.format] &&
+    !(type === 'M4A' && (preset.format === 'aac' || preset.format === 'alac'))
+  )
     return false
   if (isLossless(preset.format)) return track.bitDepth === preset.bitDepth && track.sampleRate === preset.sampleRate
   return Math.round(track.bitrate) === preset.bitrate

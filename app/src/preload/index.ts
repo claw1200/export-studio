@@ -104,7 +104,7 @@ const api = {
     ipcRenderer.send('persisted:set', file, key, value)
   },
 
-  replacePersisted(file: PersistedFile, values: Record<string, string>): void {
+  replacePersisted(file: PersistedFile, values: Record<string, unknown>): void {
     ipcRenderer.send('persisted:replace', file, values)
   },
 

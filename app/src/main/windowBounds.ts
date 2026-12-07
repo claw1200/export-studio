@@ -24,7 +24,7 @@ function overlapsAnyDisplay(bounds: Rectangle): boolean {
 
 function loadSavedBounds(): SavedBounds | null {
   const raw = appState.get(STATE_KEY)
-  if (!raw) return null
+  if (typeof raw !== 'string') return null
   try {
     const parsed: unknown = JSON.parse(raw)
     if (!isRectangle(parsed)) return null

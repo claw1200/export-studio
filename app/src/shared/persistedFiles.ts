@@ -1,7 +1,7 @@
 export type PersistedFile = 'settings' | 'state'
 
 /** `exists` is false until the file has been written. */
-export type PersistedSnapshot = { exists: boolean; values: Record<string, string> }
+export type PersistedSnapshot = { exists: boolean; values: Record<string, unknown> }
 
 /** What the app was last doing, rather than a preference, so they live in state.json and not settings.json. */
 const APP_STATE_KEYS: ReadonlySet<string> = new Set([

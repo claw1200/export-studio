@@ -1,5 +1,5 @@
 import type { SwapRange } from '../crossfade'
-import { getSetting, setSetting } from '../settings'
+import { defineSetting, flag, oneOf, type Setting } from '../settings'
 import type { KeyMatch } from './harmonic'
 
 export type CurveId = 'smooth' | 'normal' | 'sharp'
@@ -43,19 +43,24 @@ export const DEFAULT_SWAP_TIMING_ID: SwapTimingId = 'centre'
 export const DEFAULT_KEY_HIGHLIGHT_ID: KeyHighlightId = 'adjacent'
 export const DEFAULT_AUTO_MASTER = true
 
-function stored<T extends string>(key: string, ids: { id: T }[], fallback: T): T {
-  const raw = getSetting(key)
-  return ids.find((o) => o.id === raw)?.id ?? fallback
+function choiceSetting<T extends string>(key: string, options: { id: T }[], fallback: T): Setting<T> {
+  return defineSetting(key, { tab: 'mix', parse: oneOf(options.map((o) => o.id)), default: fallback })
 }
+
+const MIXER_LAYOUT = choiceSetting('mix.mixerLayout', MIXER_LAYOUTS, DEFAULT_MIXER_LAYOUT_ID)
+const CURVE = choiceSetting('mix.curve', CURVES, DEFAULT_CURVE_ID)
+const SWAP_TIMING = choiceSetting('mix.swapTiming', SWAP_TIMINGS, DEFAULT_SWAP_TIMING_ID)
+const KEY_HIGHLIGHT = choiceSetting('mix.keyHighlight', KEY_HIGHLIGHTS, DEFAULT_KEY_HIGHLIGHT_ID)
+const AUTO_MASTER = defineSetting('mix.autoMaster', { tab: 'mix', parse: flag, default: DEFAULT_AUTO_MASTER })
 
 /** How mix mode's mixer, crossfader, bass swap, master deck and key highlighting behave, kept between sessions. */
 export class MixPrefs {
-  mixerLayoutId = $state<MixerLayoutId>(stored('mix.mixerLayout', MIXER_LAYOUTS, DEFAULT_MIXER_LAYOUT_ID))
-  curveId = $state<CurveId>(stored('mix.curve', CURVES, DEFAULT_CURVE_ID))
-  swapTimingId = $state<SwapTimingId>(stored('mix.swapTiming', SWAP_TIMINGS, DEFAULT_SWAP_TIMING_ID))
+  mixerLayoutId = $state<MixerLayoutId>(MIXER_LAYOUT.value)
+  curveId = $state<CurveId>(CURVE.value)
+  swapTimingId = $state<SwapTimingId>(SWAP_TIMING.value)
   /** The deck that alone has sound becomes the master. See `Mixer.makeSoleAudibleDeckMaster`. */
-  autoMaster = $state((getSetting('mix.autoMaster') ?? String(DEFAULT_AUTO_MASTER)) !== 'false')
-  keyHighlightId = $state<KeyHighlightId>(stored('mix.keyHighlight', KEY_HIGHLIGHTS, DEFAULT_KEY_HIGHLIGHT_ID))
+  autoMaster = $state(AUTO_MASTER.value)
+  keyHighlightId = $state<KeyHighlightId>(KEY_HIGHLIGHT.value)
 
   get hasEqKnobs(): boolean {
     return this.mixerLayoutId === 'eq'
@@ -76,26 +81,26 @@ export class MixPrefs {
 
   setMixerLayout(id: MixerLayoutId): void {
     this.mixerLayoutId = id
-    setSetting('mix.mixerLayout', id)
+    MIXER_LAYOUT.set(id)
   }
 
   setCurve(id: CurveId): void {
     this.curveId = id
-    setSetting('mix.curve', id)
+    CURVE.set(id)
   }
 
   setSwapTiming(id: SwapTimingId): void {
     this.swapTimingId = id
-    setSetting('mix.swapTiming', id)
+    SWAP_TIMING.set(id)
   }
 
   setKeyHighlight(id: KeyHighlightId): void {
     this.keyHighlightId = id
-    setSetting('mix.keyHighlight', id)
+    KEY_HIGHLIGHT.set(id)
   }
 
   setAutoMaster(on: boolean): void {
     this.autoMaster = on
-    setSetting('mix.autoMaster', String(on))
+    AUTO_MASTER.set(on)
   }
 }

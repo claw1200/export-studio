@@ -1,13 +1,13 @@
-import { storedFlag, storeFlag } from './deck/stored'
+import { defineSetting, flag } from './settings'
 
-const KEY = 'devOptions'
+const ENABLED = defineSetting('devOptions', { tab: 'developer', parse: flag, default: false })
 
 class DevOptions {
-  enabled = $state(storedFlag(KEY))
+  enabled = $state(ENABLED.value)
 
   setEnabled(on: boolean): void {
     this.enabled = on
-    storeFlag(KEY, on)
+    ENABLED.set(on)
   }
 }
 

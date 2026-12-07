@@ -1,6 +1,5 @@
-import { setSetting } from '../settings'
+import { defineSetting, flag, oneOf } from '../settings'
 import { WaveformPrefs } from './display.svelte'
-import { storedChoice, storedFlag, storeFlag } from './stored'
 
 export type CuePlacement = 'playhead' | 'cuePoint'
 export type TempoReadout = 'absolute' | 'relative'
@@ -12,44 +11,60 @@ export const DEFAULT_DECK_PREFS = {
   tempoReadout: 'absolute' as TempoReadout
 }
 
+const QUANTISE = defineSetting('quantise', { tab: 'general', parse: flag, default: DEFAULT_DECK_PREFS.quantise })
+const LOAD_AT_FIRST_CUE = defineSetting('loadAtFirstCue', {
+  tab: 'general',
+  parse: flag,
+  default: DEFAULT_DECK_PREFS.loadAtFirstCue
+})
+const CUE_PLACEMENT = defineSetting<CuePlacement>('cuePlacement', {
+  tab: 'general',
+  parse: oneOf(['playhead', 'cuePoint']),
+  default: DEFAULT_DECK_PREFS.cuePlacement
+})
+const TEMPO_READOUT = defineSetting<TempoReadout>('tempoReadout', {
+  tab: 'general',
+  parse: oneOf(['absolute', 'relative']),
+  default: DEFAULT_DECK_PREFS.tempoReadout
+})
+const SNAP_PLAYHEAD = defineSetting('snapPlayhead', { tab: 'developer', parse: flag, default: false })
+const UNLIMITED_MEMORY_CUES = defineSetting('unlimitedMemoryCues', { tab: 'developer', parse: flag, default: false })
+const SHOW_PHRASES = defineSetting('showPhrases', { tab: 'developer', parse: flag, default: false })
+
 /** Deck preferences that hold for every deck at once, kept between sessions. */
 export class DeckPrefs {
-  quantise = $state(storedFlag('quantise', DEFAULT_DECK_PREFS.quantise))
-  loadAtFirstCue = $state(storedFlag('loadAtFirstCue', DEFAULT_DECK_PREFS.loadAtFirstCue))
-  cuePlacement = $state(
-    storedChoice<CuePlacement>('cuePlacement', ['playhead', 'cuePoint'], DEFAULT_DECK_PREFS.cuePlacement)
-  )
-  snapPlayhead = $state(storedFlag('snapPlayhead'))
-  unlimitedMemoryCues = $state(storedFlag('unlimitedMemoryCues'))
-  showPhrases = $state(storedFlag('showPhrases'))
-  tempoReadout = $state(
-    storedChoice<TempoReadout>('tempoReadout', ['absolute', 'relative'], DEFAULT_DECK_PREFS.tempoReadout)
-  )
+  quantise = $state(QUANTISE.value)
+  loadAtFirstCue = $state(LOAD_AT_FIRST_CUE.value)
+  cuePlacement = $state(CUE_PLACEMENT.value)
+  snapPlayhead = $state(SNAP_PLAYHEAD.value)
+  unlimitedMemoryCues = $state(UNLIMITED_MEMORY_CUES.value)
+  showPhrases = $state(SHOW_PHRASES.value)
+  tempoReadout = $state(TEMPO_READOUT.value)
   readonly waveform = new WaveformPrefs()
 
   setQuantise(on: boolean): void {
     this.quantise = on
-    storeFlag('quantise', on)
+    QUANTISE.set(on)
   }
 
   setLoadAtFirstCue(on: boolean): void {
     this.loadAtFirstCue = on
-    storeFlag('loadAtFirstCue', on)
+    LOAD_AT_FIRST_CUE.set(on)
   }
 
   setSnapPlayhead(on: boolean): void {
     this.snapPlayhead = on
-    storeFlag('snapPlayhead', on)
+    SNAP_PLAYHEAD.set(on)
   }
 
   setUnlimitedMemoryCues(on: boolean): void {
     this.unlimitedMemoryCues = on
-    storeFlag('unlimitedMemoryCues', on)
+    UNLIMITED_MEMORY_CUES.set(on)
   }
 
   setShowPhrases(on: boolean): void {
     this.showPhrases = on
-    storeFlag('showPhrases', on)
+    SHOW_PHRASES.set(on)
   }
 
   get developerOptionsAreDefault(): boolean {
@@ -65,11 +80,11 @@ export class DeckPrefs {
 
   setCuePlacement(placement: CuePlacement): void {
     this.cuePlacement = placement
-    setSetting('cuePlacement', placement)
+    CUE_PLACEMENT.set(placement)
   }
 
   setTempoReadout(readout: TempoReadout): void {
     this.tempoReadout = readout
-    setSetting('tempoReadout', readout)
+    TEMPO_READOUT.set(readout)
   }
 }

@@ -1,9 +1,8 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { type PersistedFile, splitOutAppState } from '../shared/persistedFiles'
-import { inSettingsFileOrder } from '../shared/settingsFileOrder'
 import { bagFrom, isPlainObject, JsonFile } from './jsonFile'
 
-export const settings = new JsonFile('settings.json', inSettingsFileOrder)
+export const settings = new JsonFile('settings.json')
 export const appState = new JsonFile('state.json')
 
 const FILES: Record<PersistedFile, JsonFile> = { settings, state: appState }
@@ -29,10 +28,7 @@ function settingsTextProblem(text: string): string | null {
     return (err as Error).message
   }
   if (!isPlainObject(raw)) return 'The file must hold a single JSON object.'
-  for (const [key, value] of Object.entries(raw)) {
-    if (!key) return 'Setting names cannot be empty.'
-    if (typeof value !== 'string') return `"${key}" must be a string. Nested values are stored as quoted JSON.`
-  }
+  if (Object.keys(raw).some((key) => !key)) return 'Setting names cannot be empty.'
   return null
 }
 
@@ -46,7 +42,7 @@ export function registerSettings({ beforeWindowReload }: { beforeWindowReload: (
     event.returnValue = { exists: file?.existed ?? false, values: file?.all() ?? {} }
   })
   ipcMain.on('persisted:set', (_event, name: unknown, key: unknown, value: unknown) => {
-    if (typeof key !== 'string' || !key || typeof value !== 'string') return
+    if (typeof key !== 'string' || !key) return
     persistedFile(name)?.set(key, value)
   })
   ipcMain.on('persisted:replace', (_event, name: unknown, next: unknown) =>
@@ -55,6 +51,7 @@ export function registerSettings({ beforeWindowReload }: { beforeWindowReload: (
   // Every store reads its preferences once at startup, so the defaults only take hold on the next launch.
   ipcMain.on('settings:reset', () => {
     for (const file of Object.values(FILES)) file.replaceAll(Object.create(null))
+    flushSettings()
     for (const win of BrowserWindow.getAllWindows()) win.hide()
     app.quit()
   })
@@ -64,6 +61,7 @@ export function registerSettings({ beforeWindowReload }: { beforeWindowReload: (
     const problem = settingsTextProblem(text)
     if (problem) return problem
     settings.replaceAll(bagFrom(JSON.parse(text)))
+    settings.flush()
     beforeWindowReload()
     for (const win of BrowserWindow.getAllWindows()) win.webContents.reload()
     return null

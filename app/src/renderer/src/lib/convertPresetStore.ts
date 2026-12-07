@@ -1,11 +1,13 @@
-import { CONVERT_PRESETS_KEY, parsePresets } from './convertPresets'
-import { getSetting, setSetting } from './settings'
+import { DEFAULT_PRESETS, parsePresets } from './convertPresets'
+import { defineSetting } from './settings'
 import type { ConvertPreset } from './types'
 
+const PRESETS = defineSetting('convertPresets', { tab: 'convert', parse: parsePresets, default: DEFAULT_PRESETS })
+
 export function loadPresets(): ConvertPreset[] {
-  return parsePresets(getSetting(CONVERT_PRESETS_KEY))
+  return PRESETS.value
 }
 
 export function savePresets(presets: ConvertPreset[]): void {
-  setSetting(CONVERT_PRESETS_KEY, JSON.stringify(presets))
+  PRESETS.set(presets)
 }
