@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getApp } from '$lib/context'
   import type { TrackActions } from '$lib/modes/types'
-  import { getSetting, setSetting } from '$lib/settings'
+  import { getState, setState } from '$lib/settings'
   import type { Track } from '$lib/types'
   import Sidebar from './Sidebar.svelte'
   import TrackTable from './TrackTable.svelte'
@@ -46,7 +46,7 @@
   }
 
   function readWidth(panel: Panel): number {
-    const n = Number(getSetting(widthKey(panel)))
+    const n = Number(getState(widthKey(panel)))
     return Number.isFinite(n) ? clampWidth(panel, n) : PANELS[panel].fallback
   }
 
@@ -84,12 +84,12 @@
     const drag = panelDrag
     if (!drag) return
     panelDrag = null
-    setSetting(widthKey(drag.side), String(widthOf(drag.side)))
+    setState(widthKey(drag.side), String(widthOf(drag.side)))
   }
 
   function resetPanel(side: Panel): void {
     setWidth(side, PANELS[side].fallback)
-    setSetting(widthKey(side), String(widthOf(side)))
+    setState(widthKey(side), String(widthOf(side)))
   }
 
   let table = $state<ReturnType<typeof TrackTable>>()

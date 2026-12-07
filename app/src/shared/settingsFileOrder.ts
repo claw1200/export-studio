@@ -35,30 +35,7 @@ const KEYS_BY_SETTINGS_TAB = {
   ]
 } as const
 
-const APP_STATE_KEYS = [
-  'mode',
-  'waveformMode',
-  'waveformZoom',
-  'volume',
-  'muted',
-  'masterTempo',
-  'gridLink',
-  'crossfader',
-  'swapBass',
-  'inspectorOpen',
-  'sidebarWidth',
-  'inspectorWidth',
-  'mix.sidebarWidth',
-  'mix.inspectorWidth',
-  'browserColumns',
-  'cuePalette',
-  'views',
-  'viewsSeeded',
-  'viewsIntroduced',
-  'window.bounds'
-] as const
-
-const FILE_ORDER: readonly string[] = [...Object.values(KEYS_BY_SETTINGS_TAB).flat(), ...APP_STATE_KEYS]
+const FILE_ORDER: readonly string[] = Object.values(KEYS_BY_SETTINGS_TAB).flat()
 
 export function inSettingsFileOrder<T>(settings: Record<string, T>): Record<string, T> {
   const listed = FILE_ORDER.filter((key) => key in settings)

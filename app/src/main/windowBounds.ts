@@ -1,7 +1,7 @@
 import { screen, type BrowserWindow, type Rectangle } from 'electron'
-import { readSetting, writeSetting } from './settings'
+import { appState } from './settings'
 
-const SETTING_KEY = 'window.bounds'
+const STATE_KEY = 'window.bounds'
 
 type SavedBounds = Rectangle & { maximized: boolean }
 
@@ -23,7 +23,7 @@ function overlapsAnyDisplay(bounds: Rectangle): boolean {
 }
 
 function loadSavedBounds(): SavedBounds | null {
-  const raw = readSetting(SETTING_KEY)
+  const raw = appState.get(STATE_KEY)
   if (!raw) return null
   try {
     const parsed: unknown = JSON.parse(raw)
@@ -46,6 +46,6 @@ export function restoredWindowBounds(): { bounds: Partial<Rectangle>; maximized:
 export function rememberWindowBounds(win: BrowserWindow): void {
   win.on('close', () => {
     const saved: SavedBounds = { ...win.getNormalBounds(), maximized: win.isMaximized() }
-    writeSetting(SETTING_KEY, JSON.stringify(saved))
+    appState.set(STATE_KEY, JSON.stringify(saved))
   })
 }

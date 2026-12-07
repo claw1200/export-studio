@@ -1,6 +1,6 @@
 import { saveOutputDevice, savedOutputDevice, type OutputDevice } from '../../../../shared/engine'
-import { getSetting, setSetting } from '../settings'
-import { clampUnit, storedChoice, storedFlag, storedVolume, storeFlag } from './stored'
+import { getSetting, setSetting, setState } from '../settings'
+import { clampUnit, stateFlag, storedChoice, storedVolume, storeStateFlag } from './stored'
 
 export const NORMALISATIONS = ['off', '0', '-3', '-6'] as const
 /** `off`, or the peak level in dBFS every track is brought to. */
@@ -10,7 +10,7 @@ export const DEFAULT_NORMALISATION: Normalisation = '-3'
 /** The output device, master level, mute and track normalisation, kept between sessions. One for the whole engine, whatever the decks. */
 export class Output {
   volume = $state(storedVolume())
-  muted = $state(storedFlag('muted'))
+  muted = $state(stateFlag('muted'))
   normalisation = $state(storedChoice('normalisation', NORMALISATIONS, DEFAULT_NORMALISATION))
   /** Null is the system default. */
   device = $state<OutputDevice | null>(savedOutputDevice(getSetting))
@@ -44,8 +44,8 @@ export class Output {
       this.muted = false
     }
     this.apply(this.muted ? 0 : v)
-    setSetting('volume', String(v))
-    storeFlag('muted', this.muted)
+    setState('volume', String(v))
+    storeStateFlag('muted', this.muted)
   }
 
   toggleMute(): void {
@@ -56,7 +56,7 @@ export class Output {
     }
     this.muted = true
     this.apply(0)
-    storeFlag('muted', true)
+    storeStateFlag('muted', true)
   }
 
   private apply(gain: number): void {

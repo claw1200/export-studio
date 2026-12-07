@@ -1,5 +1,5 @@
 import { Listeners } from '../listeners'
-import { getSetting, setSetting } from '../settings'
+import { getState, setSetting, setState } from '../settings'
 import type { Waveform, WaveformMode } from '../waveform/data'
 import type { WidthFraction } from '../waveform/frame'
 import { gradientColors, pendingColors } from '../waveform/gradientColors'
@@ -51,7 +51,7 @@ function snapToStep(value: number, min: number, max: number, step: number): numb
 
 /** How every deck's waveforms are drawn, kept between sessions. */
 export class WaveformPrefs {
-  mode = $state<WaveformMode>((getSetting('waveformMode') as WaveformMode) || '3band')
+  mode = $state<WaveformMode>((getState('waveformMode') as WaveformMode) || '3band')
   qualities = $state<Record<WaveformMode, Percent>>({ rgb: storedQuality('rgb'), '3band': storedQuality('3band') })
   fallBlocksPerQuality = $state(
     storedNumber('fallBlocksPerQuality', DEFAULT_FALL_BLOCKS_PER_QUALITY, 0, MAX_FALL_BLOCKS_PER_QUALITY)
@@ -61,7 +61,7 @@ export class WaveformPrefs {
     detail: storedHeightScale('detail'),
     overview: storedHeightScale('overview')
   })
-  zoom = $state(Number(getSetting('waveformZoom')) || 1)
+  zoom = $state(Number(getState('waveformZoom')) || 1)
   playheadPlacement = $state(
     storedChoice<PlayheadPlacement>('playheadPlacement', ['centre', 'leftThird'], DEFAULT_PLAYHEAD_PLACEMENT)
   )
@@ -106,7 +106,7 @@ export class WaveformPrefs {
   setMode(mode: WaveformMode): void {
     if (this.mode === mode) return
     this.mode = mode
-    setSetting('waveformMode', mode)
+    setState('waveformMode', mode)
     this.emit({ kind: 'mode' })
   }
 
@@ -160,7 +160,7 @@ export class WaveformPrefs {
 
   setZoom(zoom: number): void {
     this.zoom = Math.max(0.25, Math.min(64, zoom))
-    setSetting('waveformZoom', String(this.zoom))
+    setState('waveformZoom', String(this.zoom))
   }
 
   private emit(change: WaveformChange): void {

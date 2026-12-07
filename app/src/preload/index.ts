@@ -3,6 +3,7 @@ import type { AudioApi, DeckEvent, Tick } from './audio'
 import type { AnalysisJob, AnalysisProgress, MenuCommand, SectionStart } from './analysis'
 import type { AutoCueProgress, AutoCueRequest, CueSort } from './autoCue'
 import type { EngineCallArgs } from './engine'
+import type { PersistedFile, PersistedSnapshot } from '../shared/persistedFiles'
 import type { Update } from '../shared/updates'
 import type { ZipProgress, ZipResult, ZipSource } from '../shared/zip'
 
@@ -95,16 +96,16 @@ const api = {
     return subscribe<AutoCueProgress>('autoCue:progress', listener)
   },
 
-  loadSettings(): { exists: boolean; values: Record<string, string> } {
-    return ipcRenderer.sendSync('settings:load')
+  loadPersisted(file: PersistedFile): PersistedSnapshot {
+    return ipcRenderer.sendSync('persisted:load', file)
   },
 
-  writeSetting(key: string, value: string): void {
-    ipcRenderer.send('settings:set', key, value)
+  writePersisted(file: PersistedFile, key: string, value: string): void {
+    ipcRenderer.send('persisted:set', file, key, value)
   },
 
-  replaceSettings(values: Record<string, string>): void {
-    ipcRenderer.send('settings:replace', values)
+  replacePersisted(file: PersistedFile, values: Record<string, string>): void {
+    ipcRenderer.send('persisted:replace', file, values)
   },
 
   resetSettings(): void {

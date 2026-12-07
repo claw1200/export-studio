@@ -1,10 +1,39 @@
-/** Preferences kept in the user-data directory so an update does not reset them. */
+import { type PersistedFile, splitOutAppState } from '../../../shared/persistedFiles'
 
-type Snapshot = { exists: boolean; values: Record<string, string> }
+class PersistedBag {
+  readonly existed: boolean
+  private readonly file: PersistedFile
+  private readonly values = new Map<string, string>()
 
-const store = new Map<string, string>()
+  constructor(file: PersistedFile) {
+    this.file = file
+    const snapshot = window.api.loadPersisted(file)
+    this.existed = snapshot.exists
+    for (const [key, value] of Object.entries(snapshot.values)) {
+      if (typeof value === 'string') this.values.set(key, value)
+    }
+  }
 
-function legacy(): Record<string, string> {
+  get(key: string): string | null {
+    return this.values.get(key) ?? null
+  }
+
+  set(key: string, value: string): void {
+    this.values.set(key, value)
+    window.api.writePersisted(this.file, key, value)
+  }
+
+  adopt(values: Record<string, string>): void {
+    for (const [key, value] of Object.entries(values)) this.values.set(key, value)
+    window.api.replacePersisted(this.file, Object.fromEntries(this.values))
+  }
+
+  clear(): void {
+    this.values.clear()
+  }
+}
+
+function legacyLocalStorage(): Record<string, string> {
   const values: Record<string, string> = {}
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -19,30 +48,36 @@ function legacy(): Record<string, string> {
   return values
 }
 
-function boot(): void {
-  if (typeof window === 'undefined' || typeof window.api?.loadSettings !== 'function') return
-  const snapshot: Snapshot = window.api.loadSettings()
-  const values = snapshot.exists ? snapshot.values : legacy()
-  for (const [key, value] of Object.entries(values)) {
-    if (typeof value === 'string') store.set(key, value)
-  }
-  // Missing file means this origin's localStorage has not been copied yet.
-  if (!snapshot.exists) window.api.replaceSettings(Object.fromEntries(store))
+const hasPersistence = typeof window !== 'undefined' && typeof window.api?.loadPersisted === 'function'
+const settings = hasPersistence ? new PersistedBag('settings') : null
+const appState = hasPersistence ? new PersistedBag('state') : null
+
+// Before settings.json existed, preferences lived in this origin's localStorage.
+if (settings && appState && !settings.existed) {
+  const legacy = splitOutAppState(legacyLocalStorage())
+  settings.adopt(legacy.settings)
+  appState.adopt(legacy.state)
 }
 
-boot()
-
 export function getSetting(key: string): string | null {
-  return store.get(key) ?? null
+  return settings?.get(key) ?? null
 }
 
 export function setSetting(key: string, value: string): void {
-  store.set(key, value)
-  window.api.writeSetting(key, value)
+  settings?.set(key, value)
 }
 
-/** Clears every preference and quits, so the next launch starts on the defaults. */
+export function getState(key: string): string | null {
+  return appState?.get(key) ?? null
+}
+
+export function setState(key: string, value: string): void {
+  appState?.set(key, value)
+}
+
+/** Clears every preference and all app state and quits, so the next launch starts on the defaults. */
 export function resetSettings(): void {
-  store.clear()
+  settings?.clear()
+  appState?.clear()
   window.api.resetSettings()
 }

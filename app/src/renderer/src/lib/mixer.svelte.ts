@@ -24,7 +24,7 @@ import {
 } from './mix/eq'
 import type { MixPrefs } from './mix/prefs.svelte'
 import { Player } from './player.svelte'
-import { getSetting, setSetting } from './settings'
+import { getState, setState } from './settings'
 
 type BeatsForSync = { timesMs: number[]; bpms: number[] }
 
@@ -36,7 +36,7 @@ function beatsForSync(player: Player): BeatsForSync {
 }
 
 function storedCrossfader(): number {
-  const raw = getSetting('crossfader')
+  const raw = getState('crossfader')
   const n = raw == null ? NaN : Number(raw)
   return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : FADER_CENTRE
 }
@@ -45,7 +45,7 @@ export class Mixer {
   crossfader = $state(storedCrossfader())
   master: Player
   synced = $state(false)
-  swapBass = $state(getSetting('swapBass') === 'true')
+  swapBass = $state(getState('swapBass') === 'true')
   private bassShares = $state.raw<[a: number, b: number]>([1, 1])
   eqs = $state.raw<[a: DeckEq, b: DeckEq]>([FLAT_EQ, FLAT_EQ])
 
@@ -151,7 +151,7 @@ export class Mixer {
 
   setSwapBass(on: boolean): void {
     this.swapBass = on
-    setSetting('swapBass', String(on))
+    setState('swapBass', String(on))
     this.swap = startBassSwap(this.crossfader, this.prefs.swapRange)
     this.applyFader()
   }
@@ -162,7 +162,7 @@ export class Mixer {
   }
 
   saveCrossfader(): void {
-    setSetting('crossfader', String(this.crossfader))
+    setState('crossfader', String(this.crossfader))
   }
 
   play(): void {

@@ -7,9 +7,8 @@ register(new URL('./resolve-ts.mjs', import.meta.url).href)
 const { inSettingsFileOrder } = await import('../src/shared/settingsFileOrder.ts')
 
 describe('inSettingsFileOrder', () => {
-  it('puts settings tabs first, app state after, and unlisted keys last in A–Z order', () => {
+  it('puts keys in settings tab order, and unlisted keys last in A–Z order', () => {
     const shuffled = {
-      'window.bounds': '{}',
       zeta: '1',
       accentColor: '#fff',
       alpha: '2',
@@ -20,7 +19,6 @@ describe('inSettingsFileOrder', () => {
       'quantise',
       'accentColor',
       'mix.curve',
-      'window.bounds',
       'alpha',
       'zeta'
     ])
