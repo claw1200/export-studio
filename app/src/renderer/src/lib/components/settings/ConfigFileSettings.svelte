@@ -47,24 +47,21 @@
 
   {#if file}
     <div class="flex h-full flex-col gap-2">
-      <div class="flex items-center gap-3">
-        <div
-          class="flex shrink-0 rounded-md border border-line bg-bg p-0.5 text-[11px] font-semibold"
-          role="radiogroup"
-          aria-label="Shown file"
-        >
-          {#each VIEWS as v (v.id)}
-            <button
-              class={['rounded px-2 py-1', view === v.id ? 'bg-raised text-fg' : 'text-faint hover:text-muted']}
-              role="radio"
-              aria-checked={view === v.id}
-              onclick={() => (view = v.id)}
-            >
-              {v.label}
-            </button>
-          {/each}
-        </div>
-        <p class="min-w-0 truncate font-mono text-[11px] text-faint select-text" title={file.path}>{file.path}</p>
+      <div
+        class="flex shrink-0 self-start rounded-md border border-line bg-bg p-0.5 text-[11px] font-semibold"
+        role="radiogroup"
+        aria-label="Shown file"
+      >
+        {#each VIEWS as v (v.id)}
+          <button
+            class={['rounded px-2 py-1', view === v.id ? 'bg-raised text-fg' : 'text-faint hover:text-muted']}
+            role="radio"
+            aria-checked={view === v.id}
+            onclick={() => (view = v.id)}
+          >
+            {v.label}
+          </button>
+        {/each}
       </div>
       <div
         class={['min-h-0 flex-1 overflow-hidden rounded-md border border-line-soft', view !== 'yours' && 'hidden']}
@@ -78,13 +75,9 @@
         {#if problem}
           <p class="min-w-0 flex-1 text-danger" role="alert">{problem}</p>
         {:else if view === 'defaults'}
-          <p class="min-w-0 flex-1 text-faint">
-            Read only. Settings left out of your file use these values, including new defaults in later versions.
-          </p>
+          <p class="min-w-0 flex-1 text-faint">Read only default settings.</p>
         {:else}
-          <p class="min-w-0 flex-1 text-faint">
-            Lists only what you changed. Saving reloads the window so every setting picks up the change.
-          </p>
+          <p class="min-w-0 flex-1 text-faint">Setting overrides for this file.</p>
         {/if}
         {#if view === 'yours'}
           {@render toolButton('Reload from disk', RefreshCw, () => void reload())}
