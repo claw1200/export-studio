@@ -11,7 +11,7 @@ mod library;
 mod usb;
 mod usb_settings;
 
-use es_deck::{DeckEvent, DeckSnapshot, Engine, EventSink, OutputDevice};
+use es_deck::{Bands, DeckEvent, DeckSnapshot, Engine, EventSink, OutputDevice};
 use napi::bindgen_prelude::*;
 use napi::threadsafe_function::{ErrorStrategy, ThreadSafeCallContext, ThreadsafeFunction, ThreadsafeFunctionCallMode};
 use napi::{Env, JsFunction, Task};
@@ -88,6 +88,20 @@ fn event_js(event: DeckEvent) -> DeckEventJs {
 
 fn engine_error(e: es_deck::EngineError) -> Error {
     Error::new(Status::GenericFailure, e.to_string())
+}
+
+/// Each isolator band's level, linear: 0 kills it, 1 leaves it as it is, up to +6 dB.
+#[napi(object)]
+pub struct EqBandsJs {
+    pub low: f64,
+    pub mid: f64,
+    pub high: f64,
+}
+
+impl From<EqBandsJs> for Bands {
+    fn from(bands: EqBandsJs) -> Self {
+        Bands { low: bands.low as f32, mid: bands.mid as f32, high: bands.high as f32 }
+    }
 }
 
 #[napi(object)]
@@ -331,11 +345,11 @@ impl AudioEngine {
         }
     }
 
-    /// The deck's isolator low band, 0 to 1; null takes the isolator out of its path.
+    /// The deck's isolator bands; null takes the isolator out of its path.
     #[napi]
-    pub fn set_deck_low(&self, deck: u32, gain: Option<f64>) {
+    pub fn set_deck_eq(&self, deck: u32, bands: Option<EqBandsJs>) {
         if let Some(engine) = self.engine() {
-            engine.set_deck_low(deck_index(deck), gain.map(|g| g as f32));
+            engine.set_deck_eq(deck_index(deck), bands.map(Bands::from));
         }
     }
 

@@ -1,6 +1,7 @@
 mod common;
 
 use common::*;
+use es_deck::Bands;
 
 #[test]
 fn a_deck_gain_scales_only_that_deck() {
@@ -63,19 +64,19 @@ fn a_killed_low_takes_the_bass_out_of_only_that_deck() {
     rig.load_on(1, &dc("low-b", RATE * 3));
     rig.engine.set_deck_gain(0, 0.5);
     rig.engine.set_deck_gain(1, 0.5);
-    rig.engine.set_deck_low(0, Some(1.0));
+    rig.engine.set_deck_eq(0, Some(Bands::UNITY));
     rig.engine.play_together(&[0, 1]);
     let both = rig.pull(8192);
     let full = value(both[both.len() - 2]);
     assert!((full - 26_000).abs() < 100, "with the low up the isolator passes the bass: {full}");
 
-    rig.engine.set_deck_low(0, Some(0.0));
+    rig.engine.set_deck_eq(0, Some(Bands { low: 0.0, ..Bands::UNITY }));
     let killed = rig.pull(16_384);
     let left = value(killed[killed.len() - 2]);
     assert!((left * 2 - full).abs() < 200, "killing deck A's low leaves deck B's bass alone: {left} of {full}");
     assert!(largest_step(&killed) < 0.01, "the low glides out rather than stepping");
 
-    rig.engine.set_deck_low(0, None);
+    rig.engine.set_deck_eq(0, None);
     let back = rig.pull(16_384);
     assert_eq!(value(back[back.len() - 2]), full, "out of the path, the deck plays untouched");
 }

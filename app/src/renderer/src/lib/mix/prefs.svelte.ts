@@ -57,6 +57,10 @@ export class MixPrefs {
   autoMaster = $state((getSetting('mix.autoMaster') ?? String(DEFAULT_AUTO_MASTER)) !== 'false')
   keyHighlightId = $state<KeyHighlightId>(stored('mix.keyHighlight', KEY_HIGHLIGHTS, DEFAULT_KEY_HIGHLIGHT_ID))
 
+  get hasEqKnobs(): boolean {
+    return this.mixerLayoutId === 'eq'
+  }
+
   get curve(): number {
     return CURVES.find((c) => c.id === this.curveId)!.curve
   }

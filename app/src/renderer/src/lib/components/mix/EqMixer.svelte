@@ -4,7 +4,7 @@
   import type { Player } from '$lib/player.svelte'
   import Crossfader from './Crossfader.svelte'
   import EqKnob from './EqKnob.svelte'
-  import SwapBassButton from './SwapBassButton.svelte'
+  import AutoEqButton from './AutoEqButton.svelte'
 
   let { mixer }: { mixer: Mixer } = $props()
 </script>
@@ -27,5 +27,5 @@
     {@render knob(mixer.b, band.id, band.label)}
   {/each}
 </div>
-<SwapBassButton {mixer} />
+<AutoEqButton {mixer} />
 <Crossfader {mixer} />

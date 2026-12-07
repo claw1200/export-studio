@@ -13,7 +13,7 @@
   ]}
   aria-pressed={mixer.swapBass}
   title={mixer.swapBass
-    ? 'Auto swap bass on: the deck being faded away from gives up its low end as the other comes in. Click to turn it off.'
-    : 'Auto swap bass: cut the low end of the deck being faded away from as the other comes in'}
+    ? 'Auto EQ on: the deck being faded away from gives up its bass as the other comes in. Click to turn it off.'
+    : 'Auto EQ: swap the bass over as you fade, cutting the low end of the deck being faded away from'}
   onclick={() => mixer.setSwapBass(!mixer.swapBass)}>AUTO EQ</button
 >

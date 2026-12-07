@@ -5,6 +5,9 @@
  */
 export const ENGINE_DECKS = 4
 
+/** Each isolator band's level, linear: 0 kills it, 1 leaves it as it is, up to +6 dB. */
+export type BandGains = { low: number; mid: number; high: number }
+
 /** An output the engine can play through. `id` finds it again; `name` labels it even when it is unplugged. */
 export type OutputDevice = { id: string; name: string }
 

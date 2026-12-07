@@ -70,7 +70,7 @@
     />
     <SettingChoice
       label="Bass swap"
-      description="When Swap bass is on, how soon the incoming deck takes the bass during a fade."
+      description="When Auto EQ is on, how soon the incoming deck takes the bass during a fade."
       options={SWAP_TIMINGS}
       current={mixPrefs.swapTimingId}
       onpick={(id) => mixPrefs.setSwapTiming(id)}

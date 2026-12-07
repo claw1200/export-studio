@@ -30,6 +30,7 @@ use std::time::{Duration, Instant};
 pub use block::{BLOCK_FRAMES, RING_BLOCKS, RING_CAPACITY};
 pub use clock::DeckSnapshot;
 pub use fade::FADE_FRAMES;
+pub use isolator::{Bands, MAX_BAND_GAIN};
 pub use normalise::Decibels;
 pub use sink::{connected_outputs, ConnectedOutput, CpalSink, NullSink, OutputDevice, Render, Sink};
 pub use tempo::{MAX_TEMPO, MIN_TEMPO};
@@ -86,16 +87,12 @@ pub struct Engine {
     master: Arc<AtomicU32>,
     /// Each deck's own level, linear, applied before the master: a channel fader or crossfader.
     gains: Vec<Arc<AtomicU32>>,
-    /// Each deck's isolator low level, linear, 0 to 1, as f32 bits. Negative is out of the path.
-    lows: Vec<Arc<AtomicU32>>,
+    isolators: Vec<Arc<isolator::IsolatorSetting>>,
     normaliser: Arc<Normaliser>,
     /// The callback only ever tries the lock, so holding it never holds up audio.
     sync: Arc<Mutex<BeatSync>>,
     timeline: Arc<Timeline>,
 }
-
-/// A deck's isolator out of its path: its signal goes through untouched.
-const ISOLATOR_OFF: f32 = -1.0;
 
 impl Engine {
     /// `decks` decks on `device`, or on the system default when it is not connected.
@@ -130,8 +127,10 @@ impl Engine {
         let level = Arc::clone(&master);
         let gains: Vec<Arc<AtomicU32>> = (0..decks).map(|_| Arc::new(AtomicU32::new(1.0_f32.to_bits()))).collect();
         let deck_levels: Vec<Arc<AtomicU32>> = gains.iter().map(Arc::clone).collect();
-        let lows: Vec<Arc<AtomicU32>> = (0..decks).map(|_| Arc::new(AtomicU32::new(ISOLATOR_OFF.to_bits()))).collect();
-        let deck_lows: Vec<Arc<AtomicU32>> = lows.iter().map(Arc::clone).collect();
+        let isolator_settings: Vec<Arc<isolator::IsolatorSetting>> =
+            (0..decks).map(|_| Arc::new(isolator::IsolatorSetting::bypassed())).collect();
+        let deck_isolator_settings: Vec<Arc<isolator::IsolatorSetting>> =
+            isolator_settings.iter().map(Arc::clone).collect();
         let normaliser = Arc::new(Normaliser::new(decks));
         let callback_normaliser = Arc::clone(&normaliser);
         let mut isolators: Vec<Option<isolator::Isolator>> = (0..decks).map(|_| None).collect();
@@ -150,11 +149,11 @@ impl Engine {
             if let Ok(mut sync) = callback_sync.try_lock() {
                 sync.follow_tempo(&callback_clocks);
             }
-            for (deck, ((((reader, level), smooth), low), isolator)) in readers
+            for (deck, ((((reader, level), smooth), isolator_setting), isolator)) in readers
                 .iter_mut()
                 .zip(&deck_levels)
                 .zip(&mut deck_smoothed)
-                .zip(&deck_lows)
+                .zip(&deck_isolator_settings)
                 .zip(&mut isolators)
                 .enumerate()
             {
@@ -163,10 +162,9 @@ impl Engine {
                 let deck_out = &mut scratch[..out.len()];
                 deck_out.fill(0.0);
                 reader.mix_into(deck_out, elapsed);
-                let low = f32::from_bits(low.load(Ordering::Relaxed));
                 isolator
                     .get_or_insert_with(|| isolator::Isolator::new(sample_rate))
-                    .process(deck_out, (low >= 0.0).then_some(low));
+                    .process(deck_out, isolator_setting.get());
                 for (frame, mixed) in out.chunks_exact_mut(2).zip(deck_out.chunks_exact(2)) {
                     let gain = smooth.step(target);
                     frame[0] += mixed[0] * gain;
@@ -200,7 +198,17 @@ impl Engine {
             clock.set_sample_rate(sample_rate);
             handles.push(deck::spawn(id, clock, producer, sample_rate, Arc::clone(events))?);
         }
-        Ok(Self { decks: handles, sink, sample_rate, master, gains, lows, normaliser, sync, timeline })
+        Ok(Self {
+            decks: handles,
+            sink,
+            sample_rate,
+            master,
+            gains,
+            isolators: isolator_settings,
+            normaliser,
+            sync,
+            timeline,
+        })
     }
 
     pub fn sample_rate(&self) -> u32 {
@@ -557,16 +565,11 @@ impl Engine {
         self.normaliser.stop_normalising();
     }
 
-    /// One deck's isolator low band, linear, 0 (killed) to 1 (full), or `None` to take the
-    /// isolator out of its path so the deck plays untouched. Glided, so a move never clicks.
-    pub fn set_deck_low(&self, deck: DeckId, gain: Option<f32>) {
-        let value = match gain {
-            Some(g) if g.is_finite() => g.clamp(0.0, 1.0),
-            Some(_) => 1.0,
-            None => ISOLATOR_OFF,
-        };
-        if let Some(low) = self.lows.get(deck) {
-            low.store(value.to_bits(), Ordering::Relaxed);
+    /// One deck's isolator bands, or `None` to take the isolator out of its path so the deck
+    /// plays untouched. Glided, so a move never clicks.
+    pub fn set_deck_eq(&self, deck: DeckId, bands: Option<Bands>) {
+        if let Some(setting) = self.isolators.get(deck) {
+            setting.set(bands);
         }
     }
 

@@ -1,6 +1,5 @@
 import { untrack } from 'svelte'
 import {
-  bassLevel,
   bassSwap,
   crossfade,
   FADER_CENTRE,
@@ -11,7 +10,18 @@ import {
   type BassSwap
 } from './crossfade'
 import { Deck } from './deck/deck.svelte'
-import { bassSwapKnob, clampKnob, FLAT_EQ, type DeckEq, type EqBand, type KnobPosition } from './mix/eq'
+import {
+  bandGains,
+  bassSwapKnob,
+  EQ_BANDS,
+  FLAT_EQ,
+  isFlat,
+  KNOB_UNITY,
+  knobWithDetent,
+  type DeckEq,
+  type EqBand,
+  type KnobPosition
+} from './mix/eq'
 import type { MixPrefs } from './mix/prefs.svelte'
 import { Player } from './player.svelte'
 import { getSetting, setSetting } from './settings'
@@ -78,16 +88,21 @@ export class Mixer {
   }
 
   eqKnob(player: Player, band: EqBand): KnobPosition {
-    return this.swapDrivesKnob(band)
-      ? bassSwapKnob(this.bassShares[this.side(player)])
-      : this.eqs[this.side(player)][band]
+    const side = this.side(player)
+    if (this.swapDrivesKnob(band)) return bassSwapKnob(this.bassShares[side])
+    return this.prefs.hasEqKnobs ? this.eqs[side][band] : KNOB_UNITY
   }
 
   setEq(player: Player, band: EqBand, position: KnobPosition): void {
     const side = this.side(player)
     const eqs: [DeckEq, DeckEq] = [...this.eqs]
-    eqs[side] = { ...eqs[side], [band]: clampKnob(position) }
+    eqs[side] = { ...eqs[side], [band]: knobWithDetent(position) }
     this.eqs = eqs
+    this.applyIsolators()
+  }
+
+  private deckEq(player: Player): DeckEq {
+    return Object.fromEntries(EQ_BANDS.map(({ id }) => [id, this.eqKnob(player, id)])) as DeckEq
   }
 
   get canSync(): boolean {
@@ -168,6 +183,7 @@ export class Mixer {
   private applyPrefs(): void {
     void this.prefs.curve
     void this.prefs.swapRange
+    void this.prefs.hasEqKnobs
     untrack(() => {
       // Rebased, not restarted, so the bass does not jump.
       this.swap = rebaseBassSwap(this.swap.share, this.swap.position)
@@ -187,12 +203,16 @@ export class Mixer {
     if (this.swapBass) {
       this.swap = bassSwap(this.swap, this.crossfader, this.prefs.swapRange)
       this.bassShares = [1 - this.swap.share, this.swap.share]
-      this.a.deck.setIsolatorLow(bassLevel(this.bassShares[0]))
-      this.b.deck.setIsolatorLow(bassLevel(this.bassShares[1]))
-    } else {
-      this.bassShares = [1, 1]
-      this.a.deck.bypassIsolator()
-      this.b.deck.bypassIsolator()
+    }
+    this.applyIsolators()
+  }
+
+  /** A flat deck leaves the isolator's path, whose crossovers would still shift its phase. */
+  private applyIsolators(): void {
+    for (const player of this.players) {
+      const eq = this.deckEq(player)
+      if (this.swapBass || !isFlat(eq)) player.deck.setIsolator(bandGains(eq))
+      else player.deck.bypassIsolator()
     }
   }
 }

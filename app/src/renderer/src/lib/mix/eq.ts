@@ -1,3 +1,4 @@
+import type { BandGains } from '../../../../shared/engine'
 import { bassLevel } from '../crossfade'
 
 export type EqBand = 'high' | 'mid' | 'low'
@@ -22,14 +23,34 @@ export function clampKnob(position: number): KnobPosition {
   return Math.min(1, Math.max(0, position))
 }
 
+/** How close to 12 o'clock snaps to it, so flat is easy to find by hand. */
+export const KNOB_UNITY_SNAP = 0.02
+
+export function knobWithDetent(position: number): KnobPosition {
+  const knob = clampKnob(position)
+  return Math.abs(knob - KNOB_UNITY) < KNOB_UNITY_SNAP ? KNOB_UNITY : knob
+}
+
 /** The low knob of a deck holding `share` of a bass swap, which only ever cuts. */
 export function bassSwapKnob(share: number): KnobPosition {
   return clampKnob(share) * KNOB_UNITY
 }
 
-export function knobDecibels(position: KnobPosition): number {
+/** Cuts along the bass swap's power curve, so a knob shows a swap's level exactly; boosts evenly in dB. */
+export function knobGain(position: KnobPosition): number {
   const knob = clampKnob(position)
-  if (knob >= KNOB_UNITY) return ((knob - KNOB_UNITY) / (1 - KNOB_UNITY)) * EQ_MAX_BOOST_DB
-  const level = bassLevel(knob / KNOB_UNITY)
-  return level > 0 ? 20 * Math.log10(level) : -Infinity
+  if (knob < KNOB_UNITY) return bassLevel(knob / KNOB_UNITY)
+  return 10 ** ((((knob - KNOB_UNITY) / (1 - KNOB_UNITY)) * EQ_MAX_BOOST_DB) / 20)
+}
+
+export function knobDecibels(position: KnobPosition): number {
+  return 20 * Math.log10(knobGain(position))
+}
+
+export function bandGains(eq: DeckEq): BandGains {
+  return { low: knobGain(eq.low), mid: knobGain(eq.mid), high: knobGain(eq.high) }
+}
+
+export function isFlat(eq: DeckEq): boolean {
+  return EQ_BANDS.every(({ id }) => eq[id] === KNOB_UNITY)
 }
