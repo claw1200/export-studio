@@ -5,8 +5,7 @@ import { describe, it } from 'node:test'
 register(new URL('./resolve-ts.mjs', import.meta.url).href)
 
 const { defineSetting, flag, numberIn, oneOf } = await import('../src/renderer/src/lib/settings.ts')
-const { completionsAt, defaultSettingsText, settingAt, settingsFileProblems } =
-  await import('../src/renderer/src/lib/settingsFile.ts')
+const { completionsAt, settingAt, settingsFileProblems } = await import('../src/renderer/src/lib/settingsFile.ts')
 
 defineSetting('deck.quantise', {
   tab: 'general',
@@ -66,16 +65,5 @@ describe('completionsAt', () => {
     const text = '{ "mix.curve": "" }'
     const labels = completionsAt(text, text.lastIndexOf('"')).map((c) => c.label)
     assert.deepEqual(labels, ['"smooth"', '"normal"'])
-  })
-})
-
-describe('defaultSettingsText', () => {
-  it('lists every default by tab, with its description, as JSON with comments', () => {
-    const text = defaultSettingsText()
-    assert.ok(text.includes('// ── General ──'))
-    assert.ok(text.includes('// Quantise: Snap to the beat.'))
-    assert.ok(text.includes('// One of "smooth", "normal".'))
-    assert.ok(text.includes('"browser.rowHeight": 32,'))
-    assert.ok(text.indexOf('deck.quantise') < text.indexOf('browser.rowHeight'))
   })
 })

@@ -23,7 +23,7 @@ Object.assign(globalThis, {
               }
             : {}
       }),
-      replacePersisted: (_file: string, values: Record<string, unknown>) => saved.push(values),
+      replacePersisted: (_file: string, values: Record<string, unknown>) => saved.push(structuredClone(values)),
       writePersisted: () => {}
     }
   }
@@ -87,5 +87,18 @@ describe('upgrading a settings file of strings', () => {
       'keyboard.shortcuts': { play: ['Space'] },
       retiredFeature: 'on'
     })
+  })
+
+  it('saves values that arrive wrapped in a proxy, as Svelte state does', async () => {
+    const presets = defineSetting('convert.presets', {
+      tab: 'convert',
+      label: 'Formats',
+      description: 'Formats.',
+      parse: (raw) => (Array.isArray(raw) ? raw : undefined),
+      default: []
+    })
+    presets.set(new Proxy([{ format: 'mp3', bitrate: 320 }], {}))
+    await Promise.resolve()
+    assert.deepEqual(saved.at(-1)?.['convert.presets'], [{ format: 'mp3', bitrate: 320 }])
   })
 })

@@ -151,6 +151,11 @@ function scheduleSave(): void {
   })
 }
 
+/** Values can arrive as Svelte state proxies, which IPC cannot send, and which their store goes on changing. */
+function plainCopy<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
 export class Setting<T> {
   readonly key: string
   readonly tab: SettingsTab
@@ -185,7 +190,7 @@ export class Setting<T> {
   /** The default is not written, so a later version's better default still reaches this setting. */
   set(value: T): void {
     if (sameJson(value, this.default)) settingValues.delete(this.key)
-    else settingValues.set(this.key, value)
+    else settingValues.set(this.key, plainCopy(value))
     scheduleSave()
   }
 

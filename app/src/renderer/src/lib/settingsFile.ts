@@ -1,6 +1,6 @@
 import { getLocation, getNodeValue, type Node, parseTree } from 'jsonc-parser'
 import { type JsoncProblem, parseJsonc, sameJson } from '../../../shared/jsonc'
-import { allSettings, type Setting, type SettingsTab } from './settings'
+import { allSettings, type Setting } from './settings'
 
 export type SettingsFileProblem = JsoncProblem & { severity: 'error' | 'warning' }
 
@@ -70,31 +70,4 @@ export function completionsAt(text: string, offset: number): SettingCompletion[]
   }
   const choices = settingNamed(location.path[0])?.parse.choices ?? []
   return choices.map((choice) => ({ label: JSON.stringify(choice), insert: JSON.stringify(choice) }))
-}
-
-function commentLines(text: string): string[] {
-  return text.split('\n').map((line) => `  // ${line}`)
-}
-
-function tabHeading(tab: SettingsTab): string {
-  return `${tab[0].toUpperCase()}${tab.slice(1)}`
-}
-
-/** Every setting at its default, grouped by settings tab and described in comments. */
-export function defaultSettingsText(): string {
-  const lines = ['// Every setting at its default. Copy a line into settings.json to change it.', '{']
-  const settings = allSettings()
-  settings.forEach((setting, index) => {
-    if (setting.tab !== settings[index - 1]?.tab) {
-      if (index > 0) lines.push('')
-      lines.push(`  // ── ${tabHeading(setting.tab)} ──`)
-    }
-    lines.push('', ...commentLines(`${setting.label}: ${setting.description}`))
-    if (setting.valueHint) lines.push(...commentLines(setting.valueHint))
-    const comma = index < settings.length - 1 ? ',' : ''
-    const value = JSON.stringify(setting.default, null, 2).replaceAll('\n', '\n  ')
-    lines.push(`  ${JSON.stringify(setting.key)}: ${value}${comma}`)
-  })
-  lines.push('}', '')
-  return lines.join('\n')
 }

@@ -2,7 +2,7 @@ import { basicSetup } from 'codemirror'
 import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { type Diagnostic, linter, lintGutter } from '@codemirror/lint'
-import { EditorState, type Extension } from '@codemirror/state'
+import { EditorState } from '@codemirror/state'
 import { EditorView, hoverTooltip } from '@codemirror/view'
 import { json5 } from 'codemirror-json5'
 import { tags } from '@lezer/highlight'
@@ -99,32 +99,25 @@ const settingTooltip = hoverTooltip((view, pos) => {
   }
 })
 
-const sharedExtensions: Extension[] = [
-  basicSetup,
-  json5(),
-  appTheme,
-  syntaxHighlighting(jsonHighlighting),
-  settingTooltip
-]
-
-function mount(doc: string, extensions: Extension[]): Attachment<HTMLElement> {
+export function settingsFileEditor(doc: string, onedit: (text: string) => void): Attachment<HTMLElement> {
   return (parent) => {
-    const view = new EditorView({ parent, doc, extensions: [...sharedExtensions, ...extensions] })
+    const view = new EditorView({
+      parent,
+      doc,
+      extensions: [
+        basicSetup,
+        json5(),
+        appTheme,
+        syntaxHighlighting(jsonHighlighting),
+        settingTooltip,
+        linter(diagnostics),
+        lintGutter(),
+        EditorState.languageData.of(() => [{ autocomplete: completions }]),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) onedit(update.state.doc.toString())
+        })
+      ]
+    })
     return () => view.destroy()
   }
-}
-
-export function settingsFileEditor(doc: string, onedit: (text: string) => void): Attachment<HTMLElement> {
-  return mount(doc, [
-    linter(diagnostics),
-    lintGutter(),
-    EditorState.languageData.of(() => [{ autocomplete: completions }]),
-    EditorView.updateListener.of((update) => {
-      if (update.docChanged) onedit(update.state.doc.toString())
-    })
-  ])
-}
-
-export function readOnlySettingsView(doc: string): Attachment<HTMLElement> {
-  return mount(doc, [EditorState.readOnly.of(true)])
 }
