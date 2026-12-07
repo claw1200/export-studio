@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { type PersistedFile, splitOutAppState } from '../shared/persistedFiles'
+import { lineOf, parseJsonc } from '../shared/jsonc'
 import { bagFrom, isPlainObject, JsonFile } from './jsonFile'
 
 export const settings = new JsonFile('settings.json')
@@ -21,12 +22,9 @@ function moveAppStateOutOfSettings(): void {
 }
 
 function settingsTextProblem(text: string): string | null {
-  let raw: unknown
-  try {
-    raw = JSON.parse(text)
-  } catch (err) {
-    return (err as Error).message
-  }
+  const { value: raw, problems } = parseJsonc(text)
+  const [first] = problems
+  if (first) return `${first.message} on line ${lineOf(text, first.from)}.`
   if (!isPlainObject(raw)) return 'The file must hold a single JSON object.'
   if (Object.keys(raw).some((key) => !key)) return 'Setting names cannot be empty.'
   return null
@@ -60,7 +58,7 @@ export function registerSettings({ beforeWindowReload }: { beforeWindowReload: (
     if (typeof text !== 'string') return 'Expected the file as text.'
     const problem = settingsTextProblem(text)
     if (problem) return problem
-    settings.replaceAll(bagFrom(JSON.parse(text)))
+    settings.replaceText(text)
     settings.flush()
     beforeWindowReload()
     for (const win of BrowserWindow.getAllWindows()) win.webContents.reload()

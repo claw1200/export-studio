@@ -24,32 +24,33 @@ function qualityUpTo(max: Percent): Parse<Percent> {
   }
 }
 
-function qualitySetting(mode: WaveformMode, key: string): Setting<Percent> {
-  const parse = qualityUpTo(MAX_QUALITY[mode])
+function qualitySetting(mode: WaveformMode, key: string, formerKey: string): Setting<Percent> {
   return defineSetting(key, {
     tab: 'display',
-    parse,
+    parse: qualityUpTo(MAX_QUALITY[mode]),
     default: DEFAULT_QUALITIES[mode],
-    formerKey: { key: 'waveQuality', parse }
+    formerKeys: [formerKey, 'waveQuality']
   })
 }
 
 const QUALITIES: Record<WaveformMode, Setting<Percent>> = {
-  rgb: qualitySetting('rgb', 'waveQualityRgb'),
-  '3band': qualitySetting('3band', 'waveQuality3band')
+  rgb: qualitySetting('rgb', 'waveform.rgbQuality', 'waveQualityRgb'),
+  '3band': qualitySetting('3band', 'waveform.threeBandQuality', 'waveQuality3band')
 }
 
 export const MAX_FALL_BLOCKS_PER_QUALITY = 10
 export const FALL_BLOCKS_PER_QUALITY_STEP = 0.05
-const FALL_BLOCKS = defineSetting('fallBlocksPerQuality', {
+const FALL_BLOCKS = defineSetting('waveform.threeBandSmoothing', {
   tab: 'display',
   parse: numberIn(0, MAX_FALL_BLOCKS_PER_QUALITY),
-  default: DEFAULT_FALL_BLOCKS_PER_QUALITY
+  default: DEFAULT_FALL_BLOCKS_PER_QUALITY,
+  formerKeys: ['fallBlocksPerQuality']
 })
-const CUSTOM_RGB_COLORS = defineSetting('waveformCustomRgbColors', {
+const CUSTOM_RGB_COLORS = defineSetting('waveform.customRgbColors', {
   tab: 'theme',
   parse: flag,
-  default: DEFAULT_CUSTOM_RGB_COLORS
+  default: DEFAULT_CUSTOM_RGB_COLORS,
+  formerKeys: ['waveformCustomRgbColors']
 })
 
 export type WaveformView = 'detail' | 'overview'
@@ -57,23 +58,29 @@ export type WaveformView = 'detail' | 'overview'
 export type PlayheadPlacement = 'centre' | 'leftThird'
 export const DEFAULT_PLAYHEAD_PLACEMENT: PlayheadPlacement = 'centre'
 const PLAYHEAD_AT: Record<PlayheadPlacement, WidthFraction> = { centre: 1 / 2, leftThird: 1 / 3 }
-const PLAYHEAD_PLACEMENT = defineSetting<PlayheadPlacement>('playheadPlacement', {
+const PLAYHEAD_PLACEMENT = defineSetting<PlayheadPlacement>('waveform.playheadPlacement', {
   tab: 'display',
   parse: oneOf(['centre', 'leftThird']),
-  default: DEFAULT_PLAYHEAD_PLACEMENT
+  default: DEFAULT_PLAYHEAD_PLACEMENT,
+  formerKeys: ['playheadPlacement']
 })
 
 export const MIN_HEIGHT_SCALE = 0.5
 const DEFAULT_HEIGHT_SCALE = 0.85
 export const HEIGHT_SCALE_STEP = 0.05
 
-function heightScaleSetting(key: string): Setting<number> {
-  return defineSetting(key, { tab: 'developer', parse: numberIn(MIN_HEIGHT_SCALE, 1), default: DEFAULT_HEIGHT_SCALE })
+function heightScaleSetting(key: string, formerKey: string): Setting<number> {
+  return defineSetting(key, {
+    tab: 'developer',
+    parse: numberIn(MIN_HEIGHT_SCALE, 1),
+    default: DEFAULT_HEIGHT_SCALE,
+    formerKeys: [formerKey]
+  })
 }
 
 const HEIGHT_SCALES: Record<WaveformView, Setting<number>> = {
-  detail: heightScaleSetting('waveHeightScaleDetail'),
-  overview: heightScaleSetting('waveHeightScaleOverview')
+  detail: heightScaleSetting('waveform.playerHeight', 'waveHeightScaleDetail'),
+  overview: heightScaleSetting('waveform.overviewHeight', 'waveHeightScaleOverview')
 }
 
 function snapToStep(value: number, min: number, max: number, step: number): number {

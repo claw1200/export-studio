@@ -7,15 +7,17 @@ export const NORMALISATIONS = ['off', '0', '-3', '-6'] as const
 export type Normalisation = (typeof NORMALISATIONS)[number]
 export const DEFAULT_NORMALISATION: Normalisation = '-3'
 
-const NORMALISATION = defineSetting<Normalisation>('normalisation', {
+const NORMALISATION = defineSetting<Normalisation>('audio.normalisation', {
   tab: 'general',
   parse: oneOf(NORMALISATIONS),
-  default: DEFAULT_NORMALISATION
+  default: DEFAULT_NORMALISATION,
+  formerKeys: ['normalisation']
 })
 const DEVICE = defineSetting<OutputDevice | null>(OUTPUT_DEVICE_SETTING, {
   tab: 'general',
   parse: parseOutputDevice,
-  default: null
+  default: null,
+  formerKeys: ['outputDevice']
 })
 
 /** The output device, master level, mute and track normalisation, kept between sessions. One for the whole engine, whatever the decks. */

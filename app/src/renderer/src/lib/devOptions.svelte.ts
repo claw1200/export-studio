@@ -1,6 +1,11 @@
 import { defineSetting, flag } from './settings'
 
-const ENABLED = defineSetting('devOptions', { tab: 'developer', parse: flag, default: false })
+const ENABLED = defineSetting('developer.enabled', {
+  tab: 'developer',
+  parse: flag,
+  default: false,
+  formerKeys: ['devOptions']
+})
 
 class DevOptions {
   enabled = $state(ENABLED.value)

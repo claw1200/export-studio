@@ -1,4 +1,4 @@
-import { defineSetting } from '../settings'
+import { defineSetting, formerField, type Parse } from '../settings'
 
 export const BAND_NAMES_LOW_TO_HIGH = ['Low', 'Mid', 'High'] as const
 
@@ -41,27 +41,39 @@ export const isHex = (value: unknown): value is string => typeof value === 'stri
 const isOpacity = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1
 const isBlend = (value: unknown): value is GlobalCompositeOperation => BLEND_MODES.some((mode) => mode.id === value)
 
-function parseBandStyle(raw: unknown): BandStyleValues | undefined {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
-  const saved = raw as Partial<BandStyleValues>
-  return {
-    colors: isBandList(saved.colors, isHex) ? saved.colors : [...DEFAULT_BAND_STYLE.colors],
-    layeredOpacities: isBandList(saved.layeredOpacities, isOpacity)
-      ? saved.layeredOpacities
-      : [...DEFAULT_BAND_STYLE.layeredOpacities],
-    blend: isBlend(saved.blend) ? saved.blend : DEFAULT_BAND_STYLE.blend
-  }
+function bandListOf<T>(valid: (item: unknown) => item is T): Parse<T[]> {
+  return (raw) => (isBandList(raw, valid) ? raw : undefined)
 }
 
-const BAND_STYLE = defineSetting<BandStyleValues>('waveformBandStyle', {
+const FORMER_BAND_STYLE_KEY = 'waveformBandStyle'
+
+const COLORS = defineSetting('waveform.bandColors', {
   tab: 'theme',
-  parse: parseBandStyle,
-  default: DEFAULT_BAND_STYLE
+  parse: bandListOf(isHex),
+  default: DEFAULT_BAND_STYLE.colors,
+  formerKeys: [formerField(FORMER_BAND_STYLE_KEY, 'colors', bandListOf(isHex))]
+})
+const LAYERED_OPACITIES = defineSetting('waveform.bandOpacities', {
+  tab: 'developer',
+  parse: bandListOf(isOpacity),
+  default: DEFAULT_BAND_STYLE.layeredOpacities,
+  formerKeys: [formerField(FORMER_BAND_STYLE_KEY, 'layeredOpacities', bandListOf(isOpacity))]
+})
+const parseBlend: Parse<GlobalCompositeOperation> = (raw) => (isBlend(raw) ? raw : undefined)
+const BLEND = defineSetting('waveform.bandBlend', {
+  tab: 'developer',
+  parse: parseBlend,
+  default: DEFAULT_BAND_STYLE.blend,
+  formerKeys: [formerField(FORMER_BAND_STYLE_KEY, 'blend', parseBlend)]
 })
 
 /** How the 3-band waveforms are coloured and layered, kept between sessions. */
 class BandStyle {
-  private values = $state(structuredClone(BAND_STYLE.value))
+  private values = $state<BandStyleValues>({
+    colors: [...COLORS.value],
+    layeredOpacities: [...LAYERED_OPACITIES.value],
+    blend: BLEND.value
+  })
 
   get colors(): readonly string[] {
     return this.values.colors
@@ -117,7 +129,9 @@ class BandStyle {
   }
 
   private save(): void {
-    BAND_STYLE.set($state.snapshot(this.values))
+    COLORS.set($state.snapshot(this.values.colors))
+    LAYERED_OPACITIES.set($state.snapshot(this.values.layeredOpacities))
+    BLEND.set(this.values.blend)
   }
 }
 

@@ -63,46 +63,56 @@ export const DEFAULT_LIBRARY_PREFS = {
   hardwareGreen: DEFAULT_GREEN
 }
 
-const WRITE_FILE_TAGS = defineSetting('writeFileTags', {
+const WRITE_FILE_TAGS = defineSetting('library.writeFileTags', {
   tab: 'database',
   parse: flag,
-  default: DEFAULT_LIBRARY_PREFS.writeFileTags
+  default: DEFAULT_LIBRARY_PREFS.writeFileTags,
+  formerKeys: ['writeFileTags']
 })
-const IMPORT_ARTWORK = defineSetting('importArtwork', {
+const IMPORT_ARTWORK = defineSetting('analysis.importArtwork', {
   tab: 'analysis',
   parse: flag,
-  default: DEFAULT_LIBRARY_PREFS.importArtwork
+  default: DEFAULT_LIBRARY_PREFS.importArtwork,
+  formerKeys: ['importArtwork']
 })
-const DOUBLE_CLICK_TO_LOAD = defineSetting('doubleClickToLoad', {
+const DOUBLE_CLICK_TO_LOAD = defineSetting('browser.doubleClickToLoad', {
   tab: 'general',
   parse: flag,
-  default: DEFAULT_LIBRARY_PREFS.doubleClickToLoad
+  default: DEFAULT_LIBRARY_PREFS.doubleClickToLoad,
+  formerKeys: ['doubleClickToLoad']
 })
-const BROWSER_TRACK_STYLE = defineSetting<BrowserTrackStyle>('browserTrackStyle', {
+const BROWSER_TRACK_STYLE = defineSetting<BrowserTrackStyle>('browser.trackStyle', {
   tab: 'display',
   parse: oneOf(['standard', 'alternative']),
   default: DEFAULT_LIBRARY_PREFS.browserTrackStyle,
-  formerKey: { key: 'browserArtwork', parse: (raw) => (raw === 'whole' ? 'alternative' : undefined) }
+  formerKeys: [
+    'browserTrackStyle',
+    { key: 'browserArtwork', parse: (raw) => (raw === 'whole' ? 'alternative' : undefined) }
+  ]
 })
-const BROWSER_ROW_HEIGHT = defineSetting('browserRowHeight', {
+const BROWSER_ROW_HEIGHT = defineSetting('browser.rowHeight', {
   tab: 'display',
   parse: parseRowHeight,
-  default: DEFAULT_LIBRARY_PREFS.browserRowHeight
+  default: DEFAULT_LIBRARY_PREFS.browserRowHeight,
+  formerKeys: ['browserRowHeight']
 })
-const HARDWARE_GREEN = defineSetting('hardwareGreen', {
+const COMPATIBILITY_TARGET = defineSetting('browser.compatibilityTarget', {
   tab: 'display',
   parse: (raw) => (typeof raw === 'string' && playerById(raw) ? raw : undefined),
-  default: DEFAULT_LIBRARY_PREFS.hardwareGreen
+  default: DEFAULT_LIBRARY_PREFS.hardwareGreen,
+  formerKeys: ['hardwareGreen']
 })
-const HIDE_STREAMING = defineSetting('hideStreaming', {
+const HIDE_STREAMING = defineSetting('browser.hideStreaming', {
   tab: 'display',
   parse: flag,
-  default: DEFAULT_LIBRARY_PREFS.hideStreaming
+  default: DEFAULT_LIBRARY_PREFS.hideStreaming,
+  formerKeys: ['hideStreaming']
 })
-const HIDE_PRESET_TRACKS = defineSetting('hidePresetTracks', {
+const HIDE_PRESET_TRACKS = defineSetting('browser.hidePresetTracks', {
   tab: 'display',
   parse: flag,
-  default: DEFAULT_LIBRARY_PREFS.hidePresetTracks
+  default: DEFAULT_LIBRARY_PREFS.hidePresetTracks,
+  formerKeys: ['hidePresetTracks']
 })
 
 interface ProbeRecord {
@@ -194,7 +204,7 @@ export class Library {
   doubleClickToLoad = $state(DOUBLE_CLICK_TO_LOAD.value)
   browserTrackStyle = $state(BROWSER_TRACK_STYLE.value)
   browserRowHeight = $state(BROWSER_ROW_HEIGHT.value)
-  hardwareGreen = $state(HARDWARE_GREEN.value)
+  hardwareGreen = $state(COMPATIBILITY_TARGET.value)
   importing = $state(false)
   exportingZip = $state(false)
   zipProgress = $state.raw<ZipProgress | null>(null)
@@ -532,7 +542,7 @@ export class Library {
   setHardwareGreen(id: string): void {
     if (!playerById(id)) return
     this.hardwareGreen = id
-    HARDWARE_GREEN.set(id)
+    COMPATIBILITY_TARGET.set(id)
   }
 
   /** Red, then yellow, then green. Reads the probe cache so a finished header check can re-sort. */

@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import { dirname, join } from 'path'
+import { parseJsonc, withTopLevelValues } from '../shared/jsonc'
 
 export type Bag = Record<string, unknown>
 
@@ -24,6 +25,7 @@ export class JsonFile {
   path = ''
   existed = false
   private values: Bag = Object.create(null)
+  private fileText = ''
   private dirty = false
   private pending: ReturnType<typeof setTimeout> | null = null
   private readonly fileName: string
@@ -36,11 +38,13 @@ export class JsonFile {
   load(): void {
     this.path = join(app.getPath('userData'), this.fileName)
     try {
-      this.values = bagFrom(JSON.parse(readFileSync(this.path, 'utf8')))
+      this.fileText = readFileSync(this.path, 'utf8')
+      this.values = bagFrom(parseJsonc(this.fileText).value)
       this.existed = true
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code
       if (code !== 'ENOENT') console.error(`[${this.fileName}] failed to read`, err)
+      this.fileText = ''
       this.values = Object.create(null)
       this.existed = false
     }
@@ -59,18 +63,22 @@ export class JsonFile {
     this.scheduleWrite()
   }
 
+  /** New keys are written in `next`'s order; comments and existing keys stay where they are. */
   replaceAll(next: Bag): void {
-    this.values = next
+    this.values = bagFrom(next)
+    this.scheduleWrite()
+  }
+
+  /** Takes the file exactly as written, comments and all. The caller has checked it parses. */
+  replaceText(text: string): void {
+    this.fileText = text
+    this.values = bagFrom(parseJsonc(text).value)
     this.scheduleWrite()
   }
 
   text(): string {
     this.flush()
-    try {
-      return readFileSync(this.path, 'utf8')
-    } catch {
-      return this.serialize()
-    }
+    return this.fileText || '{}\n'
   }
 
   /** Writes any change still waiting on the debounce, including during quit. */
@@ -105,12 +113,11 @@ export class JsonFile {
     if (!this.path) return
     mkdirSync(dirname(this.path), { recursive: true })
     const tmp = `${this.path}.${process.pid}.tmp`
-    writeFileSync(tmp, this.serialize())
+    this.fileText = parseJsonc(this.fileText).problems.length
+      ? `${JSON.stringify(this.values, null, 2)}\n`
+      : withTopLevelValues(this.fileText, this.values)
+    writeFileSync(tmp, this.fileText)
     renameSync(tmp, this.path)
     this.existed = true
-  }
-
-  private serialize(): string {
-    return `${JSON.stringify(this.values, null, 2)}\n`
   }
 }

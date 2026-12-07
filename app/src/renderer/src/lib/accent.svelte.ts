@@ -14,7 +14,12 @@ const parseAccent: Parse<string> = (raw) => {
   return HEX.test(hex) && hex !== RETIRED_ACCENT ? hex : undefined
 }
 
-const ACCENT = defineSetting('accentColor', { tab: 'theme', parse: parseAccent, default: DEFAULT_ACCENT })
+const ACCENT = defineSetting('theme.accentColor', {
+  tab: 'theme',
+  parse: parseAccent,
+  default: DEFAULT_ACCENT,
+  formerKeys: ['accentColor']
+})
 
 /** Paints the highlight. The default leaves the stylesheet color in place. */
 function paint(color: string): void {

@@ -37,11 +37,17 @@ function parseOverrides(raw: unknown): Overrides | undefined {
   return overrides
 }
 
-const OVERRIDES = defineSetting<Overrides>('keybinds', { tab: 'keyboard', parse: parseOverrides, default: {} })
-const LAYER_MODIFIER = defineSetting<LayerModifier>('layerModifier', {
+const OVERRIDES = defineSetting<Overrides>('keyboard.shortcuts', {
+  tab: 'keyboard',
+  parse: parseOverrides,
+  default: {},
+  formerKeys: ['keybinds']
+})
+const LAYER_MODIFIER = defineSetting<LayerModifier>('keyboard.layerModifier', {
   tab: 'keyboard',
   parse: (raw) => (isLayerModifier(raw) ? raw : undefined),
-  default: DEFAULT_LAYER_MODIFIER
+  default: DEFAULT_LAYER_MODIFIER,
+  formerKeys: ['layerModifier']
 })
 
 function sameChords(a: readonly string[], b: readonly string[]): boolean {

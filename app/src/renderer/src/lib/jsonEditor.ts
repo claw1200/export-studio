@@ -1,10 +1,11 @@
 import { basicSetup } from 'codemirror'
-import { json, jsonParseLinter } from '@codemirror/lang-json'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { linter, lintGutter } from '@codemirror/lint'
+import { type Diagnostic, linter, lintGutter } from '@codemirror/lint'
 import { EditorView } from '@codemirror/view'
+import { json5 } from 'codemirror-json5'
 import { tags } from '@lezer/highlight'
 import type { Attachment } from 'svelte/attachments'
+import { parseJsonc } from '../../../shared/jsonc'
 
 const appTheme = EditorView.theme(
   {
@@ -29,8 +30,19 @@ const jsonHighlighting = HighlightStyle.define([
   { tag: tags.string, color: 'var(--color-ok)' },
   { tag: tags.number, color: 'var(--color-cue)' },
   { tag: [tags.bool, tags.null], color: 'var(--color-flag)' },
-  { tag: tags.punctuation, color: 'var(--color-muted)' }
+  { tag: tags.punctuation, color: 'var(--color-muted)' },
+  { tag: [tags.lineComment, tags.blockComment], color: 'var(--color-faint)', fontStyle: 'italic' }
 ])
+
+function jsoncDiagnostics(view: EditorView): Diagnostic[] {
+  const text = view.state.doc.toString()
+  return parseJsonc(text).problems.map(({ from, to, message }) => ({
+    from: Math.min(from, text.length),
+    to: Math.min(Math.max(to, from), text.length),
+    severity: 'error',
+    message
+  }))
+}
 
 export function jsonEditor(doc: string, onedit: (text: string) => void): Attachment<HTMLElement> {
   return (parent) => {
@@ -39,8 +51,8 @@ export function jsonEditor(doc: string, onedit: (text: string) => void): Attachm
       doc,
       extensions: [
         basicSetup,
-        json(),
-        linter(jsonParseLinter()),
+        json5(),
+        linter(jsoncDiagnostics),
         lintGutter(),
         appTheme,
         syntaxHighlighting(jsonHighlighting),

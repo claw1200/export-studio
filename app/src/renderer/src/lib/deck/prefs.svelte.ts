@@ -11,25 +11,48 @@ export const DEFAULT_DECK_PREFS = {
   tempoReadout: 'absolute' as TempoReadout
 }
 
-const QUANTISE = defineSetting('quantise', { tab: 'general', parse: flag, default: DEFAULT_DECK_PREFS.quantise })
-const LOAD_AT_FIRST_CUE = defineSetting('loadAtFirstCue', {
+const QUANTISE = defineSetting('deck.quantise', {
   tab: 'general',
   parse: flag,
-  default: DEFAULT_DECK_PREFS.loadAtFirstCue
+  default: DEFAULT_DECK_PREFS.quantise,
+  formerKeys: ['quantise']
 })
-const CUE_PLACEMENT = defineSetting<CuePlacement>('cuePlacement', {
+const LOAD_AT_FIRST_CUE = defineSetting('deck.loadAtFirstCue', {
+  tab: 'general',
+  parse: flag,
+  default: DEFAULT_DECK_PREFS.loadAtFirstCue,
+  formerKeys: ['loadAtFirstCue']
+})
+const CUE_PLACEMENT = defineSetting<CuePlacement>('deck.cuePlacement', {
   tab: 'general',
   parse: oneOf(['playhead', 'cuePoint']),
-  default: DEFAULT_DECK_PREFS.cuePlacement
+  default: DEFAULT_DECK_PREFS.cuePlacement,
+  formerKeys: ['cuePlacement']
 })
-const TEMPO_READOUT = defineSetting<TempoReadout>('tempoReadout', {
+const TEMPO_READOUT = defineSetting<TempoReadout>('deck.tempoReadout', {
   tab: 'general',
   parse: oneOf(['absolute', 'relative']),
-  default: DEFAULT_DECK_PREFS.tempoReadout
+  default: DEFAULT_DECK_PREFS.tempoReadout,
+  formerKeys: ['tempoReadout']
 })
-const SNAP_PLAYHEAD = defineSetting('snapPlayhead', { tab: 'developer', parse: flag, default: false })
-const UNLIMITED_MEMORY_CUES = defineSetting('unlimitedMemoryCues', { tab: 'developer', parse: flag, default: false })
-const SHOW_PHRASES = defineSetting('showPhrases', { tab: 'developer', parse: flag, default: false })
+const SNAP_PLAYHEAD = defineSetting('developer.snapPlayhead', {
+  tab: 'developer',
+  parse: flag,
+  default: false,
+  formerKeys: ['snapPlayhead']
+})
+const UNLIMITED_MEMORY_CUES = defineSetting('developer.unlimitedMemoryCues', {
+  tab: 'developer',
+  parse: flag,
+  default: false,
+  formerKeys: ['unlimitedMemoryCues']
+})
+const SHOW_PHRASES = defineSetting('developer.showPhrases', {
+  tab: 'developer',
+  parse: flag,
+  default: false,
+  formerKeys: ['showPhrases']
+})
 
 /** Deck preferences that hold for every deck at once, kept between sessions. */
 export class DeckPrefs {

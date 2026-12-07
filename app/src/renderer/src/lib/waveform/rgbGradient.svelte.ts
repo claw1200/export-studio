@@ -3,10 +3,11 @@ import { isBandList, isHex, sameBands } from './bandStyle.svelte'
 
 export const DEFAULT_RGB_GRADIENT: readonly string[] = ['#0054ff', '#02cff7', '#ffffff']
 
-const GRADIENT = defineSetting<readonly string[]>('waveformRgbGradient', {
+const GRADIENT = defineSetting<readonly string[]>('waveform.rgbGradient', {
   tab: 'theme',
   parse: (raw) => (isBandList(raw, isHex) ? raw : undefined),
-  default: DEFAULT_RGB_GRADIENT
+  default: DEFAULT_RGB_GRADIENT,
+  formerKeys: ['waveformRgbGradient']
 })
 
 /** The colours, low band to high, that an RGB waveform coloured from the audio runs through. */

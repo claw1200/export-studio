@@ -16,12 +16,23 @@ export type SettingsTab = (typeof SETTINGS_TABS)[number]
 /** Undefined when the raw value is not one the setting can hold. */
 export type Parse<T> = (raw: unknown) => T | undefined
 
+/** A key an earlier version kept this setting under, read with the setting's own parser unless it says otherwise. */
+type FormerKey<T> = string | { key: string; parse: Parse<T> }
+
 export type SettingDefinition<T> = {
   tab: SettingsTab
   parse: Parse<T>
   default: T
-  /** Where an earlier version kept this setting, read only while the setting itself is unset. */
-  formerKey?: { key: string; parse: Parse<T> }
+  /** Read in order, only while the setting itself is unset, then removed from the file. */
+  formerKeys?: FormerKey<T>[]
+}
+
+export function formerField<T>(key: string, field: string, parse: Parse<T>): FormerKey<T> {
+  return { key, parse: (raw) => (isPlainObject(raw) ? parse(raw[field]) : undefined) }
+}
+
+export function isPlainObject(raw: unknown): raw is Record<string, unknown> {
+  return !!raw && typeof raw === 'object' && !Array.isArray(raw)
 }
 
 export const flag: Parse<boolean> = (raw) => (typeof raw === 'boolean' ? raw : undefined)
@@ -149,16 +160,25 @@ export class Setting<T> {
   }
 }
 
-function upgradeStoredValue<T>(setting: Setting<T>, definition: SettingDefinition<T>): void {
-  const former = definition.formerKey
-  if (!settingValues.has(setting.key) && former && settingValues.has(former.key)) {
-    const value = parseOrUpgradeString(former.parse, settingValues.get(former.key))
-    if (value !== undefined) setting.set(value)
-    retiredKeys.add(former.key)
+function adoptFormerKeys<T>(setting: Setting<T>, definition: SettingDefinition<T>): void {
+  let adopted = false
+  for (const former of definition.formerKeys ?? []) {
+    const { key, parse } = typeof former === 'string' ? { key: former, parse: definition.parse } : former
+    if (!settingValues.has(key)) continue
+    retiredKeys.add(key)
     scheduleSave()
+    const value = parseOrUpgradeString(parse, settingValues.get(key))
+    if (value === undefined || adopted) continue
+    setting.set(value)
+    adopted = true
+  }
+}
+
+function upgradeStoredValue<T>(setting: Setting<T>, definition: SettingDefinition<T>): void {
+  if (!settingValues.has(setting.key)) {
+    adoptFormerKeys(setting, definition)
     return
   }
-  if (!settingValues.has(setting.key)) return
   const raw = settingValues.get(setting.key)
   const strictlyValid = definition.parse(raw) !== undefined
   if (strictlyValid && !upgradingStringFile) return

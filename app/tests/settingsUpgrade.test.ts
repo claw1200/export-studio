@@ -18,6 +18,7 @@ Object.assign(globalThis, {
                 accentColor: '#00aaff',
                 waveQuality: '40',
                 keybinds: '{"play":["Space"]}',
+                analysisSettings: '{"auto":false,"key":true}',
                 retiredFeature: 'on'
               }
             : {}
@@ -28,36 +29,62 @@ Object.assign(globalThis, {
   }
 })
 
-const { defineSetting, flag, numberIn } = await import('../src/renderer/src/lib/settings.ts')
+const { defineSetting, flag, formerField, numberIn } = await import('../src/renderer/src/lib/settings.ts')
 
 describe('upgrading a settings file of strings', () => {
-  it('stores typed values, drops defaults, moves former keys, and keeps unknown keys', async () => {
-    const quantise = defineSetting('quantise', { tab: 'general', parse: flag, default: true })
-    defineSetting('snapPlayhead', { tab: 'developer', parse: flag, default: false })
-    defineSetting('accentColor', {
+  it('renames keys, splits bundles, stores typed values, drops defaults, and keeps unknown keys', async () => {
+    const quantise = defineSetting('deck.quantise', {
+      tab: 'general',
+      parse: flag,
+      default: true,
+      formerKeys: ['quantise']
+    })
+    defineSetting('developer.snapPlayhead', {
+      tab: 'developer',
+      parse: flag,
+      default: false,
+      formerKeys: ['snapPlayhead']
+    })
+    defineSetting('theme.accentColor', {
       tab: 'theme',
       parse: (raw) => (typeof raw === 'string' ? raw : undefined),
-      default: '#00aaff'
+      default: '#00aaff',
+      formerKeys: ['accentColor']
     })
-    const quality = defineSetting('waveQualityRgb', {
+    const quality = defineSetting('waveform.rgbQuality', {
       tab: 'display',
       parse: numberIn(0, 100),
       default: 30,
-      formerKey: { key: 'waveQuality', parse: numberIn(0, 100) }
+      formerKeys: ['waveQualityRgb', 'waveQuality']
     })
-    defineSetting('keybinds', {
+    defineSetting('keyboard.shortcuts', {
       tab: 'keyboard',
       parse: (raw) => (raw && typeof raw === 'object' ? raw : undefined),
-      default: {}
+      default: {},
+      formerKeys: ['keybinds']
+    })
+    const auto = defineSetting('analysis.auto', {
+      tab: 'analysis',
+      parse: flag,
+      default: true,
+      formerKeys: [formerField('analysisSettings', 'auto', flag)]
+    })
+    defineSetting('analysis.key', {
+      tab: 'analysis',
+      parse: flag,
+      default: true,
+      formerKeys: [formerField('analysisSettings', 'key', flag)]
     })
     await Promise.resolve()
 
     assert.equal(quantise.value, false)
     assert.equal(quality.value, 40)
+    assert.equal(auto.value, false)
     assert.deepEqual(saved.at(-1), {
-      quantise: false,
-      waveQualityRgb: 40,
-      keybinds: { play: ['Space'] },
+      'deck.quantise': false,
+      'waveform.rgbQuality': 40,
+      'analysis.auto': false,
+      'keyboard.shortcuts': { play: ['Space'] },
       retiredFeature: 'on'
     })
   })

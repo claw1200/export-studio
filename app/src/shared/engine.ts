@@ -11,7 +11,7 @@ export type BandGains = { low: number; mid: number; high: number }
 /** An output the engine can play through. `id` finds it again; `name` labels it even when it is unplugged. */
 export type OutputDevice = { id: string; name: string }
 
-export const OUTPUT_DEVICE_SETTING = 'outputDevice'
+export const OUTPUT_DEVICE_SETTING = 'audio.outputDevice'
 
 /** Null is the system default; undefined is not a device at all. */
 export function parseOutputDevice(raw: unknown): OutputDevice | null | undefined {
