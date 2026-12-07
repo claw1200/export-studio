@@ -37,6 +37,10 @@ export function sameBands<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.every((item, band) => item === b[band])
 }
 
+export function withBand<T>(list: readonly T[], band: number, item: T): T[] {
+  return list.map((existing, i) => (i === band ? item : existing))
+}
+
 export const isHex = (value: unknown): value is string => typeof value === 'string' && HEX.test(value)
 const isOpacity = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1
 const isBlend = (value: unknown): value is GlobalCompositeOperation => BLEND_MODES.some((mode) => mode.id === value)
@@ -75,71 +79,51 @@ export const BAND_BLEND = defineSetting('waveform.bandBlend', {
   formerKeys: [formerField(FORMER_BAND_STYLE_KEY, 'blend', parseBlend)]
 })
 
-/** How the 3-band waveforms are coloured and layered, kept between sessions. */
+/** How the 3-band waveforms are coloured and layered. */
 class BandStyle {
-  private values = $state<BandStyleValues>({
-    colors: [...BAND_COLORS.value],
-    layeredOpacities: [...BAND_OPACITIES.value],
-    blend: BAND_BLEND.value
-  })
-
   get colors(): readonly string[] {
-    return this.values.colors
+    return BAND_COLORS.value
   }
 
   /** Where a band overlaps the bands beneath it; elsewhere it is drawn solid. */
   get layeredOpacities(): readonly number[] {
-    return this.values.layeredOpacities
+    return BAND_OPACITIES.value
   }
 
   get blend(): GlobalCompositeOperation {
-    return this.values.blend
+    return BAND_BLEND.value
   }
 
   setColor(band: number, color: string): void {
     const hex = color.toLowerCase()
-    if (!isHex(hex)) return
-    this.values.colors[band] = hex
-    this.save()
+    if (isHex(hex)) BAND_COLORS.set(withBand(this.colors, band, hex))
   }
 
   setLayeredOpacity(band: number, opacity: number): void {
-    this.values.layeredOpacities[band] = Math.min(1, Math.max(0, opacity))
-    this.save()
+    BAND_OPACITIES.set(withBand(this.layeredOpacities, band, Math.min(1, Math.max(0, opacity))))
   }
 
   setBlend(blend: string): void {
-    if (!isBlend(blend)) return
-    this.values.blend = blend
-    this.save()
+    if (isBlend(blend)) BAND_BLEND.set(blend)
   }
 
   get colorsAreDefault(): boolean {
-    return sameBands(this.values.colors, DEFAULT_BAND_STYLE.colors)
+    return sameBands(this.colors, DEFAULT_BAND_STYLE.colors)
   }
 
   resetColors(): void {
-    this.values.colors = [...DEFAULT_BAND_STYLE.colors]
-    this.save()
+    BAND_COLORS.reset()
   }
 
   get layeringIsDefault(): boolean {
     return (
-      this.values.blend === DEFAULT_BAND_STYLE.blend &&
-      sameBands(this.values.layeredOpacities, DEFAULT_BAND_STYLE.layeredOpacities)
+      this.blend === DEFAULT_BAND_STYLE.blend && sameBands(this.layeredOpacities, DEFAULT_BAND_STYLE.layeredOpacities)
     )
   }
 
   resetLayering(): void {
-    this.values.layeredOpacities = [...DEFAULT_BAND_STYLE.layeredOpacities]
-    this.values.blend = DEFAULT_BAND_STYLE.blend
-    this.save()
-  }
-
-  private save(): void {
-    BAND_COLORS.set($state.snapshot(this.values.colors))
-    BAND_OPACITIES.set($state.snapshot(this.values.layeredOpacities))
-    BAND_BLEND.set(this.values.blend)
+    BAND_OPACITIES.reset()
+    BAND_BLEND.reset()
   }
 }
 

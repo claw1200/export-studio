@@ -1,5 +1,5 @@
 import { defineSetting } from '../settings'
-import { isBandList, isHex, sameBands } from './bandStyle.svelte'
+import { isBandList, isHex, sameBands, withBand } from './bandStyle.svelte'
 
 export const DEFAULT_RGB_GRADIENT: readonly string[] = ['#0054ff', '#02cff7', '#ffffff']
 
@@ -15,30 +15,21 @@ export const RGB_GRADIENT = defineSetting<readonly string[]>('waveform.rgbGradie
 
 /** The colours, low band to high, that an RGB waveform coloured from the audio runs through. */
 class RgbGradient {
-  private stops = $state([...RGB_GRADIENT.value])
-
   get stopsLowToHigh(): readonly string[] {
-    return this.stops
+    return RGB_GRADIENT.value
   }
 
   setStop(band: number, color: string): void {
     const hex = color.toLowerCase()
-    if (!isHex(hex)) return
-    this.stops[band] = hex
-    this.save()
+    if (isHex(hex)) RGB_GRADIENT.set(withBand(this.stopsLowToHigh, band, hex))
   }
 
   get isDefault(): boolean {
-    return sameBands(this.stops, DEFAULT_RGB_GRADIENT)
+    return sameBands(this.stopsLowToHigh, DEFAULT_RGB_GRADIENT)
   }
 
   reset(): void {
-    this.stops = [...DEFAULT_RGB_GRADIENT]
-    this.save()
-  }
-
-  private save(): void {
-    RGB_GRADIENT.set($state.snapshot(this.stops))
+    RGB_GRADIENT.reset()
   }
 }
 

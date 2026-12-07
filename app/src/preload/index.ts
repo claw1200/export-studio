@@ -120,6 +120,10 @@ const api = {
     return ipcRenderer.invoke('settings:applyFile', text)
   },
 
+  onSettingsFileChanged(listener: (values: Record<string, unknown>) => void): () => void {
+    return subscribe<Record<string, unknown>>('settings:fileChanged', listener)
+  },
+
   openSettingsFile(): Promise<string> {
     return ipcRenderer.invoke('settings:openFile')
   },

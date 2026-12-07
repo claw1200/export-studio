@@ -88,14 +88,28 @@ export const AUTO_MASTER = defineSetting('mix.autoMaster', {
   default: DEFAULT_AUTO_MASTER
 })
 
-/** How mix mode's mixer, crossfader, bass swap, master deck and key highlighting behave, kept between sessions. */
+/** How mix mode's mixer, crossfader, bass swap, master deck and key highlighting behave. */
 export class MixPrefs {
-  mixerLayoutId = $state<MixerLayoutId>(MIXER_LAYOUT.value)
-  curveId = $state<CurveId>(CROSSFADER_CURVE.value)
-  swapTimingId = $state<SwapTimingId>(BASS_SWAP_TIMING.value)
+  get mixerLayoutId(): MixerLayoutId {
+    return MIXER_LAYOUT.value
+  }
+
+  get curveId(): CurveId {
+    return CROSSFADER_CURVE.value
+  }
+
+  get swapTimingId(): SwapTimingId {
+    return BASS_SWAP_TIMING.value
+  }
+
   /** The deck that alone has sound becomes the master. See `Mixer.makeSoleAudibleDeckMaster`. */
-  autoMaster = $state(AUTO_MASTER.value)
-  keyHighlightId = $state<KeyHighlightId>(KEY_HIGHLIGHT.value)
+  get autoMaster(): boolean {
+    return AUTO_MASTER.value
+  }
+
+  get keyHighlightId(): KeyHighlightId {
+    return KEY_HIGHLIGHT.value
+  }
 
   get hasEqKnobs(): boolean {
     return this.mixerLayoutId === 'eq'
@@ -115,27 +129,22 @@ export class MixPrefs {
   }
 
   setMixerLayout(id: MixerLayoutId): void {
-    this.mixerLayoutId = id
     MIXER_LAYOUT.set(id)
   }
 
   setCurve(id: CurveId): void {
-    this.curveId = id
     CROSSFADER_CURVE.set(id)
   }
 
   setSwapTiming(id: SwapTimingId): void {
-    this.swapTimingId = id
     BASS_SWAP_TIMING.set(id)
   }
 
   setKeyHighlight(id: KeyHighlightId): void {
-    this.keyHighlightId = id
     KEY_HIGHLIGHT.set(id)
   }
 
   setAutoMaster(on: boolean): void {
-    this.autoMaster = on
     AUTO_MASTER.set(on)
   }
 }

@@ -34,7 +34,13 @@ function persistedFile(name: unknown): JsonFile | undefined {
   return typeof name === 'string' ? FILES[name as PersistedFile] : undefined
 }
 
-export function registerSettings({ beforeWindowReload }: { beforeWindowReload: () => void }): void {
+function sendSettingsToWindows(): void {
+  const values = settings.all()
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.send('settings:fileChanged', values)
+}
+
+export function registerSettings(): void {
+  settings.watchForOutsideEdits(sendSettingsToWindows)
   ipcMain.on('persisted:load', (event, name: unknown) => {
     const file = persistedFile(name)
     event.returnValue = { exists: file?.existed ?? false, values: file?.all() ?? {} }
@@ -46,7 +52,7 @@ export function registerSettings({ beforeWindowReload }: { beforeWindowReload: (
   ipcMain.on('persisted:replace', (_event, name: unknown, next: unknown) =>
     persistedFile(name)?.replaceAll(bagFrom(next))
   )
-  // Every store reads its preferences once at startup, so the defaults only take hold on the next launch.
+  // App state is read once at startup, so its defaults only take hold on the next launch.
   ipcMain.on('settings:reset', () => {
     for (const file of Object.values(FILES)) file.replaceAll(Object.create(null))
     flushSettings()
@@ -60,8 +66,7 @@ export function registerSettings({ beforeWindowReload }: { beforeWindowReload: (
     if (problem) return problem
     settings.replaceText(text)
     settings.flush()
-    beforeWindowReload()
-    for (const win of BrowserWindow.getAllWindows()) win.webContents.reload()
+    sendSettingsToWindows()
     return null
   })
   ipcMain.handle('settings:openFile', () => {

@@ -222,14 +222,6 @@ export class Library {
 
   editError = $state<string | null>(null)
   editLevel = $state<NoticeLevel>('info')
-  writeFileTags = $state(WRITE_FILE_TAGS.value)
-  importArtwork = $state(IMPORT_ARTWORK.value)
-  hideStreaming = $state(HIDE_STREAMING.value)
-  hidePresetTracks = $state(HIDE_PRESET_TRACKS.value)
-  doubleClickToLoad = $state(DOUBLE_CLICK_TO_LOAD.value)
-  browserTrackStyle = $state(BROWSER_TRACK_STYLE.value)
-  browserRowHeight = $state(BROWSER_ROW_HEIGHT.value)
-  hardwareGreen = $state(COMPATIBILITY_TARGET.value)
   importing = $state(false)
   exportingZip = $state(false)
   zipProgress = $state.raw<ZipProgress | null>(null)
@@ -519,28 +511,55 @@ export class Library {
     if (!this.selectedId || !this.selection.has(this.selectedId)) this.selectedId = list[0].id
   }
 
+  get writeFileTags(): boolean {
+    return WRITE_FILE_TAGS.value
+  }
+
+  get importArtwork(): boolean {
+    return IMPORT_ARTWORK.value
+  }
+
+  get hideStreaming(): boolean {
+    return HIDE_STREAMING.value
+  }
+
+  get hidePresetTracks(): boolean {
+    return HIDE_PRESET_TRACKS.value
+  }
+
+  get doubleClickToLoad(): boolean {
+    return DOUBLE_CLICK_TO_LOAD.value
+  }
+
+  get browserTrackStyle(): BrowserTrackStyle {
+    return BROWSER_TRACK_STYLE.value
+  }
+
+  get browserRowHeight(): number {
+    return BROWSER_ROW_HEIGHT.value
+  }
+
+  get hardwareGreen(): string {
+    return COMPATIBILITY_TARGET.value
+  }
+
   setWriteFileTags(on: boolean): void {
-    this.writeFileTags = on
     WRITE_FILE_TAGS.set(on)
   }
 
   setImportArtwork(on: boolean): void {
-    this.importArtwork = on
     IMPORT_ARTWORK.set(on)
   }
 
   setHideStreaming(on: boolean): void {
-    this.hideStreaming = on
     HIDE_STREAMING.set(on)
   }
 
   setHidePresetTracks(on: boolean): void {
-    this.hidePresetTracks = on
     HIDE_PRESET_TRACKS.set(on)
   }
 
   setDoubleClickToLoad(on: boolean): void {
-    this.doubleClickToLoad = on
     DOUBLE_CLICK_TO_LOAD.set(on)
   }
 
@@ -553,20 +572,15 @@ export class Library {
   }
 
   setBrowserTrackStyle(style: BrowserTrackStyle): void {
-    this.browserTrackStyle = style
     BROWSER_TRACK_STYLE.set(style)
   }
 
   setBrowserRowHeight(height: number): void {
-    const next = clampRowHeight(height)
-    if (this.browserRowHeight === next) return
-    this.browserRowHeight = next
-    BROWSER_ROW_HEIGHT.set(next)
+    BROWSER_ROW_HEIGHT.set(clampRowHeight(height))
   }
 
   setHardwareGreen(id: string): void {
     if (!playerById(id)) return
-    this.hardwareGreen = id
     COMPATIBILITY_TARGET.set(id)
   }
 

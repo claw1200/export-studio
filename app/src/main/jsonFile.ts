@@ -1,11 +1,13 @@
 import { app } from 'electron'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
+import { mkdirSync, readFileSync, renameSync, watch, writeFileSync } from 'fs'
 import { dirname, join } from 'path'
 import { parseJsonc, withTopLevelValues } from '../shared/jsonc'
 
 export type Bag = Record<string, unknown>
 
 const WRITE_DEBOUNCE_MS = 150
+/** Editors often write a file in more than one step. */
+const EDIT_SETTLE_MS = 100
 
 export function isPlainObject(raw: unknown): raw is Record<string, unknown> {
   return !!raw && typeof raw === 'object' && !Array.isArray(raw)
@@ -74,6 +76,36 @@ export class JsonFile {
     this.fileText = text
     this.values = bagFrom(parseJsonc(text).value)
     this.scheduleWrite()
+  }
+
+  /** Calls `onEdit` after another app changes the file. An edit that does not parse is left until it does. */
+  watchForOutsideEdits(onEdit: () => void): void {
+    let settling: ReturnType<typeof setTimeout> | null = null
+    try {
+      watch(dirname(this.path), (_event, name) => {
+        if (name !== this.fileName) return
+        if (settling) clearTimeout(settling)
+        settling = setTimeout(() => {
+          if (this.takeOutsideEdit()) onEdit()
+        }, EDIT_SETTLE_MS)
+      })
+    } catch (err) {
+      console.error(`[${this.fileName}] cannot watch for edits`, err)
+    }
+  }
+
+  private takeOutsideEdit(): boolean {
+    let text: string
+    try {
+      text = readFileSync(this.path, 'utf8')
+    } catch {
+      return false
+    }
+    const { value, problems } = parseJsonc(text)
+    if (text === this.fileText || problems.length) return false
+    this.fileText = text
+    this.values = bagFrom(value)
+    return true
   }
 
   text(): string {

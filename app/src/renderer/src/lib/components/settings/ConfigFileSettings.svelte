@@ -6,18 +6,21 @@
   let { title }: { title: string } = $props()
 
   let file = $state<{ path: string; text: string } | null>(null)
+  let savedText = $state('')
   let draft = $state('')
   let problem = $state<string | null>(null)
-  const edited = $derived(file !== null && draft !== file.text)
+  const edited = $derived(file !== null && draft !== savedText)
 
   async function reload(): Promise<void> {
     file = await window.api.readSettingsFile()
-    draft = file.text
+    savedText = draft = file.text
     problem = null
   }
 
-  async function applyAndReload(): Promise<void> {
-    problem = await window.api.applySettingsFile(draft)
+  async function save(): Promise<void> {
+    const text = draft
+    problem = await window.api.applySettingsFile(text)
+    if (!problem) savedText = text
   }
 
   async function openInDefaultApp(): Promise<void> {
@@ -52,10 +55,10 @@
         <button
           class="flex h-7 shrink-0 items-center gap-1.5 primary-button px-3 text-[12px] disabled:pointer-events-none"
           disabled={!edited}
-          onclick={() => void applyAndReload()}
+          onclick={() => void save()}
         >
           <Save class="size-3.5" />
-          Save and reload
+          Save
         </button>
       </div>
     </div>

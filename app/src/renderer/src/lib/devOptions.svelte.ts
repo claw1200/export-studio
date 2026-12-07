@@ -10,10 +10,11 @@ export const DEVELOPER_OPTIONS = defineSetting('developer.enabled', {
 })
 
 class DevOptions {
-  enabled = $state(DEVELOPER_OPTIONS.value)
+  get enabled(): boolean {
+    return DEVELOPER_OPTIONS.value
+  }
 
   setEnabled(on: boolean): void {
-    this.enabled = on
     DEVELOPER_OPTIONS.set(on)
   }
 }

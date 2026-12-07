@@ -70,39 +70,55 @@ export const SHOW_PHRASES = defineSetting('developer.showPhrases', {
   formerKeys: ['showPhrases']
 })
 
-/** Deck preferences that hold for every deck at once, kept between sessions. */
+/** Deck preferences that hold for every deck at once. */
 export class DeckPrefs {
-  quantise = $state(QUANTISE.value)
-  loadAtFirstCue = $state(LOAD_AT_FIRST_CUE.value)
-  cuePlacement = $state(CUE_PLACEMENT.value)
-  snapPlayhead = $state(SNAP_PLAYHEAD.value)
-  unlimitedMemoryCues = $state(UNLIMITED_MEMORY_CUES.value)
-  showPhrases = $state(SHOW_PHRASES.value)
-  tempoReadout = $state(TEMPO_READOUT.value)
   readonly waveform = new WaveformPrefs()
 
+  get quantise(): boolean {
+    return QUANTISE.value
+  }
+
+  get loadAtFirstCue(): boolean {
+    return LOAD_AT_FIRST_CUE.value
+  }
+
+  get cuePlacement(): CuePlacement {
+    return CUE_PLACEMENT.value
+  }
+
+  get snapPlayhead(): boolean {
+    return SNAP_PLAYHEAD.value
+  }
+
+  get unlimitedMemoryCues(): boolean {
+    return UNLIMITED_MEMORY_CUES.value
+  }
+
+  get showPhrases(): boolean {
+    return SHOW_PHRASES.value
+  }
+
+  get tempoReadout(): TempoReadout {
+    return TEMPO_READOUT.value
+  }
+
   setQuantise(on: boolean): void {
-    this.quantise = on
     QUANTISE.set(on)
   }
 
   setLoadAtFirstCue(on: boolean): void {
-    this.loadAtFirstCue = on
     LOAD_AT_FIRST_CUE.set(on)
   }
 
   setSnapPlayhead(on: boolean): void {
-    this.snapPlayhead = on
     SNAP_PLAYHEAD.set(on)
   }
 
   setUnlimitedMemoryCues(on: boolean): void {
-    this.unlimitedMemoryCues = on
     UNLIMITED_MEMORY_CUES.set(on)
   }
 
   setShowPhrases(on: boolean): void {
-    this.showPhrases = on
     SHOW_PHRASES.set(on)
   }
 
@@ -118,12 +134,10 @@ export class DeckPrefs {
   }
 
   setCuePlacement(placement: CuePlacement): void {
-    this.cuePlacement = placement
     CUE_PLACEMENT.set(placement)
   }
 
   setTempoReadout(readout: TempoReadout): void {
-    this.tempoReadout = readout
     TEMPO_READOUT.set(readout)
   }
 }

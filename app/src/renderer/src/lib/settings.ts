@@ -1,3 +1,4 @@
+import { SvelteMap } from 'svelte/reactivity'
 import { sameJson } from '../../../shared/jsonc'
 import { type PersistedFile, splitOutAppState } from '../../../shared/persistedFiles'
 
@@ -109,7 +110,7 @@ function legacyLocalStorage(): Record<string, string> {
 
 const settingsFile = loadSnapshot('settings')
 const stateFile = loadSnapshot('state')
-const settingValues = settingsFile.values
+const settingValues = new SvelteMap(settingsFile.values)
 const stateValues = stateFile.values
 
 // Before settings.json existed, preferences lived in this origin's localStorage.
@@ -119,6 +120,15 @@ if (!settingsFile.existed) {
   for (const [key, value] of Object.entries(legacy.state)) stateValues.set(key, value)
   window.api.replacePersisted('state', Object.fromEntries(stateValues))
 }
+
+function takeEditedFile(values: Record<string, unknown>): void {
+  for (const key of [...settingValues.keys()]) if (!(key in values)) settingValues.delete(key)
+  for (const [key, value] of Object.entries(values)) {
+    if (!sameJson(settingValues.get(key), value)) settingValues.set(key, value)
+  }
+}
+
+if (typeof window !== 'undefined') window.api?.onSettingsFileChanged?.(takeEditedFile)
 
 const upgradingStringFile = settingValues.size > 0 && [...settingValues.values()].every((v) => typeof v === 'string')
 
@@ -164,6 +174,8 @@ export class Setting<T> {
   readonly default: T
   readonly parse: Parse<T>
   private readonly format?: string
+  /** Parsing again only when the stored value changes keeps an object value the same object between reads. */
+  private lastRead?: { raw: unknown; value: T }
 
   constructor(key: string, definition: SettingDefinition<T>) {
     this.key = key
@@ -184,7 +196,9 @@ export class Setting<T> {
   }
 
   get value(): T {
-    return this.parse(settingValues.get(this.key)) ?? this.default
+    const raw = settingValues.get(this.key)
+    if (!this.lastRead || this.lastRead.raw !== raw) this.lastRead = { raw, value: this.parse(raw) ?? this.default }
+    return this.lastRead.value
   }
 
   /** The default is not written, so a later version's better default still reaches this setting. */

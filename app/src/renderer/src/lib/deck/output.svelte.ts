@@ -1,4 +1,5 @@
 import { OUTPUT_DEVICE_SETTING, parseOutputDevice, type OutputDevice } from '../../../../shared/engine'
+import { whenSettingChanges } from '../settingChanges.svelte'
 import { defineSetting, oneOf, setState } from '../settings'
 import { clampUnit, stateFlag, storedVolume, storeStateFlag } from './stored'
 
@@ -30,29 +31,44 @@ export const OUTPUT_DEVICE = defineSetting<OutputDevice | null>(OUTPUT_DEVICE_SE
 export class Output {
   volume = $state(storedVolume())
   muted = $state(stateFlag('muted'))
-  normalisation = $state(NORMALISATION.value)
-  /** Null is the system default. */
-  device = $state<OutputDevice | null>(OUTPUT_DEVICE.value)
   /** What unmuting goes back to when the level was dragged to zero. */
   private unmuteVolume = 1
+  private playingOnId = OUTPUT_DEVICE.value?.id ?? null
 
   constructor() {
     this.unmuteVolume = this.volume > 0 ? this.volume : 1
     this.apply(this.muted ? 0 : this.volume)
     this.applyNormalisation()
+    whenSettingChanges(NORMALISATION, () => this.applyNormalisation())
+    whenSettingChanges(OUTPUT_DEVICE, (device) => {
+      this.playOn(device).catch((err) => console.error('[output] cannot switch device', err))
+    })
+  }
+
+  get normalisation(): Normalisation {
+    return NORMALISATION.value
+  }
+
+  /** Null is the system default. */
+  get device(): OutputDevice | null {
+    return OUTPUT_DEVICE.value
   }
 
   /** Rejects, keeping the current device, when the new one cannot be used. */
   async switchDevice(device: OutputDevice | null): Promise<void> {
-    await window.audio.switchOutput(device?.id ?? null)
-    this.device = device
+    await this.playOn(device)
     OUTPUT_DEVICE.set(device)
   }
 
+  private async playOn(device: OutputDevice | null): Promise<void> {
+    const id = device?.id ?? null
+    if (id === this.playingOnId) return
+    await window.audio.switchOutput(id)
+    this.playingOnId = id
+  }
+
   setNormalisation(normalisation: Normalisation): void {
-    this.normalisation = normalisation
     NORMALISATION.set(normalisation)
-    this.applyNormalisation()
   }
 
   setVolume(volume: number): void {

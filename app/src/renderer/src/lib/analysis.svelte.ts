@@ -143,7 +143,7 @@ export function analysable(track: Track): boolean {
 
 /** Analysis settings, and the progress of the analysis running in the main process. */
 export class Analysis {
-  settings = $state<AnalysisSettings>(storedSettings())
+  readonly settings: AnalysisSettings = $derived(storedSettings())
   progress = $state.raw<AnalysisProgress | null>(null)
   running = $derived(!!this.progress && this.progress.done + this.progress.failed < this.progress.total)
   /** The most recent failure in this batch. */
@@ -169,12 +169,10 @@ export class Analysis {
   }
 
   set<K extends keyof AnalysisSettings>(key: K, value: AnalysisSettings[K]): void {
-    this.settings[key] = value
-    this.save()
+    this.save({ ...this.settings, [key]: value })
   }
 
-  private save(): void {
-    const s = this.settings
+  private save(s: AnalysisSettings): void {
     AUTO_ANALYSE.set(s.auto)
     GRID_MODE.set(s.gridMode)
     BPM_RANGE.set([s.minBpm, s.maxBpm])
@@ -190,13 +188,11 @@ export class Analysis {
   }
 
   resetSettings(): void {
-    this.settings = { ...DEFAULT_ANALYSIS_SETTINGS }
-    this.save()
+    this.save(DEFAULT_ANALYSIS_SETTINGS)
   }
 
   setRange(minBpm: number, maxBpm: number): void {
-    this.set('minBpm', minBpm)
-    this.set('maxBpm', maxBpm)
+    this.save({ ...this.settings, minBpm, maxBpm })
   }
 
   options(s: AnalysisSettings = this.settings): AnalysisOptions {

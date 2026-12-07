@@ -1,3 +1,4 @@
+import { whenSettingChanges } from './settingChanges.svelte'
 import { defineSetting, type Parse } from './settings'
 
 /** The highlight used until a custom color is saved. */
@@ -36,18 +37,18 @@ function paint(color: string): void {
 
 /** The highlight color, kept between sessions. */
 export class Accent {
-  color = $state(ACCENT_COLOR.value)
-
   constructor() {
     paint(this.color)
+    whenSettingChanges(ACCENT_COLOR, paint)
+  }
+
+  get color(): string {
+    return ACCENT_COLOR.value
   }
 
   set(color: string): void {
     const hex = color.toLowerCase()
-    if (!HEX.test(hex) || hex === this.color) return
-    this.color = hex
-    paint(hex)
-    ACCENT_COLOR.set(hex)
+    if (HEX.test(hex)) ACCENT_COLOR.set(hex)
   }
 }
 

@@ -11,6 +11,7 @@ import {
   type LayerModifier,
   withoutModifier
 } from './keymap'
+import { whenSettingChanges } from './settingChanges.svelte'
 import { defineSetting } from './settings'
 
 export type ActionHandler = (() => void) | { down: () => void; up: () => void }
@@ -76,8 +77,6 @@ function firesIn(spec: ActionSpec, chord: string, target: EventTarget | null): b
 }
 
 export class Keybinds {
-  overrides = $state<Overrides>(structuredClone(SHORTCUTS.value))
-  layerModifier = $state<LayerModifier>(LAYER_MODIFIER.value)
   readonly bindings: Record<ActionId, readonly string[]> = $derived({ ...DEFAULT_BINDINGS, ...this.overrides })
   private readonly actionByChord = $derived.by(() => {
     const map = new Map<string, ActionId>()
@@ -90,6 +89,18 @@ export class Keybinds {
   private held = new Map<string, ActionHandler>()
   private swallowed = new Set<string>()
   private suspended = 0
+
+  constructor() {
+    whenSettingChanges(LAYER_MODIFIER, this.releaseAll)
+  }
+
+  get overrides(): Overrides {
+    return SHORTCUTS.value
+  }
+
+  get layerModifier(): LayerModifier {
+    return LAYER_MODIFIER.value
+  }
 
   register(handlers: Partial<Record<ActionId, ActionHandler>>, layer: KeyLayer = 'plain'): () => void {
     const map = layer === 'modified' ? this.modified : this.handlers
@@ -126,8 +137,6 @@ export class Keybinds {
   }
 
   setLayerModifier(modifier: LayerModifier): void {
-    this.releaseAll()
-    this.layerModifier = modifier
     LAYER_MODIFIER.set(modifier)
   }
 
@@ -148,13 +157,14 @@ export class Keybinds {
 
   setBinding(id: ActionId, chords: readonly string[]): void {
     const next = [...new Set(chords)]
+    const overrides = { ...this.overrides }
     for (const other of ACTION_IDS) {
       if (other === id) continue
       const kept = this.bindings[other].filter((c) => !next.includes(c))
-      if (kept.length !== this.bindings[other].length) this.override(other, kept)
+      if (kept.length !== this.bindings[other].length) override(overrides, other, kept)
     }
-    this.override(id, next)
-    this.save()
+    override(overrides, id, next)
+    SHORTCUTS.set(overrides)
   }
 
   resetBinding(id: ActionId): void {
@@ -162,14 +172,8 @@ export class Keybinds {
   }
 
   resetAll(): void {
-    this.overrides = {}
-    this.save()
-    this.setLayerModifier(DEFAULT_LAYER_MODIFIER)
-  }
-
-  private override(id: ActionId, chords: string[]): void {
-    if (sameChords(chords, DEFAULT_BINDINGS[id])) delete this.overrides[id]
-    else this.overrides[id] = chords
+    SHORTCUTS.reset()
+    LAYER_MODIFIER.reset()
   }
 
   suspend(): () => void {
@@ -181,10 +185,6 @@ export class Keybinds {
       resumed = true
       this.suspended--
     }
-  }
-
-  private save(): void {
-    SHORTCUTS.set($state.snapshot(this.overrides))
   }
 
   keydown = (e: KeyboardEvent): void => {
@@ -221,6 +221,11 @@ export class Keybinds {
     this.swallowed.clear()
     for (const handler of handlers) release(handler)
   }
+}
+
+function override(overrides: Overrides, id: ActionId, chords: string[]): void {
+  if (sameChords(chords, DEFAULT_BINDINGS[id])) delete overrides[id]
+  else overrides[id] = chords
 }
 
 function release(handler: ActionHandler): void {

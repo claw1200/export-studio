@@ -87,7 +87,7 @@ app.whenReady().then(() => {
   buildMenu()
   registerFiles()
   loadSettings()
-  registerSettings({ beforeWindowReload: () => audio.stop() })
+  registerSettings()
   registerUpdates()
 
   ipcMain.handle('engine:call', async (_e, ...args: EngineCallArgs) => {

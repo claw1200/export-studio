@@ -44,8 +44,10 @@ export interface Api {
   /** Clears every preference and all app state, and quits the app. */
   resetSettings(): void
   readSettingsFile(): Promise<{ path: string; text: string }>
-  /** Replaces every preference with the file's text and reloads the window, or returns why the text was refused. */
+  /** Replaces every preference with the file's text, or returns why the text was refused. */
   applySettingsFile(text: string): Promise<string | null>
+  /** After a save from the config editor, or an edit made in another app. */
+  onSettingsFileChanged(listener: (values: Record<string, unknown>) => void): () => void
   /** Opens the file in the system's default app, and returns the error message, empty when it opened. */
   openSettingsFile(): Promise<string>
   /** The newest GitHub release on this build's channel, if newer than the running version. */

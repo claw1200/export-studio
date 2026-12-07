@@ -1,4 +1,5 @@
 import { Listeners } from '../listeners'
+import { whenSettingChanges } from '../settingChanges.svelte'
 import { defineSetting, flag, getState, numberIn, oneOf, type Setting, setState, wholeNumberIn } from '../settings'
 import type { Waveform, WaveformMode } from '../waveform/data'
 import type { WidthFraction } from '../waveform/frame'
@@ -39,6 +40,8 @@ export const WAVEFORM_QUALITIES: Record<WaveformMode, Setting<Percent>> = {
     formerKey: 'waveQuality3band'
   })
 }
+
+const WAVEFORM_MODES = Object.keys(WAVEFORM_QUALITIES) as WaveformMode[]
 
 export const MAX_FALL_BLOCKS_PER_QUALITY = 10
 export const FALL_BLOCKS_PER_QUALITY_STEP = 0.05
@@ -118,23 +121,41 @@ function snapToStep(value: number, min: number, max: number, step: number): numb
   return Number((steps * step).toFixed(2))
 }
 
-/** How every deck's waveforms are drawn, kept between sessions. */
+/** How every deck's waveforms are drawn. */
 export class WaveformPrefs {
   mode = $state<WaveformMode>((getState('waveformMode') as WaveformMode) || '3band')
-  qualities = $state<Record<WaveformMode, Percent>>({
+  readonly qualities: Record<WaveformMode, Percent> = $derived({
     rgb: WAVEFORM_QUALITIES.rgb.value,
     '3band': WAVEFORM_QUALITIES['3band'].value
   })
-  fallBlocksPerQuality = $state(THREE_BAND_SMOOTHING.value)
-  customRgbColors = $state(CUSTOM_RGB_COLORS.value)
-  heightScales = $state<Record<WaveformView, number>>({
+  readonly heightScales: Record<WaveformView, number> = $derived({
     detail: WAVEFORM_HEIGHTS.detail.value,
     overview: WAVEFORM_HEIGHTS.overview.value
   })
   zoom = $state(Number(getState('waveformZoom')) || 1)
-  playheadPlacement = $state(PLAYHEAD_PLACEMENT.value)
 
   private changed = new Listeners<[change: WaveformChange]>()
+
+  constructor() {
+    for (const mode of WAVEFORM_MODES) {
+      whenSettingChanges(WAVEFORM_QUALITIES[mode], (_quality, previous) =>
+        this.emit({ kind: 'quality', mode, wasOff: previous <= 0 })
+      )
+    }
+    whenSettingChanges(CUSTOM_RGB_COLORS, () => this.emit({ kind: 'rgbColorSource' }))
+  }
+
+  get fallBlocksPerQuality(): number {
+    return THREE_BAND_SMOOTHING.value
+  }
+
+  get customRgbColors(): boolean {
+    return CUSTOM_RGB_COLORS.value
+  }
+
+  get playheadPlacement(): PlayheadPlacement {
+    return PLAYHEAD_PLACEMENT.value
+  }
 
   subscribe(listener: (change: WaveformChange) => void): () => void {
     return this.changed.add(listener)
@@ -179,33 +200,19 @@ export class WaveformPrefs {
   }
 
   setQuality(mode: WaveformMode, quality: Percent): void {
-    const q = Math.min(MAX_QUALITY[mode], Math.max(0, Math.round(quality)))
-    if (this.qualities[mode] === q) return
-    const wasOff = this.qualities[mode] <= 0
-    this.qualities[mode] = q
-    WAVEFORM_QUALITIES[mode].set(q)
-    this.emit({ kind: 'quality', mode, wasOff })
+    WAVEFORM_QUALITIES[mode].set(Math.min(MAX_QUALITY[mode], Math.max(0, Math.round(quality))))
   }
 
   setFallBlocksPerQuality(scale: number): void {
-    const snapped = snapToStep(scale, 0, MAX_FALL_BLOCKS_PER_QUALITY, FALL_BLOCKS_PER_QUALITY_STEP)
-    if (this.fallBlocksPerQuality === snapped) return
-    this.fallBlocksPerQuality = snapped
-    THREE_BAND_SMOOTHING.set(snapped)
+    THREE_BAND_SMOOTHING.set(snapToStep(scale, 0, MAX_FALL_BLOCKS_PER_QUALITY, FALL_BLOCKS_PER_QUALITY_STEP))
   }
 
   setCustomRgbColors(on: boolean): void {
-    if (this.customRgbColors === on) return
-    this.customRgbColors = on
     CUSTOM_RGB_COLORS.set(on)
-    this.emit({ kind: 'rgbColorSource' })
   }
 
   setHeightScale(view: WaveformView, scale: number): void {
-    const snapped = snapToStep(scale, MIN_HEIGHT_SCALE, 1, HEIGHT_SCALE_STEP)
-    if (this.heightScales[view] === snapped) return
-    this.heightScales[view] = snapped
-    WAVEFORM_HEIGHTS[view].set(snapped)
+    WAVEFORM_HEIGHTS[view].set(snapToStep(scale, MIN_HEIGHT_SCALE, 1, HEIGHT_SCALE_STEP))
   }
 
   get heightScalesAreDefault(): boolean {
@@ -218,7 +225,6 @@ export class WaveformPrefs {
   }
 
   setPlayheadPlacement(placement: PlayheadPlacement): void {
-    this.playheadPlacement = placement
     PLAYHEAD_PLACEMENT.set(placement)
   }
 
