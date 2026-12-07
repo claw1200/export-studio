@@ -5,8 +5,10 @@
     DEFAULT_AUTO_MASTER,
     DEFAULT_CURVE_ID,
     DEFAULT_KEY_HIGHLIGHT_ID,
+    DEFAULT_MIXER_LAYOUT_ID,
     DEFAULT_SWAP_TIMING_ID,
     KEY_HIGHLIGHTS,
+    MIXER_LAYOUTS,
     SWAP_TIMINGS
   } from '$lib/mix/prefs.svelte'
   import MixCurvePreview from '../mix/MixCurvePreview.svelte'
@@ -21,6 +23,11 @@
   const mixPrefs = decks.mixPrefs
 
   const defaults = allOf(
+    setting(
+      () => mixPrefs.mixerLayoutId,
+      DEFAULT_MIXER_LAYOUT_ID,
+      (id) => mixPrefs.setMixerLayout(id)
+    ),
     setting(
       () => mixPrefs.curveId,
       DEFAULT_CURVE_ID,
@@ -47,6 +54,13 @@
 <SettingsPage {title} {defaults}>
   <MixCurvePreview curve={mixPrefs.curve} range={mixPrefs.swapRange} />
   <div class="flex flex-col gap-1">
+    <SettingChoice
+      label="Mixer"
+      description="Basic shows the bass swap alone. 3-band EQ adds high, mid and low knobs for each deck."
+      options={MIXER_LAYOUTS}
+      current={mixPrefs.mixerLayoutId}
+      onpick={(id) => mixPrefs.setMixerLayout(id)}
+    />
     <SettingChoice
       label="Crossfader curve"
       description="How quickly a deck fades out as the fader moves away from it."

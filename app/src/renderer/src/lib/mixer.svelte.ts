@@ -11,6 +11,7 @@ import {
   type BassSwap
 } from './crossfade'
 import { Deck } from './deck/deck.svelte'
+import { bassSwapKnob, clampKnob, FLAT_EQ, type DeckEq, type EqBand, type KnobPosition } from './mix/eq'
 import type { MixPrefs } from './mix/prefs.svelte'
 import { Player } from './player.svelte'
 import { getSetting, setSetting } from './settings'
@@ -35,7 +36,8 @@ export class Mixer {
   master: Player
   synced = $state(false)
   swapBass = $state(getSetting('swapBass') === 'true')
-  lowKnobs = $state.raw<[a: number, b: number]>([1, 1])
+  private bassShares = $state.raw<[a: number, b: number]>([1, 1])
+  eqs = $state.raw<[a: DeckEq, b: DeckEq]>([FLAT_EQ, FLAT_EQ])
 
   private readonly players: readonly [Player, Player]
   private swap: BassSwap = startBassSwap(this.crossfader)
@@ -65,6 +67,27 @@ export class Mixer {
 
   label(player: Player): 'A' | 'B' {
     return player === this.a ? 'A' : 'B'
+  }
+
+  private side(player: Player): 0 | 1 {
+    return player === this.a ? 0 : 1
+  }
+
+  swapDrivesKnob(band: EqBand): boolean {
+    return this.swapBass && band === 'low'
+  }
+
+  eqKnob(player: Player, band: EqBand): KnobPosition {
+    return this.swapDrivesKnob(band)
+      ? bassSwapKnob(this.bassShares[this.side(player)])
+      : this.eqs[this.side(player)][band]
+  }
+
+  setEq(player: Player, band: EqBand, position: KnobPosition): void {
+    const side = this.side(player)
+    const eqs: [DeckEq, DeckEq] = [...this.eqs]
+    eqs[side] = { ...eqs[side], [band]: clampKnob(position) }
+    this.eqs = eqs
   }
 
   get canSync(): boolean {
@@ -163,11 +186,11 @@ export class Mixer {
     this.b.deck.setGain(b)
     if (this.swapBass) {
       this.swap = bassSwap(this.swap, this.crossfader, this.prefs.swapRange)
-      this.lowKnobs = [1 - this.swap.share, this.swap.share]
-      this.a.deck.setIsolatorLow(bassLevel(this.lowKnobs[0]))
-      this.b.deck.setIsolatorLow(bassLevel(this.lowKnobs[1]))
+      this.bassShares = [1 - this.swap.share, this.swap.share]
+      this.a.deck.setIsolatorLow(bassLevel(this.bassShares[0]))
+      this.b.deck.setIsolatorLow(bassLevel(this.bassShares[1]))
     } else {
-      this.lowKnobs = [1, 1]
+      this.bassShares = [1, 1]
       this.a.deck.bypassIsolator()
       this.b.deck.bypassIsolator()
     }
