@@ -4,10 +4,10 @@ import type { KeyMatch } from './harmonic'
 
 export type CurveId = 'smooth' | 'normal' | 'sharp'
 export type SwapTimingId = 'early' | 'centre' | 'late'
-export type MixerLayoutId = 'basic' | 'eq'
+export type MixerLayoutId = 'simple' | 'eq'
 
 export const MIXER_LAYOUTS: { id: MixerLayoutId; label: string }[] = [
-  { id: 'basic', label: 'Basic' },
+  { id: 'simple', label: 'Simple' },
   { id: 'eq', label: '3-band EQ' }
 ]
 
@@ -37,7 +37,7 @@ export const KEY_HIGHLIGHTS: { id: KeyHighlightId; label: string }[] = [
   { id: 'boost', label: '+7' }
 ]
 
-export const DEFAULT_MIXER_LAYOUT_ID: MixerLayoutId = 'basic'
+export const DEFAULT_MIXER_LAYOUT_ID: MixerLayoutId = 'simple'
 export const DEFAULT_CURVE_ID: CurveId = 'normal'
 export const DEFAULT_SWAP_TIMING_ID: SwapTimingId = 'centre'
 export const DEFAULT_KEY_HIGHLIGHT_ID: KeyHighlightId = 'adjacent'

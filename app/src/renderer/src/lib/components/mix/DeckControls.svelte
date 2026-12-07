@@ -29,28 +29,28 @@
   class="flex items-center gap-3 rounded-lg border border-line-soft bg-surface px-4 py-3"
   aria-label="Deck controls"
 >
-  <PlayButton
-    size="lg"
-    stopsInsteadOfPausing
-    playing={mixer.playing}
-    disabled={!mixer.playable && !mixer.playing}
-    onclick={() => mixer.toggle()}
-    label={mixer.playing ? 'Stop' : 'Play'}
-    title={playTitle}
-  />
-  <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+  <div class="flex shrink-0 flex-col items-center gap-1">
+    <PlayButton
+      size="lg"
+      stopsInsteadOfPausing
+      playing={mixer.playing}
+      disabled={!mixer.playable && !mixer.playing}
+      onclick={() => mixer.toggle()}
+      label={mixer.playing ? 'Stop' : 'Play'}
+      title={playTitle}
+    />
     <div class="text-[11px] font-medium text-faint">{mixer.playing ? 'Stop' : 'Play both'}</div>
-    <button
-      class={[
-        'h-7 w-full rounded-md text-[11px] font-bold tracking-wider transition-colors disabled:cursor-not-allowed disabled:opacity-40',
-        mixer.synced
-          ? 'bg-accent text-on-accent hover:brightness-110'
-          : 'border border-line text-muted hover:bg-hover hover:text-fg'
-      ]}
-      disabled={!mixer.canSync}
-      aria-pressed={mixer.synced}
-      title={syncTitle}
-      onclick={() => mixer.setSynced(!mixer.synced)}>SYNC</button
-    >
   </div>
+  <button
+    class={[
+      'h-7 min-w-0 flex-1 rounded-md text-[11px] font-bold tracking-wider transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+      mixer.synced
+        ? 'bg-accent text-on-accent hover:brightness-110'
+        : 'border border-line text-muted hover:bg-hover hover:text-fg'
+    ]}
+    disabled={!mixer.canSync}
+    aria-pressed={mixer.synced}
+    title={syncTitle}
+    onclick={() => mixer.setSynced(!mixer.synced)}>SYNC</button
+  >
 </section>

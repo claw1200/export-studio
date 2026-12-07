@@ -56,7 +56,7 @@
   <div class="flex flex-col gap-1">
     <SettingChoice
       label="Mixer"
-      description="Basic shows the bass swap alone. 3-band EQ adds high, mid and low knobs for each deck."
+      description="Simple shows the bass swap alone. 3-band EQ adds high, mid and low knobs for each deck."
       options={MIXER_LAYOUTS}
       current={mixPrefs.mixerLayoutId}
       onpick={(id) => mixPrefs.setMixerLayout(id)}

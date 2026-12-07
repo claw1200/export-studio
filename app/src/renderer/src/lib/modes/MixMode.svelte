@@ -5,7 +5,7 @@
   import { Mixer } from '$lib/mixer.svelte'
   import type { Player } from '$lib/player.svelte'
   import type { Track } from '$lib/types'
-  import BasicMixer from '$lib/components/mix/BasicMixer.svelte'
+  import SimpleMixer from '$lib/components/mix/SimpleMixer.svelte'
   import DeckControls from '$lib/components/mix/DeckControls.svelte'
   import EqMixer from '$lib/components/mix/EqMixer.svelte'
   import MixDeck from '$lib/components/mix/MixDeck.svelte'
@@ -20,7 +20,7 @@
   const [a, b] = players
   const mixer = new Mixer(a, b, decks.mixPrefs)
 
-  const MIXER_COMPONENTS: Record<MixerLayoutId, typeof BasicMixer> = { basic: BasicMixer, eq: EqMixer }
+  const MIXER_COMPONENTS: Record<MixerLayoutId, typeof SimpleMixer> = { simple: SimpleMixer, eq: EqMixer }
   const MixerLayout = $derived(MIXER_COMPONENTS[decks.mixPrefs.mixerLayoutId])
 
   $effect(() => keybinds.register(playOnlyKeys(a)))
