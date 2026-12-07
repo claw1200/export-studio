@@ -1,7 +1,18 @@
 <script lang="ts">
-  import { BPM_RANGES, MAX_CONCURRENCY } from '$lib/analysis.svelte'
+  import {
+    AUTO_ANALYSE,
+    BPM_RANGE,
+    BPM_RANGES,
+    ANALYSIS_CONCURRENCY,
+    DETECT_KEY,
+    DETECT_PHRASES,
+    GRID_MODE,
+    HIGH_PRECISION,
+    MAX_CONCURRENCY,
+    ROUND_BPM
+  } from '$lib/analysis.svelte'
   import { getApp } from '$lib/context'
-  import { DEFAULT_LIBRARY_PREFS } from '$lib/library.svelte'
+  import { DEFAULT_LIBRARY_PREFS, IMPORT_ARTWORK } from '$lib/library.svelte'
   import type { GridMode } from '../../../../../preload/analysis'
   import type { Choice } from './choice'
   import { allOf, setting } from './resettable'
@@ -43,14 +54,14 @@
 <SettingsPage {title} {defaults}>
   <SettingsGroup title="Import">
     <SettingToggle
-      label="Analyse imported tracks"
-      description="Work out the beatgrid, tempo, key and phrases of new tracks as soon as they are imported."
+      label={AUTO_ANALYSE.label}
+      description={AUTO_ANALYSE.description}
       on={s.auto}
       onflip={() => analysis.set('auto', !s.auto)}
     />
     <SettingToggle
-      label="Import artwork"
-      description="Copy cover art embedded in the files into rekordbox."
+      label={IMPORT_ARTWORK.label}
+      description={IMPORT_ARTWORK.description}
       on={library.importArtwork}
       onflip={() => library.setImportArtwork(!library.importArtwork)}
     />
@@ -58,28 +69,28 @@
 
   <SettingsGroup title="Beatgrid">
     <SettingChoice
-      label="Grid"
-      description="Normal fits one tempo to the whole track. Dynamic follows tempo changes, for live recordings and tracks that speed up."
+      label={GRID_MODE.label}
+      description={GRID_MODE.description}
       options={GRID_MODES}
       current={s.gridMode}
       onpick={(mode) => analysis.set('gridMode', mode)}
     />
     <SettingChoice
-      label="BPM range"
-      description="The tempo during track analysis is always picked inside this range."
+      label={BPM_RANGE.label}
+      description={BPM_RANGE.description}
       options={RANGES}
       current="{s.minBpm}-{s.maxBpm}"
       onpick={setRange}
     />
     <SettingToggle
-      label="High precision"
-      description="Put each beat on the start of the kick or snare, to the millisecond. Off places beats from the onset curve, which is a little less exact."
+      label={HIGH_PRECISION.label}
+      description={HIGH_PRECISION.description}
       on={s.highPrecision}
       onflip={() => analysis.set('highPrecision', !s.highPrecision)}
     />
     <SettingToggle
-      label="Round BPM"
-      description="Snap the tempo to a whole number when it is within 0.05 BPM of one, as most produced music is."
+      label={ROUND_BPM.label}
+      description={ROUND_BPM.description}
       on={s.roundBpm}
       onflip={() => analysis.set('roundBpm', !s.roundBpm)}
     />
@@ -87,20 +98,20 @@
 
   <SettingsGroup title="Key and more">
     <SettingToggle
-      label="Detect key"
-      description="Work out the musical key as well as the beatgrid."
+      label={DETECT_KEY.label}
+      description={DETECT_KEY.description}
       on={s.key}
       onflip={() => analysis.set('key', !s.key)}
     />
     <SettingToggle
-      label="Detect phrases"
-      description="Find each intro, build, drop, breakdown and outro, and save them as rekordbox phrases."
+      label={DETECT_PHRASES.label}
+      description={DETECT_PHRASES.description}
       on={s.phrases}
       onflip={() => analysis.set('phrases', !s.phrases)}
     />
     <SettingChoice
-      label="Tracks analysed at once"
-      description="More is faster on machines with many cores, but leaves less for playback."
+      label={ANALYSIS_CONCURRENCY.label}
+      description={ANALYSIS_CONCURRENCY.description}
       options={CONCURRENCY}
       current={String(s.concurrency)}
       onpick={(id) => analysis.set('concurrency', Number(id))}

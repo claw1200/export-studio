@@ -1,4 +1,4 @@
-import { defineSetting, formerField, type Parse } from '../settings'
+import { defineSetting, formerField, oneOf, type Parse } from '../settings'
 
 export const BAND_NAMES_LOW_TO_HIGH = ['Low', 'Mid', 'High'] as const
 
@@ -47,21 +47,28 @@ function bandListOf<T>(valid: (item: unknown) => item is T): Parse<T[]> {
 
 const FORMER_BAND_STYLE_KEY = 'waveformBandStyle'
 
-const COLORS = defineSetting('waveform.bandColors', {
+export const BAND_COLORS = defineSetting('waveform.bandColors', {
   tab: 'theme',
+  label: '3-band colors',
+  description: 'Fill color for the low, mid and high bands, as hex colors.',
   parse: bandListOf(isHex),
   default: DEFAULT_BAND_STYLE.colors,
   formerKeys: [formerField(FORMER_BAND_STYLE_KEY, 'colors', bandListOf(isHex))]
 })
-const LAYERED_OPACITIES = defineSetting('waveform.bandOpacities', {
+export const BAND_OPACITIES = defineSetting('waveform.bandOpacities', {
   tab: 'developer',
+  label: '3-band opacities',
+  description:
+    'For the low, mid and high bands, from 0 to 1: how much of the bands beneath show through where they overlap.',
   parse: bandListOf(isOpacity),
   default: DEFAULT_BAND_STYLE.layeredOpacities,
   formerKeys: [formerField(FORMER_BAND_STYLE_KEY, 'layeredOpacities', bandListOf(isOpacity))]
 })
-const parseBlend: Parse<GlobalCompositeOperation> = (raw) => (isBlend(raw) ? raw : undefined)
-const BLEND = defineSetting('waveform.bandBlend', {
+const parseBlend = oneOf(BLEND_MODES.map((mode) => mode.id))
+export const BAND_BLEND = defineSetting('waveform.bandBlend', {
   tab: 'developer',
+  label: 'Blend',
+  description: 'How each band mixes with the bands beneath it where they overlap.',
   parse: parseBlend,
   default: DEFAULT_BAND_STYLE.blend,
   formerKeys: [formerField(FORMER_BAND_STYLE_KEY, 'blend', parseBlend)]
@@ -70,9 +77,9 @@ const BLEND = defineSetting('waveform.bandBlend', {
 /** How the 3-band waveforms are coloured and layered, kept between sessions. */
 class BandStyle {
   private values = $state<BandStyleValues>({
-    colors: [...COLORS.value],
-    layeredOpacities: [...LAYERED_OPACITIES.value],
-    blend: BLEND.value
+    colors: [...BAND_COLORS.value],
+    layeredOpacities: [...BAND_OPACITIES.value],
+    blend: BAND_BLEND.value
   })
 
   get colors(): readonly string[] {
@@ -129,9 +136,9 @@ class BandStyle {
   }
 
   private save(): void {
-    COLORS.set($state.snapshot(this.values.colors))
-    LAYERED_OPACITIES.set($state.snapshot(this.values.layeredOpacities))
-    BLEND.set(this.values.blend)
+    BAND_COLORS.set($state.snapshot(this.values.colors))
+    BAND_OPACITIES.set($state.snapshot(this.values.layeredOpacities))
+    BAND_BLEND.set(this.values.blend)
   }
 }
 

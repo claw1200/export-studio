@@ -1,5 +1,12 @@
 import { api } from './api'
-import { clampRowHeight, parseRowHeight, ROW_HEIGHT_DEFAULT } from './browserColumns'
+import {
+  clampRowHeight,
+  parseRowHeight,
+  ROW_HEIGHT_DEFAULT,
+  ROW_HEIGHT_MAX,
+  ROW_HEIGHT_MIN,
+  ROW_HEIGHT_STEP
+} from './browserColumns'
 import { browserPreviews } from './browserPreview.svelte'
 import { CuePalette } from './cuePalette.svelte'
 import { clearDetailCache } from './deck/session.svelte'
@@ -8,7 +15,7 @@ import { cueStats, newestFirst, type SortKey, sortTracks, type TrackSort } from 
 import { buildTree, type TreeNode } from './library/tree'
 import { duplicateGroups, rankCopies } from './library/duplicates'
 import { verdictForTrack } from './hardware/compatibility'
-import { DEFAULT_GREEN, playerById } from './hardware/players'
+import { DEFAULT_GREEN, playerById, PLAYERS } from './hardware/players'
 import { isRekordboxPresetTrack } from './library/factory'
 import { loadViews, looseTrack, matchesTrack, pathKey, saveViews, type FileEntry } from './library/views'
 import { Listeners } from './listeners'
@@ -63,26 +70,35 @@ export const DEFAULT_LIBRARY_PREFS = {
   hardwareGreen: DEFAULT_GREEN
 }
 
-const WRITE_FILE_TAGS = defineSetting('library.writeFileTags', {
+export const WRITE_FILE_TAGS = defineSetting('library.writeFileTags', {
   tab: 'database',
+  label: 'Write track info to file tags',
+  description:
+    'When you edit title, artist, album and other text fields, also save them into the audio files’ own tags. Off keeps changes in rekordbox only. Rating and colour always stay in rekordbox.',
   parse: flag,
   default: DEFAULT_LIBRARY_PREFS.writeFileTags,
   formerKeys: ['writeFileTags']
 })
-const IMPORT_ARTWORK = defineSetting('analysis.importArtwork', {
+export const IMPORT_ARTWORK = defineSetting('analysis.importArtwork', {
   tab: 'analysis',
+  label: 'Import artwork',
+  description: 'Copy cover art embedded in the files into rekordbox.',
   parse: flag,
   default: DEFAULT_LIBRARY_PREFS.importArtwork,
   formerKeys: ['importArtwork']
 })
-const DOUBLE_CLICK_TO_LOAD = defineSetting('browser.doubleClickToLoad', {
+export const DOUBLE_CLICK_TO_LOAD = defineSetting('browser.doubleClickToLoad', {
   tab: 'general',
+  label: 'Double-click to load',
+  description: 'Single-click only selects a track. Double-click loads it and starts playback.',
   parse: flag,
   default: DEFAULT_LIBRARY_PREFS.doubleClickToLoad,
   formerKeys: ['doubleClickToLoad']
 })
-const BROWSER_TRACK_STYLE = defineSetting<BrowserTrackStyle>('browser.trackStyle', {
+export const BROWSER_TRACK_STYLE = defineSetting<BrowserTrackStyle>('browser.trackStyle', {
   tab: 'display',
+  label: 'Track style',
+  description: 'Standard shows more tracks. Alternative combines the title and artist, but shows the full artwork.',
   parse: oneOf(['standard', 'alternative']),
   default: DEFAULT_LIBRARY_PREFS.browserTrackStyle,
   formerKeys: [
@@ -90,26 +106,39 @@ const BROWSER_TRACK_STYLE = defineSetting<BrowserTrackStyle>('browser.trackStyle
     { key: 'browserArtwork', parse: (raw) => (raw === 'whole' ? 'alternative' : undefined) }
   ]
 })
-const BROWSER_ROW_HEIGHT = defineSetting('browser.rowHeight', {
+export const BROWSER_ROW_HEIGHT = defineSetting('browser.rowHeight', {
   tab: 'display',
+  label: 'Track height',
+  description: 'Height of each track in the browser. Text, artwork and waveforms scale with it.',
+  format: `Pixels, from ${ROW_HEIGHT_MIN} to ${ROW_HEIGHT_MAX} in steps of ${ROW_HEIGHT_STEP}.`,
   parse: parseRowHeight,
   default: DEFAULT_LIBRARY_PREFS.browserRowHeight,
   formerKeys: ['browserRowHeight']
 })
-const COMPATIBILITY_TARGET = defineSetting('browser.compatibilityTarget', {
+export const COMPATIBILITY_TARGET = defineSetting('browser.compatibilityTarget', {
   tab: 'display',
+  label: 'Target',
+  description:
+    'Green plays on this player and every newer one. Yellow plays here, but not on a newer player. Red will not play here.',
+  format: `A player id: ${PLAYERS.map((player) => JSON.stringify(player.id)).join(', ')}.`,
   parse: (raw) => (typeof raw === 'string' && playerById(raw) ? raw : undefined),
   default: DEFAULT_LIBRARY_PREFS.hardwareGreen,
   formerKeys: ['hardwareGreen']
 })
-const HIDE_STREAMING = defineSetting('browser.hideStreaming', {
+export const HIDE_STREAMING = defineSetting('browser.hideStreaming', {
   tab: 'display',
+  label: 'Hide streaming tracks',
+  description:
+    'Leave tracks from streaming services out of the collection, playlists, histories and tags. They stay in rekordbox.',
   parse: flag,
   default: DEFAULT_LIBRARY_PREFS.hideStreaming,
   formerKeys: ['hideStreaming']
 })
-const HIDE_PRESET_TRACKS = defineSetting('browser.hidePresetTracks', {
+export const HIDE_PRESET_TRACKS = defineSetting('browser.hidePresetTracks', {
   tab: 'display',
+  label: 'Hide preset tracks',
+  description:
+    'Leave the sampler presets rekordbox installs, such as Groove Circuit, out of the collection, playlists, histories and tags. Samples you record stay listed. The presets stay in rekordbox.',
   parse: flag,
   default: DEFAULT_LIBRARY_PREFS.hidePresetTracks,
   formerKeys: ['hidePresetTracks']

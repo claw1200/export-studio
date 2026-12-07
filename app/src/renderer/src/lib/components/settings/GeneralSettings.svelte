@@ -3,10 +3,18 @@
   import { api } from '$lib/api'
   import { DEFAULT_BACKUP_SETTINGS } from '$lib/backups.svelte'
   import { getApp } from '$lib/context'
-  import { DEFAULT_NORMALISATION, type Normalisation } from '$lib/deck/output.svelte'
-  import { DEFAULT_DECK_PREFS, type CuePlacement, type TempoReadout } from '$lib/deck/prefs.svelte'
+  import { DEFAULT_NORMALISATION, NORMALISATION, type Normalisation } from '$lib/deck/output.svelte'
+  import {
+    CUE_PLACEMENT,
+    DEFAULT_DECK_PREFS,
+    LOAD_AT_FIRST_CUE,
+    QUANTISE,
+    TEMPO_READOUT,
+    type CuePlacement,
+    type TempoReadout
+  } from '$lib/deck/prefs.svelte'
   import { layerModifierName } from '$lib/keymap'
-  import { DEFAULT_LIBRARY_PREFS } from '$lib/library.svelte'
+  import { DEFAULT_LIBRARY_PREFS, DOUBLE_CLICK_TO_LOAD } from '$lib/library.svelte'
   import { resetSettings } from '$lib/settings'
   import ConfirmDialog from '../ConfirmDialog.svelte'
   import type { Choice } from './choice'
@@ -84,33 +92,33 @@
 <SettingsPage {title} {defaults}>
   <div class="flex flex-col gap-1">
     <SettingToggle
-      label="Double-click to load"
-      description="Single-click only selects a track. Double-click loads it and starts playback."
+      label={DOUBLE_CLICK_TO_LOAD.label}
+      description={DOUBLE_CLICK_TO_LOAD.description}
       on={library.doubleClickToLoad}
       onflip={() => library.setDoubleClickToLoad(!library.doubleClickToLoad)}
     />
     <SettingToggle
-      label="Quantise"
-      description="Scrubbing, the cue point and new cues snap to the nearest beat."
+      label={QUANTISE.label}
+      description={QUANTISE.description}
       on={prefs.quantise}
       onflip={() => prefs.setQuantise(!prefs.quantise)}
     />
     <SettingToggle
-      label="Load at first cue"
-      description="Loaded tracks are cued to their first hot cue or memory cue."
+      label={LOAD_AT_FIRST_CUE.label}
+      description={LOAD_AT_FIRST_CUE.description}
       on={prefs.loadAtFirstCue}
       onflip={() => prefs.setLoadAtFirstCue(!prefs.loadAtFirstCue)}
     />
     <SettingChoice
-      label="Place new cues at"
-      description="Where to place hotcues and memory cues."
+      label={CUE_PLACEMENT.label}
+      description={CUE_PLACEMENT.description}
       options={PLACEMENTS}
       current={prefs.cuePlacement}
       onpick={(p) => prefs.setCuePlacement(p)}
     />
     <SettingChoice
-      label="BPM and key readout"
-      description="Whether the deck show the current BPM and key, or the amount changed. Hold {layerModifierName(
+      label={TEMPO_READOUT.label}
+      description="Whether the deck shows the current BPM and key, or the amount changed. Hold {layerModifierName(
         keybinds.layerModifier
       )} to switch."
       options={TEMPO_READOUTS}
@@ -119,8 +127,8 @@
     />
     <OutputDeviceSetting />
     <SettingChoice
-      label="Normalise playback"
-      description="Every track plays with its loudest peak at this level, before the deck and master levels, so quiet and loud masters match."
+      label={NORMALISATION.label}
+      description={NORMALISATION.description}
       options={NORMALISATION_CHOICES}
       current={output.normalisation}
       onpick={(n) => output.setNormalisation(n)}

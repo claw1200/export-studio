@@ -8,10 +8,21 @@
     FALL_BLOCKS_PER_QUALITY_STEP,
     MAX_FALL_BLOCKS_PER_QUALITY,
     MAX_QUALITY,
+    PLAYHEAD_PLACEMENT,
+    THREE_BAND_SMOOTHING,
+    WAVEFORM_QUALITIES,
     type PlayheadPlacement
   } from '$lib/deck/display.svelte'
   import { PLAYERS } from '$lib/hardware/players'
-  import { DEFAULT_LIBRARY_PREFS, type BrowserTrackStyle } from '$lib/library.svelte'
+  import {
+    BROWSER_ROW_HEIGHT,
+    BROWSER_TRACK_STYLE,
+    COMPATIBILITY_TARGET,
+    DEFAULT_LIBRARY_PREFS,
+    HIDE_PRESET_TRACKS,
+    HIDE_STREAMING,
+    type BrowserTrackStyle
+  } from '$lib/library.svelte'
   import type { WaveformMode } from '$lib/waveform/data'
   import type { Choice } from './choice'
   import { allOf, setting } from './resettable'
@@ -89,15 +100,15 @@
 <SettingsPage {title} {defaults}>
   <SettingsGroup title="Browser">
     <SettingChoice
-      label="Track style"
-      description="Standard shows more tracks. Alternative combines the title and artist, but shows the full artwork."
+      label={BROWSER_TRACK_STYLE.label}
+      description={BROWSER_TRACK_STYLE.description}
       options={TRACK_STYLES}
       current={library.browserTrackStyle}
       onpick={(style) => library.setBrowserTrackStyle(style)}
     />
     <SettingSlider
-      label="Track height"
-      description="Height of each track in the browser. Text, artwork and waveforms scale with it."
+      label={BROWSER_ROW_HEIGHT.label}
+      description={BROWSER_ROW_HEIGHT.description}
       min={ROW_HEIGHT_MIN}
       max={ROW_HEIGHT_MAX}
       step={ROW_HEIGHT_STEP}
@@ -106,14 +117,14 @@
       onchange={(height) => library.setBrowserRowHeight(height)}
     />
     <SettingToggle
-      label="Hide streaming tracks"
-      description="Leave tracks from streaming services out of the collection, playlists, histories and tags. They stay in rekordbox."
+      label={HIDE_STREAMING.label}
+      description={HIDE_STREAMING.description}
       on={library.hideStreaming}
       onflip={() => library.setHideStreaming(!library.hideStreaming)}
     />
     <SettingToggle
-      label="Hide preset tracks"
-      description="Leave the sampler presets rekordbox installs, such as Groove Circuit, out of the collection, playlists, histories and tags. Samples you record stay listed. The presets stay in rekordbox."
+      label={HIDE_PRESET_TRACKS.label}
+      description={HIDE_PRESET_TRACKS.description}
       on={library.hidePresetTracks}
       onflip={() => library.setHidePresetTracks(!library.hidePresetTracks)}
     />
@@ -121,8 +132,8 @@
 
   <SettingsGroup title="Hardware">
     <SettingMenu
-      label="Target"
-      description="Green plays on this player and every newer one. Yellow plays here, but not on a newer player. Red will not play here."
+      label={COMPATIBILITY_TARGET.label}
+      description={COMPATIBILITY_TARGET.description}
       options={PLAYER_CHOICES}
       current={library.hardwareGreen}
       onpick={(id) => library.setHardwareGreen(id)}
@@ -131,25 +142,17 @@
 
   <SettingsGroup title="Waveforms">
     <SettingChoice
-      label="Playhead position"
-      description="Where the playhead sits in the scrolling waveform. Left third shows more of what is coming up."
+      label={PLAYHEAD_PLACEMENT.label}
+      description={PLAYHEAD_PLACEMENT.description}
       options={PLAYHEAD_PLACEMENTS}
       current={waveform.playheadPlacement}
       onpick={(placement) => waveform.setPlayheadPlacement(placement)}
     />
-    {@render qualitySlider(
-      'Color quality',
-      'Draw the color detail waveform from the audio. Off uses the rekordbox analysis. Higher keeps more detail.',
-      'rgb'
-    )}
-    {@render qualitySlider(
-      '3-band quality',
-      'Draw the 3-band detail waveform from the audio. Off uses the rekordbox analysis. Higher keeps more detail.',
-      '3band'
-    )}
+    {@render qualitySlider('rgb')}
+    {@render qualitySlider('3band')}
     <SettingSlider
-      label="Smoothing"
-      description="How gently the 3-band waveform eases down after each peak. Off shows hard steps."
+      label={THREE_BAND_SMOOTHING.label}
+      description={THREE_BAND_SMOOTHING.description}
       min={0}
       max={MAX_FALL_BLOCKS_PER_QUALITY}
       step={FALL_BLOCKS_PER_QUALITY_STEP}
@@ -160,11 +163,11 @@
   </SettingsGroup>
 </SettingsPage>
 
-{#snippet qualitySlider(label: string, description: string, mode: WaveformMode)}
+{#snippet qualitySlider(mode: WaveformMode)}
   {@const quality = waveform.qualities[mode]}
   <SettingSlider
-    {label}
-    {description}
+    label={WAVEFORM_QUALITIES[mode].label}
+    description={WAVEFORM_QUALITIES[mode].description}
     min={0}
     max={MAX_QUALITY[mode]}
     step={1}

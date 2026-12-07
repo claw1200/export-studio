@@ -1,5 +1,5 @@
 import { Listeners } from '../listeners'
-import { defineSetting, flag, getState, numberIn, oneOf, type Parse, type Setting, setState } from '../settings'
+import { defineSetting, flag, getState, numberIn, oneOf, type Setting, setState, wholeNumberIn } from '../settings'
 import type { Waveform, WaveformMode } from '../waveform/data'
 import type { WidthFraction } from '../waveform/frame'
 import { gradientColors, pendingColors } from '../waveform/gradientColors'
@@ -16,38 +16,44 @@ export const DEFAULT_QUALITIES: Record<WaveformMode, Percent> = { rgb: 30, '3ban
 export const DEFAULT_FALL_BLOCKS_PER_QUALITY = 1.3
 export const DEFAULT_CUSTOM_RGB_COLORS = true
 
-function qualityUpTo(max: Percent): Parse<Percent> {
-  const inRange = numberIn(0, max)
-  return (raw) => {
-    const quality = inRange(raw)
-    return quality === undefined ? undefined : Math.round(quality)
-  }
-}
-
-function qualitySetting(mode: WaveformMode, key: string, formerKey: string): Setting<Percent> {
+function qualitySetting(
+  mode: WaveformMode,
+  { key, label, formerKey }: { key: string; label: string; formerKey: string }
+): Setting<Percent> {
+  const waveform = mode === 'rgb' ? 'color' : '3-band'
   return defineSetting(key, {
     tab: 'display',
-    parse: qualityUpTo(MAX_QUALITY[mode]),
+    label,
+    description: `Draw the ${waveform} detail waveform from the audio. Off uses the rekordbox analysis. Higher keeps more detail.`,
+    parse: wholeNumberIn(0, MAX_QUALITY[mode]),
     default: DEFAULT_QUALITIES[mode],
     formerKeys: [formerKey, 'waveQuality']
   })
 }
 
-const QUALITIES: Record<WaveformMode, Setting<Percent>> = {
-  rgb: qualitySetting('rgb', 'waveform.rgbQuality', 'waveQualityRgb'),
-  '3band': qualitySetting('3band', 'waveform.threeBandQuality', 'waveQuality3band')
+export const WAVEFORM_QUALITIES: Record<WaveformMode, Setting<Percent>> = {
+  rgb: qualitySetting('rgb', { key: 'waveform.rgbQuality', label: 'Color quality', formerKey: 'waveQualityRgb' }),
+  '3band': qualitySetting('3band', {
+    key: 'waveform.threeBandQuality',
+    label: '3-band quality',
+    formerKey: 'waveQuality3band'
+  })
 }
 
 export const MAX_FALL_BLOCKS_PER_QUALITY = 10
 export const FALL_BLOCKS_PER_QUALITY_STEP = 0.05
-const FALL_BLOCKS = defineSetting('waveform.threeBandSmoothing', {
+export const THREE_BAND_SMOOTHING = defineSetting('waveform.threeBandSmoothing', {
   tab: 'display',
+  label: 'Smoothing',
+  description: 'How gently the 3-band waveform eases down after each peak. Off shows hard steps.',
   parse: numberIn(0, MAX_FALL_BLOCKS_PER_QUALITY),
   default: DEFAULT_FALL_BLOCKS_PER_QUALITY,
   formerKeys: ['fallBlocksPerQuality']
 })
-const CUSTOM_RGB_COLORS = defineSetting('waveform.customRgbColors', {
+export const CUSTOM_RGB_COLORS = defineSetting('waveform.customRgbColors', {
   tab: 'theme',
+  label: 'Custom colors',
+  description: 'Color the waveform by sound, from low to high. Off uses the rekordbox colors.',
   parse: flag,
   default: DEFAULT_CUSTOM_RGB_COLORS,
   formerKeys: ['waveformCustomRgbColors']
@@ -58,8 +64,10 @@ export type WaveformView = 'detail' | 'overview'
 export type PlayheadPlacement = 'centre' | 'leftThird'
 export const DEFAULT_PLAYHEAD_PLACEMENT: PlayheadPlacement = 'centre'
 const PLAYHEAD_AT: Record<PlayheadPlacement, WidthFraction> = { centre: 1 / 2, leftThird: 1 / 3 }
-const PLAYHEAD_PLACEMENT = defineSetting<PlayheadPlacement>('waveform.playheadPlacement', {
+export const PLAYHEAD_PLACEMENT = defineSetting<PlayheadPlacement>('waveform.playheadPlacement', {
   tab: 'display',
+  label: 'Playhead position',
+  description: 'Where the playhead sits in the scrolling waveform. Left third shows more of what is coming up.',
   parse: oneOf(['centre', 'leftThird']),
   default: DEFAULT_PLAYHEAD_PLACEMENT,
   formerKeys: ['playheadPlacement']
@@ -69,18 +77,40 @@ export const MIN_HEIGHT_SCALE = 0.5
 const DEFAULT_HEIGHT_SCALE = 0.85
 export const HEIGHT_SCALE_STEP = 0.05
 
-function heightScaleSetting(key: string, formerKey: string): Setting<number> {
+function heightScaleSetting({
+  key,
+  label,
+  description,
+  formerKey
+}: {
+  key: string
+  label: string
+  description: string
+  formerKey: string
+}): Setting<number> {
   return defineSetting(key, {
     tab: 'developer',
+    label,
+    description,
     parse: numberIn(MIN_HEIGHT_SCALE, 1),
     default: DEFAULT_HEIGHT_SCALE,
     formerKeys: [formerKey]
   })
 }
 
-const HEIGHT_SCALES: Record<WaveformView, Setting<number>> = {
-  detail: heightScaleSetting('waveform.playerHeight', 'waveHeightScaleDetail'),
-  overview: heightScaleSetting('waveform.overviewHeight', 'waveHeightScaleOverview')
+export const WAVEFORM_HEIGHTS: Record<WaveformView, Setting<number>> = {
+  detail: heightScaleSetting({
+    key: 'waveform.playerHeight',
+    label: 'Player waveform',
+    description: 'Height of the scrolling waveform on each deck.',
+    formerKey: 'waveHeightScaleDetail'
+  }),
+  overview: heightScaleSetting({
+    key: 'waveform.overviewHeight',
+    label: 'Overview waveforms',
+    description: 'Height of the whole-track waveform on each deck and in the browser.',
+    formerKey: 'waveHeightScaleOverview'
+  })
 }
 
 function snapToStep(value: number, min: number, max: number, step: number): number {
@@ -91,12 +121,15 @@ function snapToStep(value: number, min: number, max: number, step: number): numb
 /** How every deck's waveforms are drawn, kept between sessions. */
 export class WaveformPrefs {
   mode = $state<WaveformMode>((getState('waveformMode') as WaveformMode) || '3band')
-  qualities = $state<Record<WaveformMode, Percent>>({ rgb: QUALITIES.rgb.value, '3band': QUALITIES['3band'].value })
-  fallBlocksPerQuality = $state(FALL_BLOCKS.value)
+  qualities = $state<Record<WaveformMode, Percent>>({
+    rgb: WAVEFORM_QUALITIES.rgb.value,
+    '3band': WAVEFORM_QUALITIES['3band'].value
+  })
+  fallBlocksPerQuality = $state(THREE_BAND_SMOOTHING.value)
   customRgbColors = $state(CUSTOM_RGB_COLORS.value)
   heightScales = $state<Record<WaveformView, number>>({
-    detail: HEIGHT_SCALES.detail.value,
-    overview: HEIGHT_SCALES.overview.value
+    detail: WAVEFORM_HEIGHTS.detail.value,
+    overview: WAVEFORM_HEIGHTS.overview.value
   })
   zoom = $state(Number(getState('waveformZoom')) || 1)
   playheadPlacement = $state(PLAYHEAD_PLACEMENT.value)
@@ -150,7 +183,7 @@ export class WaveformPrefs {
     if (this.qualities[mode] === q) return
     const wasOff = this.qualities[mode] <= 0
     this.qualities[mode] = q
-    QUALITIES[mode].set(q)
+    WAVEFORM_QUALITIES[mode].set(q)
     this.emit({ kind: 'quality', mode, wasOff })
   }
 
@@ -158,7 +191,7 @@ export class WaveformPrefs {
     const snapped = snapToStep(scale, 0, MAX_FALL_BLOCKS_PER_QUALITY, FALL_BLOCKS_PER_QUALITY_STEP)
     if (this.fallBlocksPerQuality === snapped) return
     this.fallBlocksPerQuality = snapped
-    FALL_BLOCKS.set(snapped)
+    THREE_BAND_SMOOTHING.set(snapped)
   }
 
   setCustomRgbColors(on: boolean): void {
@@ -172,7 +205,7 @@ export class WaveformPrefs {
     const snapped = snapToStep(scale, MIN_HEIGHT_SCALE, 1, HEIGHT_SCALE_STEP)
     if (this.heightScales[view] === snapped) return
     this.heightScales[view] = snapped
-    HEIGHT_SCALES[view].set(snapped)
+    WAVEFORM_HEIGHTS[view].set(snapped)
   }
 
   get heightScalesAreDefault(): boolean {

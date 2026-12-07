@@ -37,14 +37,19 @@ function parseOverrides(raw: unknown): Overrides | undefined {
   return overrides
 }
 
-const OVERRIDES = defineSetting<Overrides>('keyboard.shortcuts', {
+export const SHORTCUTS = defineSetting<Overrides>('keyboard.shortcuts', {
   tab: 'keyboard',
+  label: 'Keyboard shortcuts',
+  description: 'Shortcuts changed from their defaults: each action id with the list of key chords that trigger it.',
   parse: parseOverrides,
   default: {},
   formerKeys: ['keybinds']
 })
-const LAYER_MODIFIER = defineSetting<LayerModifier>('keyboard.layerModifier', {
+export const LAYER_MODIFIER = defineSetting<LayerModifier>('keyboard.layerModifier', {
   tab: 'keyboard',
+  label: 'Layer modifier',
+  description:
+    'In mix mode the deck shortcuts control deck A. Hold this key with them to control deck B. It also swaps what the BPM and key steppers show.',
   parse: (raw) => (isLayerModifier(raw) ? raw : undefined),
   default: DEFAULT_LAYER_MODIFIER,
   formerKeys: ['layerModifier']
@@ -71,7 +76,7 @@ function firesIn(spec: ActionSpec, chord: string, target: EventTarget | null): b
 }
 
 export class Keybinds {
-  overrides = $state<Overrides>(structuredClone(OVERRIDES.value))
+  overrides = $state<Overrides>(structuredClone(SHORTCUTS.value))
   layerModifier = $state<LayerModifier>(LAYER_MODIFIER.value)
   readonly bindings: Record<ActionId, readonly string[]> = $derived({ ...DEFAULT_BINDINGS, ...this.overrides })
   private readonly actionByChord = $derived.by(() => {
@@ -179,7 +184,7 @@ export class Keybinds {
   }
 
   private save(): void {
-    OVERRIDES.set($state.snapshot(this.overrides))
+    SHORTCUTS.set($state.snapshot(this.overrides))
   }
 
   keydown = (e: KeyboardEvent): void => {

@@ -1,3 +1,4 @@
+import { sameJson } from '../../../shared/jsonc'
 import { type PersistedFile, splitOutAppState } from '../../../shared/persistedFiles'
 
 export const SETTINGS_TABS = [
@@ -14,14 +15,21 @@ export const SETTINGS_TABS = [
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
 /** Undefined when the raw value is not one the setting can hold. */
-export type Parse<T> = (raw: unknown) => T | undefined
+export type Parse<T> = ((raw: unknown) => T | undefined) & {
+  choices?: readonly T[]
+  range?: { min: number; max: number }
+}
 
 /** A key an earlier version kept this setting under, read with the setting's own parser unless it says otherwise. */
 type FormerKey<T> = string | { key: string; parse: Parse<T> }
 
 export type SettingDefinition<T> = {
   tab: SettingsTab
+  label: string
+  description: string
   parse: Parse<T>
+  /** What a value in settings.json looks like, where the parser's choices or range do not say. */
+  format?: string
   default: T
   /** Read in order, only while the setting itself is unset, then removed from the file. */
   formerKeys?: FormerKey<T>[]
@@ -35,18 +43,30 @@ export function isPlainObject(raw: unknown): raw is Record<string, unknown> {
   return !!raw && typeof raw === 'object' && !Array.isArray(raw)
 }
 
-export const flag: Parse<boolean> = (raw) => (typeof raw === 'boolean' ? raw : undefined)
+export const flag: Parse<boolean> = Object.assign((raw: unknown) => (typeof raw === 'boolean' ? raw : undefined), {
+  choices: [true, false]
+})
 
 export function oneOf<T extends string>(ids: readonly T[]): Parse<T> {
-  return (raw) => ids.find((id) => id === raw)
+  return Object.assign((raw: unknown) => ids.find((id) => id === raw), { choices: ids })
 }
 
 export function numberIn(min: number, max: number): Parse<number> {
-  return (raw) => (typeof raw === 'number' && Number.isFinite(raw) ? Math.min(max, Math.max(min, raw)) : undefined)
+  return Object.assign(
+    (raw: unknown) => (typeof raw === 'number' && Number.isFinite(raw) ? Math.min(max, Math.max(min, raw)) : undefined),
+    { range: { min, max } }
+  )
 }
 
-function sameJson(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b)
+export function wholeNumberIn(min: number, max: number): Parse<number> {
+  const inRange = numberIn(min, max)
+  return Object.assign(
+    (raw: unknown) => {
+      const n = inRange(raw)
+      return n === undefined ? undefined : Math.round(n)
+    },
+    { range: { min, max } }
+  )
 }
 
 /** Before settings.json held typed values, every value was a string: JSON, or '1' and '0' for flags. */
@@ -112,7 +132,7 @@ function tabIndex(setting: Setting<unknown>): number {
 
 /** Defined settings by tab, then in the order they were defined; keys no setting claims come last, A–Z. */
 export function settingsInFileOrder(values: ReadonlyMap<string, unknown>): Record<string, unknown> {
-  const defined = definitions.toSorted((a, b) => tabIndex(a) - tabIndex(b)).map((setting) => setting.key)
+  const defined = allSettings().map((setting) => setting.key)
   const claimed = new Set(defined)
   const unclaimed = [...values.keys()].filter((key) => !claimed.has(key)).sort()
   const ordered: Record<string, unknown> = {}
@@ -134,14 +154,28 @@ function scheduleSave(): void {
 export class Setting<T> {
   readonly key: string
   readonly tab: SettingsTab
+  readonly label: string
+  readonly description: string
   readonly default: T
-  private readonly parse: Parse<T>
+  readonly parse: Parse<T>
+  private readonly format?: string
 
   constructor(key: string, definition: SettingDefinition<T>) {
     this.key = key
     this.tab = definition.tab
+    this.label = definition.label
+    this.description = definition.description
     this.default = definition.default
     this.parse = definition.parse
+    this.format = definition.format
+  }
+
+  get valueHint(): string | undefined {
+    const { choices, range } = this.parse
+    if (this.format) return this.format
+    if (choices) return `One of ${choices.map((choice) => JSON.stringify(choice)).join(', ')}.`
+    if (range) return `A number from ${range.min} to ${range.max}.`
+    return undefined
   }
 
   get value(): T {
@@ -191,6 +225,10 @@ export function defineSetting<T>(key: string, definition: SettingDefinition<T>):
   definitions.push(setting as Setting<unknown>)
   upgradeStoredValue(setting, definition)
   return setting
+}
+
+export function allSettings(): readonly Setting<unknown>[] {
+  return definitions.toSorted((a, b) => tabIndex(a) - tabIndex(b))
 }
 
 export function getState(key: string): string | null {

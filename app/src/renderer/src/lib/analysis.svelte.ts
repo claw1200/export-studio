@@ -1,6 +1,15 @@
 import type { AnalysisOptions, AnalysisProgress, GridMode } from '../../../preload/analysis'
 import { Listeners } from './listeners'
-import { defineSetting, flag, formerField, isPlainObject, numberIn, oneOf, type Parse, type Setting } from './settings'
+import {
+  defineSetting,
+  flag,
+  formerField,
+  isPlainObject,
+  oneOf,
+  type Parse,
+  type Setting,
+  wholeNumberIn
+} from './settings'
 import type { Track } from './types'
 import { isDeviceTrack } from './trackIds'
 
@@ -49,27 +58,36 @@ type BpmRange = readonly [minBpm: number, maxBpm: number]
 const parseBpmRange: Parse<BpmRange> = (raw) =>
   Array.isArray(raw) ? BPM_RANGES.find(([lo, hi]) => lo === raw[0] && hi === raw[1]) : undefined
 
-const parseConcurrency: Parse<number> = (raw) => {
-  const concurrency = numberIn(1, MAX_CONCURRENCY)(raw)
-  return concurrency === undefined ? undefined : Math.round(concurrency)
-}
-
 function analysisSetting<K extends keyof AnalysisSettings>(
   field: K,
-  parse: Parse<AnalysisSettings[K]>
+  { label, description, parse }: { label: string; description: string; parse: Parse<AnalysisSettings[K]> }
 ): Setting<AnalysisSettings[K]> {
   return defineSetting(`analysis.${field}`, {
     tab: 'analysis',
+    label,
+    description,
     parse,
     default: DEFAULT_ANALYSIS_SETTINGS[field],
     formerKeys: [formerField(FORMER_KEY, field, parse)]
   })
 }
 
-const AUTO = analysisSetting('auto', flag)
-const GRID_MODE = analysisSetting('gridMode', oneOf<GridMode>(['normal', 'dynamic']))
-const BPM_RANGE = defineSetting('analysis.bpmRange', {
+export const AUTO_ANALYSE = analysisSetting('auto', {
+  label: 'Analyse imported tracks',
+  description: 'Work out the beatgrid, tempo, key and phrases of new tracks as soon as they are imported.',
+  parse: flag
+})
+export const GRID_MODE = analysisSetting('gridMode', {
+  label: 'Grid',
+  description:
+    'Normal fits one tempo to the whole track. Dynamic follows tempo changes, for live recordings and tracks that speed up.',
+  parse: oneOf<GridMode>(['normal', 'dynamic'])
+})
+export const BPM_RANGE = defineSetting('analysis.bpmRange', {
   tab: 'analysis',
+  label: 'BPM range',
+  description: 'The tempo during track analysis is always picked inside this range.',
+  format: `[lowest, highest] BPM, one of ${BPM_RANGES.map(([lo, hi]) => `[${lo}, ${hi}]`).join(', ')}.`,
   parse: parseBpmRange,
   default: [DEFAULT_ANALYSIS_SETTINGS.minBpm, DEFAULT_ANALYSIS_SETTINGS.maxBpm],
   formerKeys: [
@@ -79,24 +97,45 @@ const BPM_RANGE = defineSetting('analysis.bpmRange', {
     }
   ]
 })
-const HIGH_PRECISION = analysisSetting('highPrecision', flag)
-const ROUND_BPM = analysisSetting('roundBpm', flag)
-const KEY = analysisSetting('key', flag)
-const PHRASES = analysisSetting('phrases', flag)
-const CONCURRENCY = analysisSetting('concurrency', parseConcurrency)
+export const HIGH_PRECISION = analysisSetting('highPrecision', {
+  label: 'High precision',
+  description:
+    'Put each beat on the start of the kick or snare, to the millisecond. Off places beats from the onset curve, which is a little less exact.',
+  parse: flag
+})
+export const ROUND_BPM = analysisSetting('roundBpm', {
+  label: 'Round BPM',
+  description: 'Snap the tempo to a whole number when it is within 0.05 BPM of one, as most produced music is.',
+  parse: flag
+})
+export const DETECT_KEY = analysisSetting('key', {
+  label: 'Detect key',
+  description: 'Work out the musical key as well as the beatgrid.',
+  parse: flag
+})
+export const DETECT_PHRASES = analysisSetting('phrases', {
+  label: 'Detect phrases',
+  description: 'Find each intro, build, drop, breakdown and outro, and save them as rekordbox phrases.',
+  parse: flag
+})
+export const ANALYSIS_CONCURRENCY = analysisSetting('concurrency', {
+  label: 'Tracks analysed at once',
+  description: 'More is faster on machines with many cores, but leaves less for playback.',
+  parse: wholeNumberIn(1, MAX_CONCURRENCY)
+})
 
 function storedSettings(): AnalysisSettings {
   const [minBpm, maxBpm] = BPM_RANGE.value
   return {
-    auto: AUTO.value,
+    auto: AUTO_ANALYSE.value,
     gridMode: GRID_MODE.value,
     minBpm,
     maxBpm,
     highPrecision: HIGH_PRECISION.value,
     roundBpm: ROUND_BPM.value,
-    key: KEY.value,
-    phrases: PHRASES.value,
-    concurrency: CONCURRENCY.value
+    key: DETECT_KEY.value,
+    phrases: DETECT_PHRASES.value,
+    concurrency: ANALYSIS_CONCURRENCY.value
   }
 }
 
@@ -138,14 +177,14 @@ export class Analysis {
 
   private save(): void {
     const s = this.settings
-    AUTO.set(s.auto)
+    AUTO_ANALYSE.set(s.auto)
     GRID_MODE.set(s.gridMode)
     BPM_RANGE.set([s.minBpm, s.maxBpm])
     HIGH_PRECISION.set(s.highPrecision)
     ROUND_BPM.set(s.roundBpm)
-    KEY.set(s.key)
-    PHRASES.set(s.phrases)
-    CONCURRENCY.set(s.concurrency)
+    DETECT_KEY.set(s.key)
+    DETECT_PHRASES.set(s.phrases)
+    ANALYSIS_CONCURRENCY.set(s.concurrency)
   }
 
   get settingsAreDefault(): boolean {

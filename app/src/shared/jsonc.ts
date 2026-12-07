@@ -36,7 +36,7 @@ export function lineOf(text: string, offset: number): number {
 
 const FORMATTING = { insertSpaces: true, tabSize: 2, eol: '\n' }
 
-function sameJson(a: unknown, b: unknown): boolean {
+export function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 

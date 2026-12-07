@@ -7,14 +7,21 @@ export const NORMALISATIONS = ['off', '0', '-3', '-6'] as const
 export type Normalisation = (typeof NORMALISATIONS)[number]
 export const DEFAULT_NORMALISATION: Normalisation = '-3'
 
-const NORMALISATION = defineSetting<Normalisation>('audio.normalisation', {
+export const NORMALISATION = defineSetting<Normalisation>('audio.normalisation', {
   tab: 'general',
+  label: 'Normalise playback',
+  description:
+    'Every track plays with its loudest peak at this level, before the deck and master levels, so quiet and loud masters match.',
+  format: '"off", or the peak level in dBFS as a string: "0", "-3" or "-6".',
   parse: oneOf(NORMALISATIONS),
   default: DEFAULT_NORMALISATION,
   formerKeys: ['normalisation']
 })
-const DEVICE = defineSetting<OutputDevice | null>(OUTPUT_DEVICE_SETTING, {
+export const OUTPUT_DEVICE = defineSetting<OutputDevice | null>(OUTPUT_DEVICE_SETTING, {
   tab: 'general',
+  label: 'Output device',
+  description: 'Where the decks and preview play.',
+  format: '{ "id": …, "name": … } of a device the app has listed, or null for the system default.',
   parse: parseOutputDevice,
   default: null,
   formerKeys: ['outputDevice']
@@ -26,7 +33,7 @@ export class Output {
   muted = $state(stateFlag('muted'))
   normalisation = $state(NORMALISATION.value)
   /** Null is the system default. */
-  device = $state<OutputDevice | null>(DEVICE.value)
+  device = $state<OutputDevice | null>(OUTPUT_DEVICE.value)
   /** What unmuting goes back to when the level was dragged to zero. */
   private unmuteVolume = 1
 
@@ -40,7 +47,7 @@ export class Output {
   async switchDevice(device: OutputDevice | null): Promise<void> {
     await window.audio.switchOutput(device?.id ?? null)
     this.device = device
-    DEVICE.set(device)
+    OUTPUT_DEVICE.set(device)
   }
 
   setNormalisation(normalisation: Normalisation): void {

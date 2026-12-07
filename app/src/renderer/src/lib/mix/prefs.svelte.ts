@@ -43,21 +43,56 @@ export const DEFAULT_SWAP_TIMING_ID: SwapTimingId = 'centre'
 export const DEFAULT_KEY_HIGHLIGHT_ID: KeyHighlightId = 'adjacent'
 export const DEFAULT_AUTO_MASTER = true
 
-function choiceSetting<T extends string>(key: string, options: { id: T }[], fallback: T): Setting<T> {
-  return defineSetting(key, { tab: 'mix', parse: oneOf(options.map((o) => o.id)), default: fallback })
+function choiceSetting<T extends string>(
+  key: string,
+  { label, description, options, fallback }: { label: string; description: string; options: { id: T }[]; fallback: T }
+): Setting<T> {
+  return defineSetting(key, {
+    tab: 'mix',
+    label,
+    description,
+    parse: oneOf(options.map((o) => o.id)),
+    default: fallback
+  })
 }
 
-const MIXER_LAYOUT = choiceSetting('mix.mixerLayout', MIXER_LAYOUTS, DEFAULT_MIXER_LAYOUT_ID)
-const CURVE = choiceSetting('mix.curve', CURVES, DEFAULT_CURVE_ID)
-const SWAP_TIMING = choiceSetting('mix.swapTiming', SWAP_TIMINGS, DEFAULT_SWAP_TIMING_ID)
-const KEY_HIGHLIGHT = choiceSetting('mix.keyHighlight', KEY_HIGHLIGHTS, DEFAULT_KEY_HIGHLIGHT_ID)
-const AUTO_MASTER = defineSetting('mix.autoMaster', { tab: 'mix', parse: flag, default: DEFAULT_AUTO_MASTER })
+export const MIXER_LAYOUT = choiceSetting('mix.mixerLayout', {
+  label: 'Mixer',
+  description: 'Simple shows the bass swap alone. 3-band EQ adds high, mid and low knobs for each deck.',
+  options: MIXER_LAYOUTS,
+  fallback: DEFAULT_MIXER_LAYOUT_ID
+})
+export const CROSSFADER_CURVE = choiceSetting('mix.curve', {
+  label: 'Crossfader curve',
+  description: 'How quickly a deck fades out as the fader moves away from it.',
+  options: CURVES,
+  fallback: DEFAULT_CURVE_ID
+})
+export const BASS_SWAP_TIMING = choiceSetting('mix.swapTiming', {
+  label: 'Bass swap',
+  description: 'When Auto EQ is on, how soon the incoming deck takes the bass during a fade.',
+  options: SWAP_TIMINGS,
+  fallback: DEFAULT_SWAP_TIMING_ID
+})
+export const KEY_HIGHLIGHT = choiceSetting('mix.keyHighlight', {
+  label: 'Highlight matching keys',
+  description: 'Colours browser keys that mix with the master deck. Pick the loosest match to show.',
+  options: KEY_HIGHLIGHTS,
+  fallback: DEFAULT_KEY_HIGHLIGHT_ID
+})
+export const AUTO_MASTER = defineSetting('mix.autoMaster', {
+  tab: 'mix',
+  label: 'Auto master',
+  description: 'The deck that alone has sound, playing and not faded out, becomes the master.',
+  parse: flag,
+  default: DEFAULT_AUTO_MASTER
+})
 
 /** How mix mode's mixer, crossfader, bass swap, master deck and key highlighting behave, kept between sessions. */
 export class MixPrefs {
   mixerLayoutId = $state<MixerLayoutId>(MIXER_LAYOUT.value)
-  curveId = $state<CurveId>(CURVE.value)
-  swapTimingId = $state<SwapTimingId>(SWAP_TIMING.value)
+  curveId = $state<CurveId>(CROSSFADER_CURVE.value)
+  swapTimingId = $state<SwapTimingId>(BASS_SWAP_TIMING.value)
   /** The deck that alone has sound becomes the master. See `Mixer.makeSoleAudibleDeckMaster`. */
   autoMaster = $state(AUTO_MASTER.value)
   keyHighlightId = $state<KeyHighlightId>(KEY_HIGHLIGHT.value)
@@ -86,12 +121,12 @@ export class MixPrefs {
 
   setCurve(id: CurveId): void {
     this.curveId = id
-    CURVE.set(id)
+    CROSSFADER_CURVE.set(id)
   }
 
   setSwapTiming(id: SwapTimingId): void {
     this.swapTimingId = id
-    SWAP_TIMING.set(id)
+    BASS_SWAP_TIMING.set(id)
   }
 
   setKeyHighlight(id: KeyHighlightId): void {

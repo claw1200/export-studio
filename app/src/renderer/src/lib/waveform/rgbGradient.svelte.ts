@@ -3,8 +3,10 @@ import { isBandList, isHex, sameBands } from './bandStyle.svelte'
 
 export const DEFAULT_RGB_GRADIENT: readonly string[] = ['#0054ff', '#02cff7', '#ffffff']
 
-const GRADIENT = defineSetting<readonly string[]>('waveform.rgbGradient', {
+export const RGB_GRADIENT = defineSetting<readonly string[]>('waveform.rgbGradient', {
   tab: 'theme',
+  label: 'Custom color gradient',
+  description: 'The colors, low band to high, that a waveform colored by sound runs through, as hex colors.',
   parse: (raw) => (isBandList(raw, isHex) ? raw : undefined),
   default: DEFAULT_RGB_GRADIENT,
   formerKeys: ['waveformRgbGradient']
@@ -12,7 +14,7 @@ const GRADIENT = defineSetting<readonly string[]>('waveform.rgbGradient', {
 
 /** The colours, low band to high, that an RGB waveform coloured from the audio runs through. */
 class RgbGradient {
-  private stops = $state([...GRADIENT.value])
+  private stops = $state([...RGB_GRADIENT.value])
 
   get stopsLowToHigh(): readonly string[] {
     return this.stops
@@ -35,7 +37,7 @@ class RgbGradient {
   }
 
   private save(): void {
-    GRADIENT.set($state.snapshot(this.stops))
+    RGB_GRADIENT.set($state.snapshot(this.stops))
   }
 }
 

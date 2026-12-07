@@ -14,8 +14,11 @@ const parseAccent: Parse<string> = (raw) => {
   return HEX.test(hex) && hex !== RETIRED_ACCENT ? hex : undefined
 }
 
-const ACCENT = defineSetting('theme.accentColor', {
+export const ACCENT_COLOR = defineSetting('theme.accentColor', {
   tab: 'theme',
+  label: 'Accent color',
+  description: 'Buttons, highlights, and progress.',
+  format: 'A hex color such as "#00aaff".',
   parse: parseAccent,
   default: DEFAULT_ACCENT,
   formerKeys: ['accentColor']
@@ -33,7 +36,7 @@ function paint(color: string): void {
 
 /** The highlight color, kept between sessions. */
 export class Accent {
-  color = $state(ACCENT.value)
+  color = $state(ACCENT_COLOR.value)
 
   constructor() {
     paint(this.color)
@@ -44,7 +47,7 @@ export class Accent {
     if (!HEX.test(hex) || hex === this.color) return
     this.color = hex
     paint(hex)
-    ACCENT.set(hex)
+    ACCENT_COLOR.set(hex)
   }
 }
 
