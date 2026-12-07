@@ -36,8 +36,16 @@ export function lineOf(text: string, offset: number): number {
 
 const FORMATTING = { insertSpaces: true, tabSize: 2, eol: '\n' }
 
+function withSortedKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withSortedKeys)
+  if (!value || typeof value !== 'object') return value
+  const entries = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return Object.fromEntries(entries.map(([key, inner]) => [key, withSortedKeys(inner)]))
+}
+
+/** Equal as JSON, whatever order object keys are in. */
 export function sameJson(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b)
+  return JSON.stringify(withSortedKeys(a)) === JSON.stringify(withSortedKeys(b))
 }
 
 /**

@@ -18,7 +18,7 @@ function topLevelProperties(text: string): Node[] {
 function valueProblem(setting: Setting<unknown>, value: unknown): string | undefined {
   const parsed = setting.parse(value)
   const hint = setting.valueHint ? ` ${setting.valueHint}` : ''
-  if (parsed === undefined) return `Not a value this setting can hold, so the default is used.${hint}`
+  if (parsed === undefined) return `Invalid value, using the default.${hint}`
   if (!sameJson(parsed, value)) return `Read as ${JSON.stringify(parsed)}.${hint}`
   return undefined
 }
@@ -32,7 +32,7 @@ export function settingsFileProblems(text: string): SettingsFileProblem[] {
     const setting = settingNamed(keyNode.value)
     const keyRange = { from: keyNode.offset, to: keyNode.offset + keyNode.length }
     if (!setting) {
-      meaning.push({ ...keyRange, severity: 'warning', message: 'Unknown setting. It is kept, but nothing reads it.' })
+      meaning.push({ ...keyRange, severity: 'warning', message: 'Unknown setting will be ignored.' })
       continue
     }
     const problem = valueProblem(setting, getNodeValue(valueNode))

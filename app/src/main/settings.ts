@@ -25,7 +25,7 @@ function settingsTextProblem(text: string): string | null {
   const { value: raw, problems } = parseJsonc(text)
   const [first] = problems
   if (first) return `${first.message} on line ${lineOf(text, first.from)}.`
-  if (!isPlainObject(raw)) return 'The file must hold a single JSON object.'
+  if (!isPlainObject(raw)) return 'Must be a JSON object.'
   if (Object.keys(raw).some((key) => !key)) return 'Setting names cannot be empty.'
   return null
 }

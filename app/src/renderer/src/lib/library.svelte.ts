@@ -73,8 +73,7 @@ export const DEFAULT_LIBRARY_PREFS = {
 export const WRITE_FILE_TAGS = defineSetting('library.writeFileTags', {
   tab: 'database',
   label: 'Write track info to file tags',
-  description:
-    'When you edit title, artist, album and other text fields, also save them into the audio files’ own tags. Off keeps changes in rekordbox only. Rating and colour always stay in rekordbox.',
+  description: 'Also save edited text fields to the audio files’ tags. Rating and colour stay in rekordbox.',
   parse: flag,
   default: DEFAULT_LIBRARY_PREFS.writeFileTags,
   formerKeys: ['writeFileTags']
@@ -82,7 +81,7 @@ export const WRITE_FILE_TAGS = defineSetting('library.writeFileTags', {
 export const IMPORT_ARTWORK = defineSetting('analysis.importArtwork', {
   tab: 'analysis',
   label: 'Import artwork',
-  description: 'Copy cover art embedded in the files into rekordbox.',
+  description: 'Copy embedded cover art into rekordbox.',
   parse: flag,
   default: DEFAULT_LIBRARY_PREFS.importArtwork,
   formerKeys: ['importArtwork']
@@ -90,7 +89,7 @@ export const IMPORT_ARTWORK = defineSetting('analysis.importArtwork', {
 export const DOUBLE_CLICK_TO_LOAD = defineSetting('browser.doubleClickToLoad', {
   tab: 'general',
   label: 'Double-click to load',
-  description: 'Single-click only selects a track. Double-click loads it and starts playback.',
+  description: 'Single-click selects, double-click loads and plays.',
   parse: flag,
   default: DEFAULT_LIBRARY_PREFS.doubleClickToLoad,
   formerKeys: ['doubleClickToLoad']
@@ -98,7 +97,7 @@ export const DOUBLE_CLICK_TO_LOAD = defineSetting('browser.doubleClickToLoad', {
 export const BROWSER_TRACK_STYLE = defineSetting<BrowserTrackStyle>('browser.trackStyle', {
   tab: 'display',
   label: 'Track style',
-  description: 'Standard shows more tracks. Alternative combines the title and artist, but shows the full artwork.',
+  description: 'Standard fits more tracks. Alternative stacks title and artist beside full artwork.',
   parse: oneOf(['standard', 'alternative']),
   default: DEFAULT_LIBRARY_PREFS.browserTrackStyle,
   formerKeys: [
@@ -109,7 +108,7 @@ export const BROWSER_TRACK_STYLE = defineSetting<BrowserTrackStyle>('browser.tra
 export const BROWSER_ROW_HEIGHT = defineSetting('browser.rowHeight', {
   tab: 'display',
   label: 'Track height',
-  description: 'Height of each track in the browser. Text, artwork and waveforms scale with it.',
+  description: 'Row height in the browser. Text and artwork scale with it.',
   format: `Pixels, from ${ROW_HEIGHT_MIN} to ${ROW_HEIGHT_MAX} in steps of ${ROW_HEIGHT_STEP}.`,
   parse: parseRowHeight,
   default: DEFAULT_LIBRARY_PREFS.browserRowHeight,
@@ -117,9 +116,8 @@ export const BROWSER_ROW_HEIGHT = defineSetting('browser.rowHeight', {
 })
 export const COMPATIBILITY_TARGET = defineSetting('browser.compatibilityTarget', {
   tab: 'display',
-  label: 'Target',
-  description:
-    'Green plays on this player and every newer one. Yellow plays here, but not on a newer player. Red will not play here.',
+  label: 'Target player',
+  description: 'Green plays here and on newer players. Yellow plays here only. Red will not play here.',
   format: `A player id: ${PLAYERS.map((player) => JSON.stringify(player.id)).join(', ')}.`,
   parse: (raw) => (typeof raw === 'string' && playerById(raw) ? raw : undefined),
   default: DEFAULT_LIBRARY_PREFS.hardwareGreen,
@@ -128,8 +126,7 @@ export const COMPATIBILITY_TARGET = defineSetting('browser.compatibilityTarget',
 export const HIDE_STREAMING = defineSetting('browser.hideStreaming', {
   tab: 'display',
   label: 'Hide streaming tracks',
-  description:
-    'Leave tracks from streaming services out of the collection, playlists, histories and tags. They stay in rekordbox.',
+  description: 'Hide tracks from streaming services. They stay in rekordbox.',
   parse: flag,
   default: DEFAULT_LIBRARY_PREFS.hideStreaming,
   formerKeys: ['hideStreaming']
@@ -137,8 +134,7 @@ export const HIDE_STREAMING = defineSetting('browser.hideStreaming', {
 export const HIDE_PRESET_TRACKS = defineSetting('browser.hidePresetTracks', {
   tab: 'display',
   label: 'Hide preset tracks',
-  description:
-    'Leave the sampler presets rekordbox installs, such as Groove Circuit, out of the collection, playlists, histories and tags. Samples you record stay listed. The presets stay in rekordbox.',
+  description: 'Hide the sampler presets rekordbox installs. They stay in rekordbox.',
   parse: flag,
   default: DEFAULT_LIBRARY_PREFS.hidePresetTracks,
   formerKeys: ['hidePresetTracks']

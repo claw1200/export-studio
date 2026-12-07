@@ -50,7 +50,8 @@ const FORMER_BAND_STYLE_KEY = 'waveformBandStyle'
 export const BAND_COLORS = defineSetting('waveform.bandColors', {
   tab: 'theme',
   label: '3-band colors',
-  description: 'Fill color for the low, mid and high bands, as hex colors.',
+  description: 'Low, mid and high band colors.',
+  format: 'Three hex colors, low to high.',
   parse: bandListOf(isHex),
   default: DEFAULT_BAND_STYLE.colors,
   formerKeys: [formerField(FORMER_BAND_STYLE_KEY, 'colors', bandListOf(isHex))]
@@ -58,8 +59,8 @@ export const BAND_COLORS = defineSetting('waveform.bandColors', {
 export const BAND_OPACITIES = defineSetting('waveform.bandOpacities', {
   tab: 'developer',
   label: '3-band opacities',
-  description:
-    'For the low, mid and high bands, from 0 to 1: how much of the bands beneath show through where they overlap.',
+  description: 'How much lower bands show through each band.',
+  format: 'Three numbers from 0 to 1, low to high.',
   parse: bandListOf(isOpacity),
   default: DEFAULT_BAND_STYLE.layeredOpacities,
   formerKeys: [formerField(FORMER_BAND_STYLE_KEY, 'layeredOpacities', bandListOf(isOpacity))]
@@ -68,7 +69,7 @@ const parseBlend = oneOf(BLEND_MODES.map((mode) => mode.id))
 export const BAND_BLEND = defineSetting('waveform.bandBlend', {
   tab: 'developer',
   label: 'Blend',
-  description: 'How each band mixes with the bands beneath it where they overlap.',
+  description: 'How each band mixes with the bands beneath.',
   parse: parseBlend,
   default: DEFAULT_BAND_STYLE.blend,
   formerKeys: [formerField(FORMER_BAND_STYLE_KEY, 'blend', parseBlend)]

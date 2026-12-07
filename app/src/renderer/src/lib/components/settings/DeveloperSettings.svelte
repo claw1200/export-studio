@@ -71,7 +71,7 @@
         {#if band > 0}
           <SettingSlider
             label="{name} opacity"
-            description="How much of the bands beneath show through the {name.toLowerCase()} band where they overlap."
+            description="How much lower bands show through."
             min={0}
             max={1}
             step={0.05}

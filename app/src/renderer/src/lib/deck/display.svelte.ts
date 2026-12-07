@@ -24,7 +24,7 @@ function qualitySetting(
   return defineSetting(key, {
     tab: 'display',
     label,
-    description: `Draw the ${waveform} detail waveform from the audio. Off uses the rekordbox analysis. Higher keeps more detail.`,
+    description: `Draw the ${waveform} waveform from the audio. Off uses the rekordbox waveform.`,
     parse: wholeNumberIn(0, MAX_QUALITY[mode]),
     default: DEFAULT_QUALITIES[mode],
     formerKeys: [formerKey, 'waveQuality']
@@ -45,7 +45,7 @@ export const FALL_BLOCKS_PER_QUALITY_STEP = 0.05
 export const THREE_BAND_SMOOTHING = defineSetting('waveform.threeBandSmoothing', {
   tab: 'display',
   label: 'Smoothing',
-  description: 'How gently the 3-band waveform eases down after each peak. Off shows hard steps.',
+  description: 'How gently the 3-band waveform falls after each peak.',
   parse: numberIn(0, MAX_FALL_BLOCKS_PER_QUALITY),
   default: DEFAULT_FALL_BLOCKS_PER_QUALITY,
   formerKeys: ['fallBlocksPerQuality']
@@ -53,7 +53,7 @@ export const THREE_BAND_SMOOTHING = defineSetting('waveform.threeBandSmoothing',
 export const CUSTOM_RGB_COLORS = defineSetting('waveform.customRgbColors', {
   tab: 'theme',
   label: 'Custom colors',
-  description: 'Color the waveform by sound, from low to high. Off uses the rekordbox colors.',
+  description: 'Color the waveform by frequency. Off uses the rekordbox colors.',
   parse: flag,
   default: DEFAULT_CUSTOM_RGB_COLORS,
   formerKeys: ['waveformCustomRgbColors']
@@ -67,7 +67,7 @@ const PLAYHEAD_AT: Record<PlayheadPlacement, WidthFraction> = { centre: 1 / 2, l
 export const PLAYHEAD_PLACEMENT = defineSetting<PlayheadPlacement>('waveform.playheadPlacement', {
   tab: 'display',
   label: 'Playhead position',
-  description: 'Where the playhead sits in the scrolling waveform. Left third shows more of what is coming up.',
+  description: 'Left third shows more of what is coming up.',
   parse: oneOf(['centre', 'leftThird']),
   default: DEFAULT_PLAYHEAD_PLACEMENT,
   formerKeys: ['playheadPlacement']
@@ -102,13 +102,13 @@ export const WAVEFORM_HEIGHTS: Record<WaveformView, Setting<number>> = {
   detail: heightScaleSetting({
     key: 'waveform.playerHeight',
     label: 'Player waveform',
-    description: 'Height of the scrolling waveform on each deck.',
+    description: 'The scrolling waveform on each deck.',
     formerKey: 'waveHeightScaleDetail'
   }),
   overview: heightScaleSetting({
     key: 'waveform.overviewHeight',
     label: 'Overview waveforms',
-    description: 'Height of the whole-track waveform on each deck and in the browser.',
+    description: 'The whole-track waveform on decks and in the browser.',
     formerKey: 'waveHeightScaleOverview'
   })
 }

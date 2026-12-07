@@ -74,19 +74,18 @@ function analysisSetting<K extends keyof AnalysisSettings>(
 
 export const AUTO_ANALYSE = analysisSetting('auto', {
   label: 'Analyse imported tracks',
-  description: 'Work out the beatgrid, tempo, key and phrases of new tracks as soon as they are imported.',
+  description: 'Analyse new tracks on import.',
   parse: flag
 })
 export const GRID_MODE = analysisSetting('gridMode', {
   label: 'Grid',
-  description:
-    'Normal fits one tempo to the whole track. Dynamic follows tempo changes, for live recordings and tracks that speed up.',
+  description: 'Normal uses one tempo. Dynamic follows tempo changes, for live recordings.',
   parse: oneOf<GridMode>(['normal', 'dynamic'])
 })
 export const BPM_RANGE = defineSetting('analysis.bpmRange', {
   tab: 'analysis',
   label: 'BPM range',
-  description: 'The tempo during track analysis is always picked inside this range.',
+  description: 'Detected tempos stay in this range.',
   format: `[lowest, highest] BPM, one of ${BPM_RANGES.map(([lo, hi]) => `[${lo}, ${hi}]`).join(', ')}.`,
   parse: parseBpmRange,
   default: [DEFAULT_ANALYSIS_SETTINGS.minBpm, DEFAULT_ANALYSIS_SETTINGS.maxBpm],
@@ -99,28 +98,27 @@ export const BPM_RANGE = defineSetting('analysis.bpmRange', {
 })
 export const HIGH_PRECISION = analysisSetting('highPrecision', {
   label: 'High precision',
-  description:
-    'Put each beat on the start of the kick or snare, to the millisecond. Off places beats from the onset curve, which is a little less exact.',
+  description: 'Place beats on the kick or snare, to the millisecond.',
   parse: flag
 })
 export const ROUND_BPM = analysisSetting('roundBpm', {
   label: 'Round BPM',
-  description: 'Snap the tempo to a whole number when it is within 0.05 BPM of one, as most produced music is.',
+  description: 'Round tempos within 0.05 BPM of a whole number.',
   parse: flag
 })
 export const DETECT_KEY = analysisSetting('key', {
   label: 'Detect key',
-  description: 'Work out the musical key as well as the beatgrid.',
+  description: 'Detect the musical key.',
   parse: flag
 })
 export const DETECT_PHRASES = analysisSetting('phrases', {
   label: 'Detect phrases',
-  description: 'Find each intro, build, drop, breakdown and outro, and save them as rekordbox phrases.',
+  description: 'Find intros, builds, drops, breakdowns and outros.',
   parse: flag
 })
 export const ANALYSIS_CONCURRENCY = analysisSetting('concurrency', {
   label: 'Tracks analysed at once',
-  description: 'More is faster on machines with many cores, but leaves less for playback.',
+  description: 'More is faster but leaves less for playback.',
   parse: wholeNumberIn(1, MAX_CONCURRENCY)
 })
 

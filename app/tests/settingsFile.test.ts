@@ -34,10 +34,22 @@ describe('settingsFileProblems', () => {
     const text = '{\n  "deck.quantise": "yes",\n  "browser.rowHeight": 90,\n  "nope": 1,\n  "mix.curve": "smooth"\n}'
     const problems = settingsFileProblems(text).map(({ severity, message }) => [severity, message.split('.')[0]])
     assert.deepEqual(problems, [
-      ['warning', 'Not a value this setting can hold, so the default is used'],
+      ['warning', 'Invalid value, using the default'],
       ['warning', 'Read as 56'],
-      ['warning', 'Unknown setting']
+      ['warning', 'Unknown setting will be ignored']
     ])
+  })
+
+  it('accepts an object whose keys are in a different order from how the setting reads them', () => {
+    defineSetting('keyboard.shortcuts', {
+      tab: 'keyboard',
+      label: 'Keyboard shortcuts',
+      description: 'Changed shortcuts.',
+      parse: (raw) =>
+        raw && typeof raw === 'object' ? { b: (raw as { b: unknown }).b, a: (raw as { a: unknown }).a } : undefined,
+      default: {}
+    })
+    assert.deepEqual(settingsFileProblems('{ "keyboard.shortcuts": { "a": [], "b": ["Enter"] } }'), [])
   })
 
   it('reports syntax as errors', () => {

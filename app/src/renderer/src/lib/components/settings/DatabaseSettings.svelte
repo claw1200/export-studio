@@ -50,20 +50,20 @@
   <SettingsGroup title="Backups">
     <SettingToggle
       label="Automatic backups"
-      description="Back up the library before the first edit each time you unlock editing, and periodically while the app is open. Skipped when nothing has changed."
+      description="Back up when you unlock editing, and periodically, if anything changed."
       on={backups.settings.auto}
       onflip={() => void backups.setSettings({ auto: !backups.settings.auto })}
     />
     <SettingChoice
       label="Minimum time between backups"
-      description="Automatic backups are skipped if one was already taken within this time."
+      description="Skip a backup if a newer one exists."
       options={INTERVAL}
       current={String(backups.settings.interval)}
       onpick={(id) => void backups.setSettings({ interval: Number(id) })}
     />
     <SettingChoice
       label="Keep"
-      description="How many automatic backups to keep. Manual backups stay until you delete them."
+      description="Automatic backups to keep. Manual backups stay."
       options={KEEP}
       current={String(backups.settings.keep)}
       onpick={(id) => void backups.setSettings({ keep: Number(id) })}

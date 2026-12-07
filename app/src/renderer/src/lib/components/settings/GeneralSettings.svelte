@@ -118,7 +118,7 @@
     />
     <SettingChoice
       label={TEMPO_READOUT.label}
-      description="Whether the deck shows the current BPM and key, or the amount changed. Hold {layerModifierName(
+      description="Show the current BPM and key, or the change. Hold {layerModifierName(
         keybinds.layerModifier
       )} to switch."
       options={TEMPO_READOUTS}
@@ -139,7 +139,7 @@
     <div class="flex items-start gap-3 rounded-md px-2 py-2">
       <SettingText
         label="Factory settings"
-        description="Put every setting, shortcut and layout back to how it was on first launch. Your rekordbox library and backups are not touched."
+        description="Reset every setting, shortcut and layout. Your library and backups are kept."
       />
       <button
         class="flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-danger/50 px-3 text-[12px] font-medium text-danger hover:bg-danger/10"

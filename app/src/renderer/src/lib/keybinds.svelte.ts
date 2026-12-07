@@ -40,7 +40,8 @@ function parseOverrides(raw: unknown): Overrides | undefined {
 export const SHORTCUTS = defineSetting<Overrides>('keyboard.shortcuts', {
   tab: 'keyboard',
   label: 'Keyboard shortcuts',
-  description: 'Shortcuts changed from their defaults: each action id with the list of key chords that trigger it.',
+  description: 'Shortcuts changed from their defaults.',
+  format: 'Action id to a list of key chords.',
   parse: parseOverrides,
   default: {},
   formerKeys: ['keybinds']
@@ -48,8 +49,7 @@ export const SHORTCUTS = defineSetting<Overrides>('keyboard.shortcuts', {
 export const LAYER_MODIFIER = defineSetting<LayerModifier>('keyboard.layerModifier', {
   tab: 'keyboard',
   label: 'Layer modifier',
-  description:
-    'In mix mode the deck shortcuts control deck A. Hold this key with them to control deck B. It also swaps what the BPM and key steppers show.',
+  description: 'Hold with deck shortcuts to control deck B in mix mode. Also swaps the BPM and key readout.',
   parse: (raw) => (isLayerModifier(raw) ? raw : undefined),
   default: DEFAULT_LAYER_MODIFIER,
   formerKeys: ['layerModifier']

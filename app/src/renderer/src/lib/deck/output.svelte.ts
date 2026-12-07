@@ -10,9 +10,8 @@ export const DEFAULT_NORMALISATION: Normalisation = '-3'
 export const NORMALISATION = defineSetting<Normalisation>('audio.normalisation', {
   tab: 'general',
   label: 'Normalise playback',
-  description:
-    'Every track plays with its loudest peak at this level, before the deck and master levels, so quiet and loud masters match.',
-  format: '"off", or the peak level in dBFS as a string: "0", "-3" or "-6".',
+  description: 'Play every track with its loudest peak at this level, so quiet and loud tracks match.',
+  format: '"off", or a peak level in dBFS: "0", "-3" or "-6".',
   parse: oneOf(NORMALISATIONS),
   default: DEFAULT_NORMALISATION,
   formerKeys: ['normalisation']
@@ -21,7 +20,7 @@ export const OUTPUT_DEVICE = defineSetting<OutputDevice | null>(OUTPUT_DEVICE_SE
   tab: 'general',
   label: 'Output device',
   description: 'Where the decks and preview play.',
-  format: '{ "id": …, "name": … } of a device the app has listed, or null for the system default.',
+  format: '{ "id", "name" } of a device, or null for the system default.',
   parse: parseOutputDevice,
   default: null,
   formerKeys: ['outputDevice']

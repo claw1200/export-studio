@@ -5,8 +5,9 @@ export const DEFAULT_RGB_GRADIENT: readonly string[] = ['#0054ff', '#02cff7', '#
 
 export const RGB_GRADIENT = defineSetting<readonly string[]>('waveform.rgbGradient', {
   tab: 'theme',
-  label: 'Custom color gradient',
-  description: 'The colors, low band to high, that a waveform colored by sound runs through, as hex colors.',
+  label: 'Waveform gradient',
+  description: 'Low, mid and high colors used by custom colors.',
+  format: 'Three hex colors, low to high.',
   parse: (raw) => (isBandList(raw, isHex) ? raw : undefined),
   default: DEFAULT_RGB_GRADIENT,
   formerKeys: ['waveformRgbGradient']

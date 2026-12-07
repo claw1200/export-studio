@@ -50,7 +50,6 @@
       {#each BAND_NAMES_LOW_TO_HIGH as name, band (name)}
         <SettingColor
           label="{name} color"
-          description="The color for the {name.toLowerCase()} band."
           color={rgbGradient.stopsLowToHigh[band]}
           defaultColor={DEFAULT_RGB_GRADIENT[band]}
           onchange={(color) => rgbGradient.setStop(band, color)}
@@ -62,7 +61,6 @@
     {#each BAND_NAMES_LOW_TO_HIGH as name, band (name)}
       <SettingColor
         label="{name} color"
-        description="Fill color for the {name.toLowerCase()} band."
         color={bandStyle.colors[band]}
         defaultColor={DEFAULT_BAND_STYLE.colors[band]}
         onchange={(color) => bandStyle.setColor(band, color)}

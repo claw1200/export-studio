@@ -4,7 +4,7 @@ import { describe, it } from 'node:test'
 
 register(new URL('./resolve-ts.mjs', import.meta.url).href)
 
-const { parseJsonc, withTopLevelValues } = await import('../src/shared/jsonc.ts')
+const { parseJsonc, sameJson, withTopLevelValues } = await import('../src/shared/jsonc.ts')
 
 describe('parseJsonc', () => {
   it('allows comments and trailing commas', () => {
@@ -40,5 +40,12 @@ describe('withTopLevelValues', () => {
 
   it('starts an empty file', () => {
     assert.deepEqual(parseJsonc(withTopLevelValues('', { a: [1] })).value, { a: [1] })
+  })
+})
+
+describe('sameJson', () => {
+  it('ignores the order of object keys but not of list items', () => {
+    assert.ok(sameJson({ a: 1, b: { c: [1, 2], d: 2 } }, { b: { d: 2, c: [1, 2] }, a: 1 }))
+    assert.ok(!sameJson([1, 2], [2, 1]))
   })
 })

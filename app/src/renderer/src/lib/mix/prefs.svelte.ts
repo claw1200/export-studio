@@ -58,32 +58,32 @@ function choiceSetting<T extends string>(
 
 export const MIXER_LAYOUT = choiceSetting('mix.mixerLayout', {
   label: 'Mixer',
-  description: 'Simple shows the bass swap alone. 3-band EQ adds high, mid and low knobs for each deck.',
+  description: 'Simple has bass swap only. 3-band EQ adds EQ knobs to each deck.',
   options: MIXER_LAYOUTS,
   fallback: DEFAULT_MIXER_LAYOUT_ID
 })
 export const CROSSFADER_CURVE = choiceSetting('mix.curve', {
   label: 'Crossfader curve',
-  description: 'How quickly a deck fades out as the fader moves away from it.',
+  description: 'How fast a deck fades as the fader moves away.',
   options: CURVES,
   fallback: DEFAULT_CURVE_ID
 })
 export const BASS_SWAP_TIMING = choiceSetting('mix.swapTiming', {
   label: 'Bass swap',
-  description: 'When Auto EQ is on, how soon the incoming deck takes the bass during a fade.',
+  description: 'With Auto EQ on, when the incoming deck takes the bass.',
   options: SWAP_TIMINGS,
   fallback: DEFAULT_SWAP_TIMING_ID
 })
 export const KEY_HIGHLIGHT = choiceSetting('mix.keyHighlight', {
   label: 'Highlight matching keys',
-  description: 'Colours browser keys that mix with the master deck. Pick the loosest match to show.',
+  description: 'Highlight browser keys that mix with the master deck, down to this match.',
   options: KEY_HIGHLIGHTS,
   fallback: DEFAULT_KEY_HIGHLIGHT_ID
 })
 export const AUTO_MASTER = defineSetting('mix.autoMaster', {
   tab: 'mix',
   label: 'Auto master',
-  description: 'The deck that alone has sound, playing and not faded out, becomes the master.',
+  description: 'The only audible deck becomes the master.',
   parse: flag,
   default: DEFAULT_AUTO_MASTER
 })

@@ -16,7 +16,7 @@ export const MEMORY_CUE_LIMIT = 10
 export const QUANTISE = defineSetting('deck.quantise', {
   tab: 'general',
   label: 'Quantise',
-  description: 'Scrubbing, the cue point and new cues snap to the nearest beat.',
+  description: 'Snap scrubbing, cue points and new cues to the beat.',
   parse: flag,
   default: DEFAULT_DECK_PREFS.quantise,
   formerKeys: ['quantise']
@@ -24,7 +24,7 @@ export const QUANTISE = defineSetting('deck.quantise', {
 export const LOAD_AT_FIRST_CUE = defineSetting('deck.loadAtFirstCue', {
   tab: 'general',
   label: 'Load at first cue',
-  description: 'Loaded tracks are cued to their first hot cue or memory cue.',
+  description: 'Cue loaded tracks to their first cue.',
   parse: flag,
   default: DEFAULT_DECK_PREFS.loadAtFirstCue,
   formerKeys: ['loadAtFirstCue']
@@ -32,7 +32,7 @@ export const LOAD_AT_FIRST_CUE = defineSetting('deck.loadAtFirstCue', {
 export const CUE_PLACEMENT = defineSetting<CuePlacement>('deck.cuePlacement', {
   tab: 'general',
   label: 'Place new cues at',
-  description: 'Where to place hotcues and memory cues.',
+  description: 'Where new hot cues and memory cues go.',
   parse: oneOf(['playhead', 'cuePoint']),
   default: DEFAULT_DECK_PREFS.cuePlacement,
   formerKeys: ['cuePlacement']
@@ -40,8 +40,7 @@ export const CUE_PLACEMENT = defineSetting<CuePlacement>('deck.cuePlacement', {
 export const TEMPO_READOUT = defineSetting<TempoReadout>('deck.tempoReadout', {
   tab: 'general',
   label: 'BPM and key readout',
-  description:
-    'Whether the deck shows the current BPM and key, or the amount changed. Hold the layer modifier to switch.',
+  description: 'Show the current BPM and key, or the change. Hold the layer modifier to switch.',
   parse: oneOf(['absolute', 'relative']),
   default: DEFAULT_DECK_PREFS.tempoReadout,
   formerKeys: ['tempoReadout']
@@ -49,8 +48,7 @@ export const TEMPO_READOUT = defineSetting<TempoReadout>('deck.tempoReadout', {
 export const SNAP_PLAYHEAD = defineSetting('developer.snapPlayhead', {
   tab: 'developer',
   label: 'Snap playhead',
-  description:
-    'Draw the playhead exactly where the audio engine reports it, instead of easing small corrections. Can look less smooth.',
+  description: 'Draw the playhead exactly where the engine reports it. Can look less smooth.',
   parse: flag,
   default: false,
   formerKeys: ['snapPlayhead']
@@ -66,7 +64,7 @@ export const UNLIMITED_MEMORY_CUES = defineSetting('developer.unlimitedMemoryCue
 export const SHOW_PHRASES = defineSetting('developer.showPhrases', {
   tab: 'developer',
   label: 'Show and edit phrases',
-  description: "Draw the track's phrases on each deck's waveforms, and edit them from the PHRASE tab on the edit deck.",
+  description: 'Show phrases on the waveforms, and edit them in the PHRASE tab.',
   parse: flag,
   default: false,
   formerKeys: ['showPhrases']
