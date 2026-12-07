@@ -15,5 +15,5 @@
   title={mixer.swapBass
     ? 'Auto swap bass on: the deck being faded away from gives up its low end as the other comes in. Click to turn it off.'
     : 'Auto swap bass: cut the low end of the deck being faded away from as the other comes in'}
-  onclick={() => mixer.setSwapBass(!mixer.swapBass)}>AUTO SWAP BASS</button
+  onclick={() => mixer.setSwapBass(!mixer.swapBass)}>AUTO EQ</button
 >
