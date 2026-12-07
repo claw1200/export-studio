@@ -3,6 +3,7 @@ import {
   AudioWaveform,
   Blend,
   Database,
+  FileJson,
   FileAudio,
   Info,
   Keyboard,
@@ -13,6 +14,7 @@ import {
 } from '@lucide/svelte'
 import AboutSettings from './AboutSettings.svelte'
 import AnalysisSettings from './AnalysisSettings.svelte'
+import ConfigFileSettings from './ConfigFileSettings.svelte'
 import ConvertSettings from './ConvertSettings.svelte'
 import DatabaseSettings from './DatabaseSettings.svelte'
 import DeveloperSettings from './DeveloperSettings.svelte'
@@ -23,7 +25,17 @@ import MixSettings from './MixSettings.svelte'
 import ThemeSettings from './ThemeSettings.svelte'
 
 export type SettingsSection =
-  'general' | 'display' | 'theme' | 'mix' | 'analysis' | 'convert' | 'database' | 'keyboard' | 'developer' | 'about'
+  | 'general'
+  | 'display'
+  | 'theme'
+  | 'mix'
+  | 'analysis'
+  | 'convert'
+  | 'database'
+  | 'keyboard'
+  | 'developer'
+  | 'configFile'
+  | 'about'
 
 export type SectionInfo = {
   id: SettingsSection
@@ -41,7 +53,8 @@ export const SECTIONS: SectionInfo[] = [
   { id: 'convert', label: 'Convert formats', icon: FileAudio, page: ConvertSettings },
   { id: 'database', label: 'Database & files', icon: Database, page: DatabaseSettings },
   { id: 'keyboard', label: 'Keyboard shortcuts', icon: Keyboard, page: KeyboardSettings },
-  { id: 'developer', label: 'Developer options', icon: Wrench, page: DeveloperSettings }
+  { id: 'developer', label: 'Developer options', icon: Wrench, page: DeveloperSettings },
+  { id: 'configFile', label: 'Config file', icon: FileJson, page: ConfigFileSettings }
 ]
 
 export const ABOUT: SectionInfo = { id: 'about', label: 'About', icon: Info, page: AboutSettings }

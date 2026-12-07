@@ -1,6 +1,7 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import { dirname, join } from 'path'
+import { inSettingsFileOrder } from '../shared/settingsFileOrder'
 
 /** Preferences file in the user-data directory, which stays in place across updates. */
 const FILE_NAME = 'settings.json'
@@ -15,18 +16,41 @@ let pending: ReturnType<typeof setTimeout> | null = null
 
 function bagFrom(raw: unknown): Bag {
   const bag: Bag = Object.create(null)
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return bag
+  if (!isPlainObject(raw)) return bag
   for (const [key, value] of Object.entries(raw)) {
     if (key && typeof value === 'string') bag[key] = value
   }
   return bag
 }
 
+function isPlainObject(raw: unknown): raw is Record<string, unknown> {
+  return !!raw && typeof raw === 'object' && !Array.isArray(raw)
+}
+
+function settingsTextProblem(text: string): string | null {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch (err) {
+    return (err as Error).message
+  }
+  if (!isPlainObject(raw)) return 'The file must hold a single JSON object.'
+  for (const [key, value] of Object.entries(raw)) {
+    if (!key) return 'Setting names cannot be empty.'
+    if (typeof value !== 'string') return `"${key}" must be a string. Nested values are stored as quoted JSON.`
+  }
+  return null
+}
+
+function serialize(bag: Bag): string {
+  return `${JSON.stringify(inSettingsFileOrder(bag), null, 2)}\n`
+}
+
 function writeNow(): void {
   if (!path) return
   mkdirSync(dirname(path), { recursive: true })
   const tmp = `${path}.${process.pid}.tmp`
-  writeFileSync(tmp, `${JSON.stringify({ ...values }, null, 2)}\n`)
+  writeFileSync(tmp, serialize(values))
   renameSync(tmp, path)
   existed = true
 }
@@ -68,7 +92,7 @@ export function writeSetting(key: string, value: string): void {
   schedule()
 }
 
-export function registerSettings(): void {
+export function registerSettings({ beforeWindowReload }: { beforeWindowReload: () => void }): void {
   ipcMain.on('settings:load', (event) => {
     event.returnValue = { exists: existed, values: { ...values } }
   })
@@ -76,19 +100,44 @@ export function registerSettings(): void {
     if (typeof key !== 'string' || !key || typeof value !== 'string') return
     writeSetting(key, value)
   })
-  ipcMain.on('settings:replace', (_event, next: unknown) => {
-    values = bagFrom(next)
-    dirty = true
-    flushSettings()
-  })
+  ipcMain.on('settings:replace', (_event, next: unknown) => replaceAll(bagFrom(next)))
   // Every store reads its preferences once at startup, so the defaults only take hold on the next launch.
   ipcMain.on('settings:reset', () => {
-    values = Object.create(null)
-    dirty = true
-    flushSettings()
+    replaceAll(Object.create(null))
     for (const win of BrowserWindow.getAllWindows()) win.hide()
     app.quit()
   })
+  ipcMain.handle('settings:readFile', () => {
+    flushSettings()
+    return { path, text: readFileText() }
+  })
+  ipcMain.handle('settings:applyFile', (_event, text: unknown) => {
+    if (typeof text !== 'string') return 'Expected the file as text.'
+    const problem = settingsTextProblem(text)
+    if (problem) return problem
+    replaceAll(bagFrom(JSON.parse(text)))
+    beforeWindowReload()
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.reload()
+    return null
+  })
+  ipcMain.handle('settings:openFile', () => {
+    flushSettings()
+    return shell.openPath(path)
+  })
+}
+
+function replaceAll(next: Bag): void {
+  values = next
+  dirty = true
+  flushSettings()
+}
+
+function readFileText(): string {
+  try {
+    return readFileSync(path, 'utf8')
+  } catch {
+    return serialize(values)
+  }
 }
 
 /** Writes any change still waiting on the debounce, including during quit. */

@@ -111,6 +111,18 @@ const api = {
     ipcRenderer.send('settings:reset')
   },
 
+  readSettingsFile(): Promise<{ path: string; text: string }> {
+    return ipcRenderer.invoke('settings:readFile')
+  },
+
+  applySettingsFile(text: string): Promise<string | null> {
+    return ipcRenderer.invoke('settings:applyFile', text)
+  },
+
+  openSettingsFile(): Promise<string> {
+    return ipcRenderer.invoke('settings:openFile')
+  },
+
   checkForUpdate(): Promise<Update | null> {
     return ipcRenderer.invoke('updates:check')
   }
