@@ -20,7 +20,7 @@
 
   const SELECT_CLASS = 'h-7 rounded-md border border-line bg-bg px-2 text-[12px] text-fg'
 
-  let presets = $state<ConvertPreset[]>(loadPresets())
+  const presets = $derived(loadPresets())
   let draftFormat = $state<ConvertFormat>('wav')
   let draftDepth = $state(16)
   let draftRate = $state(48000)
@@ -38,16 +38,11 @@
 
   const defaults = {
     isDefault: () => sameAs(presets, DEFAULT_PRESETS),
-    reset: () => setPresets(DEFAULT_PRESETS)
-  }
-
-  function setPresets(next: ConvertPreset[]): void {
-    presets = next
-    savePresets(next)
+    reset: () => savePresets(DEFAULT_PRESETS)
   }
 
   function removePreset(preset: ConvertPreset): void {
-    setPresets(presets.filter((p) => presetKey(p) !== presetKey(preset)))
+    savePresets(presets.filter((p) => presetKey(p) !== presetKey(preset)))
   }
 </script>
 
@@ -98,7 +93,7 @@
       <button
         class="flex h-7 items-center gap-1 primary-button px-3 text-[12.5px]"
         disabled={draftTaken}
-        onclick={() => setPresets([...presets, draft])}
+        onclick={() => savePresets([...presets, draft])}
       >
         <Plus class="size-3.5" /> Add
       </button>

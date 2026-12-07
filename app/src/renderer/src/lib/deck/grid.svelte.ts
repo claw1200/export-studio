@@ -23,7 +23,7 @@ import {
 import type { Beatgrid, Cue, CueMove } from '../types'
 import type { TempoFlagMark } from '../waveform/frame'
 import type { TrackSession } from './session.svelte'
-import { storedFlag, storeFlag } from './stored'
+import { stateFlag, storeStateFlag } from './stored'
 
 const HISTORY_LIMIT = 200
 const FLAG_JUMP_MARGIN_MS = 50
@@ -35,7 +35,7 @@ export class GridEditor {
   selectedFlagId = $state<number | null>(null)
   justAddedFlagId = $state<number | null>(null)
   /** Cues move with the grid while it is edited. */
-  link = $state(storedFlag('gridLink', true))
+  link = $state(stateFlag('gridLink', true))
   private undoStack = $state.raw<TempoMap[]>([])
   private redoStack = $state.raw<TempoMap[]>([])
   private loadedMap: TempoMap | null = null
@@ -124,7 +124,7 @@ export class GridEditor {
 
   setLink(on: boolean): void {
     this.link = on
-    storeFlag('gridLink', on)
+    storeStateFlag('gridLink', on)
   }
 
   /** Every update of one drag passes the same `dragStart`, so the whole drag is one undo step. */

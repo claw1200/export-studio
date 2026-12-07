@@ -10,7 +10,7 @@
     onchange
   }: {
     label: string
-    description: string
+    description?: string
     color: string
     defaultColor: string
     onchange: (color: string) => void

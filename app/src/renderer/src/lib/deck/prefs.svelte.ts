@@ -1,6 +1,5 @@
-import { setSetting } from '../settings'
+import { defineSetting, flag, oneOf } from '../settings'
 import { WaveformPrefs } from './display.svelte'
-import { storedChoice, storedFlag, storeFlag } from './stored'
 
 export type CuePlacement = 'playhead' | 'cuePoint'
 export type TempoReadout = 'absolute' | 'relative'
@@ -12,44 +11,115 @@ export const DEFAULT_DECK_PREFS = {
   tempoReadout: 'absolute' as TempoReadout
 }
 
-/** Deck preferences that hold for every deck at once, kept between sessions. */
+export const MEMORY_CUE_LIMIT = 10
+
+export const QUANTISE = defineSetting('deck.quantise', {
+  tab: 'general',
+  label: 'Quantise',
+  description: 'Snap scrubbing, cue points and new cues to the beat.',
+  parse: flag,
+  default: DEFAULT_DECK_PREFS.quantise,
+  formerKeys: ['quantise']
+})
+export const LOAD_AT_FIRST_CUE = defineSetting('deck.loadAtFirstCue', {
+  tab: 'general',
+  label: 'Load at first cue',
+  description: 'Cue loaded tracks to their first cue.',
+  parse: flag,
+  default: DEFAULT_DECK_PREFS.loadAtFirstCue,
+  formerKeys: ['loadAtFirstCue']
+})
+export const CUE_PLACEMENT = defineSetting<CuePlacement>('deck.cuePlacement', {
+  tab: 'general',
+  label: 'Place new cues at',
+  description: 'Where new hot cues and memory cues go.',
+  parse: oneOf(['playhead', 'cuePoint']),
+  default: DEFAULT_DECK_PREFS.cuePlacement,
+  formerKeys: ['cuePlacement']
+})
+export const TEMPO_READOUT = defineSetting<TempoReadout>('deck.tempoReadout', {
+  tab: 'general',
+  label: 'BPM and key readout',
+  description: 'Show the current BPM and key, or the change. Hold the layer modifier to switch.',
+  parse: oneOf(['absolute', 'relative']),
+  default: DEFAULT_DECK_PREFS.tempoReadout,
+  formerKeys: ['tempoReadout']
+})
+export const SNAP_PLAYHEAD = defineSetting('developer.snapPlayhead', {
+  tab: 'developer',
+  label: 'Snap playhead',
+  description: 'Draw the playhead exactly where the engine reports it. Can look less smooth.',
+  parse: flag,
+  default: false,
+  formerKeys: ['snapPlayhead']
+})
+export const UNLIMITED_MEMORY_CUES = defineSetting('developer.unlimitedMemoryCues', {
+  tab: 'developer',
+  label: 'Unlimited memory cues',
+  description: `Place more than ${MEMORY_CUE_LIMIT} memory cues on a track.`,
+  parse: flag,
+  default: false,
+  formerKeys: ['unlimitedMemoryCues']
+})
+export const SHOW_PHRASES = defineSetting('developer.showPhrases', {
+  tab: 'developer',
+  label: 'Show and edit phrases',
+  description: 'Show phrases on the waveforms, and edit them in the PHRASE tab.',
+  parse: flag,
+  default: false,
+  formerKeys: ['showPhrases']
+})
+
+/** Deck preferences that hold for every deck at once. */
 export class DeckPrefs {
-  quantise = $state(storedFlag('quantise', DEFAULT_DECK_PREFS.quantise))
-  loadAtFirstCue = $state(storedFlag('loadAtFirstCue', DEFAULT_DECK_PREFS.loadAtFirstCue))
-  cuePlacement = $state(
-    storedChoice<CuePlacement>('cuePlacement', ['playhead', 'cuePoint'], DEFAULT_DECK_PREFS.cuePlacement)
-  )
-  snapPlayhead = $state(storedFlag('snapPlayhead'))
-  unlimitedMemoryCues = $state(storedFlag('unlimitedMemoryCues'))
-  showPhrases = $state(storedFlag('showPhrases'))
-  tempoReadout = $state(
-    storedChoice<TempoReadout>('tempoReadout', ['absolute', 'relative'], DEFAULT_DECK_PREFS.tempoReadout)
-  )
   readonly waveform = new WaveformPrefs()
 
+  get quantise(): boolean {
+    return QUANTISE.value
+  }
+
+  get loadAtFirstCue(): boolean {
+    return LOAD_AT_FIRST_CUE.value
+  }
+
+  get cuePlacement(): CuePlacement {
+    return CUE_PLACEMENT.value
+  }
+
+  get snapPlayhead(): boolean {
+    return SNAP_PLAYHEAD.value
+  }
+
+  get unlimitedMemoryCues(): boolean {
+    return UNLIMITED_MEMORY_CUES.value
+  }
+
+  get showPhrases(): boolean {
+    return SHOW_PHRASES.value
+  }
+
+  get tempoReadout(): TempoReadout {
+    return TEMPO_READOUT.value
+  }
+
   setQuantise(on: boolean): void {
-    this.quantise = on
-    storeFlag('quantise', on)
+    QUANTISE.set(on)
   }
 
   setLoadAtFirstCue(on: boolean): void {
-    this.loadAtFirstCue = on
-    storeFlag('loadAtFirstCue', on)
+    LOAD_AT_FIRST_CUE.set(on)
   }
 
   setSnapPlayhead(on: boolean): void {
-    this.snapPlayhead = on
-    storeFlag('snapPlayhead', on)
+    SNAP_PLAYHEAD.set(on)
   }
 
   setUnlimitedMemoryCues(on: boolean): void {
-    this.unlimitedMemoryCues = on
-    storeFlag('unlimitedMemoryCues', on)
+    UNLIMITED_MEMORY_CUES.set(on)
   }
 
   setShowPhrases(on: boolean): void {
-    this.showPhrases = on
-    storeFlag('showPhrases', on)
+    SHOW_PHRASES.set(on)
   }
 
   get developerOptionsAreDefault(): boolean {
@@ -64,12 +134,10 @@ export class DeckPrefs {
   }
 
   setCuePlacement(placement: CuePlacement): void {
-    this.cuePlacement = placement
-    setSetting('cuePlacement', placement)
+    CUE_PLACEMENT.set(placement)
   }
 
   setTempoReadout(readout: TempoReadout): void {
-    this.tempoReadout = readout
-    setSetting('tempoReadout', readout)
+    TEMPO_READOUT.set(readout)
   }
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { getApp } from '$lib/context'
+  import { OUTPUT_DEVICE } from '$lib/deck/output.svelte'
   import { ipcErrorMessage } from '$lib/ipcError'
   import type { OutputDevice } from '../../../../../shared/engine'
   import type { Choice } from './choice'
@@ -35,8 +36,8 @@
 </script>
 
 <SettingMenu
-  label="Output device"
-  description="Where the decks and preview play."
+  label={OUTPUT_DEVICE.label}
+  description={OUTPUT_DEVICE.description}
   {options}
   current={output.device?.id ?? SYSTEM_DEFAULT}
   onpick={(id) => void pick(id)}

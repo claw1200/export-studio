@@ -1,6 +1,6 @@
 import { formatDuration } from '$lib/format'
 import { isDurationSlack } from '$lib/library/duplicates'
-import { getSetting, setSetting } from '$lib/settings'
+import { getState, setState } from '$lib/settings'
 import type { DuplicateMatch, PlaylistMembership, Track, TrackViewFilters, View } from '$lib/types'
 import { introduceViews } from './defaults'
 import { looseFileId } from '../trackIds'
@@ -180,7 +180,7 @@ export function keepViews(value: unknown): View[] {
 
 function readStoredViews(): View[] {
   try {
-    return keepViews(JSON.parse(getSetting(STORAGE_KEY) ?? '[]') as unknown)
+    return keepViews(JSON.parse(getState(STORAGE_KEY) ?? '[]') as unknown)
   } catch {
     return []
   }
@@ -188,7 +188,7 @@ function readStoredViews(): View[] {
 
 function readIntroduced(): string[] {
   try {
-    const raw = JSON.parse(getSetting(INTRODUCED_KEY) ?? '[]') as unknown
+    const raw = JSON.parse(getState(INTRODUCED_KEY) ?? '[]') as unknown
     return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : []
   } catch {
     return []
@@ -197,16 +197,16 @@ function readIntroduced(): string[] {
 
 export function loadViews(): View[] {
   const stored = readStoredViews()
-  const alreadySeeded = getSetting(SEEDED_KEY) === '1'
+  const alreadySeeded = getState(SEEDED_KEY) === '1'
   const music = window.api.musicDirectory
   if (!alreadySeeded && typeof music !== 'string') return stored
   const seeded = introduceViews(stored, music ?? '', alreadySeeded, readIntroduced())
-  if (!alreadySeeded) setSetting(SEEDED_KEY, '1')
-  setSetting(INTRODUCED_KEY, JSON.stringify(seeded.introduced))
+  if (!alreadySeeded) setState(SEEDED_KEY, '1')
+  setState(INTRODUCED_KEY, JSON.stringify(seeded.introduced))
   if (seeded.views !== stored) saveViews(seeded.views)
   return seeded.views
 }
 
 export function saveViews(views: View[]): void {
-  setSetting(STORAGE_KEY, JSON.stringify(views))
+  setState(STORAGE_KEY, JSON.stringify(views))
 }

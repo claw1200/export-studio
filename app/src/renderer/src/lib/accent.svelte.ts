@@ -1,4 +1,5 @@
-import { getSetting, setSetting } from './settings'
+import { whenSettingChanges } from './settingChanges.svelte'
+import { defineSetting, type Parse } from './settings'
 
 /** The highlight used until a custom color is saved. */
 export const DEFAULT_ACCENT = '#00aaff'
@@ -6,16 +7,23 @@ export const DEFAULT_ACCENT = '#00aaff'
 /** Previous default. A saved copy of it is treated as unset so the new default applies. */
 const RETIRED_ACCENT = '#00d7e8'
 
-const KEY = 'accentColor'
 const HEX = /^#[0-9a-f]{6}$/
 
-function stored(): string {
-  const value = getSetting(KEY)
-  if (!value) return DEFAULT_ACCENT
-  const hex = value.toLowerCase()
-  if (!HEX.test(hex) || hex === RETIRED_ACCENT) return DEFAULT_ACCENT
-  return hex
+const parseAccent: Parse<string> = (raw) => {
+  if (typeof raw !== 'string') return undefined
+  const hex = raw.toLowerCase()
+  return HEX.test(hex) && hex !== RETIRED_ACCENT ? hex : undefined
 }
+
+export const ACCENT_COLOR = defineSetting('theme.accentColor', {
+  tab: 'theme',
+  label: 'Accent color',
+  description: 'Buttons, highlights, and progress.',
+  format: 'A hex color such as "#00aaff".',
+  parse: parseAccent,
+  default: DEFAULT_ACCENT,
+  formerKeys: ['accentColor']
+})
 
 /** Paints the highlight. The default leaves the stylesheet color in place. */
 function paint(color: string): void {
@@ -29,18 +37,18 @@ function paint(color: string): void {
 
 /** The highlight color, kept between sessions. */
 export class Accent {
-  color = $state(stored())
-
   constructor() {
     paint(this.color)
+    whenSettingChanges(ACCENT_COLOR, paint)
+  }
+
+  get color(): string {
+    return ACCENT_COLOR.value
   }
 
   set(color: string): void {
     const hex = color.toLowerCase()
-    if (!HEX.test(hex) || hex === this.color) return
-    this.color = hex
-    paint(hex)
-    setSetting(KEY, hex)
+    if (HEX.test(hex)) ACCENT_COLOR.set(hex)
   }
 }
 

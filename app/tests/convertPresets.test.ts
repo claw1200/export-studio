@@ -12,11 +12,14 @@ test('defaults label lossless by depth and rate, lossy by bitrate', () => {
   ])
 })
 
-test('parsePresets falls back to defaults and drops invalid or duplicate entries', () => {
-  assert.equal(parsePresets(null), DEFAULT_PRESETS)
-  assert.equal(parsePresets('nope'), DEFAULT_PRESETS)
-  const list = parsePresets(
-    JSON.stringify([{ format: 'mp3', bitrate: 320 }, { format: 'mp3', bitrate: 320 }, { format: 'mp3', bitrate: 1 }, { format: 'ogg' }])
-  )
+test('parsePresets refuses anything but a list, and drops invalid or duplicate entries', () => {
+  assert.equal(parsePresets(null), undefined)
+  assert.equal(parsePresets('nope'), undefined)
+  const list = parsePresets([
+    { format: 'mp3', bitrate: 320 },
+    { format: 'mp3', bitrate: 320 },
+    { format: 'mp3', bitrate: 1 },
+    { format: 'ogg' }
+  ])
   assert.deepEqual(list, [{ format: 'mp3', bitrate: 320 }])
 })

@@ -2,6 +2,7 @@ import type { AnalysisJob, AnalysisProgress, MenuCommand, SectionStart } from '.
 import type { AutoCueProgress, AutoCueRequest, CueSort } from './autoCue'
 import type { AudioApi } from './audio'
 import type { EngineCallArgs } from './engine'
+import type { PersistedFile, PersistedSnapshot } from '../shared/persistedFiles'
 import type { Update } from '../shared/updates'
 import type { ZipProgress, ZipResult, ZipSource } from '../shared/zip'
 
@@ -37,12 +38,18 @@ export interface Api {
   learnCueStyle(paletteIds: string[], sort: CueSort): Promise<string>
   cancelAutoCue(): Promise<void>
   onAutoCue(listener: (progress: AutoCueProgress) => void): () => void
-  /** Preferences already on disk. `exists` is false until the file has been written. */
-  loadSettings(): { exists: boolean; values: Record<string, string> }
-  writeSetting(key: string, value: string): void
-  replaceSettings(values: Record<string, string>): void
-  /** Clears every preference and quits the app. */
+  loadPersisted(file: PersistedFile): PersistedSnapshot
+  writePersisted(file: PersistedFile, key: string, value: string): void
+  replacePersisted(file: PersistedFile, values: Record<string, unknown>): void
+  /** Clears every preference and all app state, and quits the app. */
   resetSettings(): void
+  readSettingsFile(): Promise<{ path: string; text: string }>
+  /** Replaces every preference with the file's text, or returns why the text was refused. */
+  applySettingsFile(text: string): Promise<string | null>
+  /** After a save from the config editor, or an edit made in another app. */
+  onSettingsFileChanged(listener: (values: Record<string, unknown>) => void): () => void
+  /** Opens the file in the system's default app, and returns the error message, empty when it opened. */
+  openSettingsFile(): Promise<string>
   /** The newest GitHub release on this build's channel, if newer than the running version. */
   checkForUpdate(): Promise<Update | null>
 }

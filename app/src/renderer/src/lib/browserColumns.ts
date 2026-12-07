@@ -69,7 +69,6 @@ export function minColumnWidth(column: Column, fontSize: number): number {
   return Math.min(column.max, Math.max(column.min, Math.ceil(column.fit * fontSize) + CELL_PADDING))
 }
 
-export const BROWSER_ROW_HEIGHT_KEY = 'browserRowHeight'
 /** Track row height in the browser, in pixels. The default is the height rows had before it could change. */
 export const ROW_HEIGHT_DEFAULT = 32
 export const ROW_HEIGHT_MIN = 24
@@ -94,10 +93,8 @@ export function stackedRowHeight(height: number): number {
   return Math.round(clampRowHeight(height) * STACKED_ROW_SCALE)
 }
 
-/** The stored row height, or the default when nothing usable is stored. */
-export function readRowHeight(raw: string | null): number {
-  if (raw == null || raw.trim() === '') return ROW_HEIGHT_DEFAULT
-  return clampRowHeight(Number(raw))
+export function parseRowHeight(raw: unknown): number | undefined {
+  return typeof raw === 'number' && Number.isFinite(raw) ? clampRowHeight(raw) : undefined
 }
 
 /** Row text size for a row height, in pixels. It grows with the row and never drops below a readable size. */

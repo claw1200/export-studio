@@ -1,6 +1,15 @@
 import type { AnalysisOptions, AnalysisProgress, GridMode } from '../../../preload/analysis'
 import { Listeners } from './listeners'
-import { getSetting, setSetting } from './settings'
+import {
+  defineSetting,
+  flag,
+  formerField,
+  isPlainObject,
+  oneOf,
+  type Parse,
+  type Setting,
+  wholeNumberIn
+} from './settings'
 import type { Track } from './types'
 import { isDeviceTrack } from './trackIds'
 
@@ -29,8 +38,6 @@ export interface AnalysisSettings {
   concurrency: number
 }
 
-const STORAGE_KEY = 'analysisSettings'
-
 export const DEFAULT_ANALYSIS_SETTINGS: Readonly<AnalysisSettings> = {
   auto: true,
   gridMode: 'normal',
@@ -44,22 +51,89 @@ export const DEFAULT_ANALYSIS_SETTINGS: Readonly<AnalysisSettings> = {
 }
 const SETTING_KEYS = Object.keys(DEFAULT_ANALYSIS_SETTINGS) as (keyof AnalysisSettings)[]
 
-function load(): AnalysisSettings {
-  try {
-    const stored = JSON.parse(getSetting(STORAGE_KEY) ?? '{}') as Partial<AnalysisSettings>
-    const out = { ...DEFAULT_ANALYSIS_SETTINGS }
-    for (const key of SETTING_KEYS) {
-      if (typeof stored[key] === typeof DEFAULT_ANALYSIS_SETTINGS[key]) Object.assign(out, { [key]: stored[key] })
+const FORMER_KEY = 'analysisSettings'
+
+type BpmRange = readonly [minBpm: number, maxBpm: number]
+
+const parseBpmRange: Parse<BpmRange> = (raw) =>
+  Array.isArray(raw) ? BPM_RANGES.find(([lo, hi]) => lo === raw[0] && hi === raw[1]) : undefined
+
+function analysisSetting<K extends keyof AnalysisSettings>(
+  field: K,
+  { label, description, parse }: { label: string; description: string; parse: Parse<AnalysisSettings[K]> }
+): Setting<AnalysisSettings[K]> {
+  return defineSetting(`analysis.${field}`, {
+    tab: 'analysis',
+    label,
+    description,
+    parse,
+    default: DEFAULT_ANALYSIS_SETTINGS[field],
+    formerKeys: [formerField(FORMER_KEY, field, parse)]
+  })
+}
+
+export const AUTO_ANALYSE = analysisSetting('auto', {
+  label: 'Analyse imported tracks',
+  description: 'Analyse new tracks on import.',
+  parse: flag
+})
+export const GRID_MODE = analysisSetting('gridMode', {
+  label: 'Grid',
+  description: 'Normal uses one tempo. Dynamic follows tempo changes, for live recordings.',
+  parse: oneOf<GridMode>(['normal', 'dynamic'])
+})
+export const BPM_RANGE = defineSetting('analysis.bpmRange', {
+  tab: 'analysis',
+  label: 'BPM range',
+  description: 'Detected tempos stay in this range.',
+  format: `[lowest, highest] BPM, one of ${BPM_RANGES.map(([lo, hi]) => `[${lo}, ${hi}]`).join(', ')}.`,
+  parse: parseBpmRange,
+  default: [DEFAULT_ANALYSIS_SETTINGS.minBpm, DEFAULT_ANALYSIS_SETTINGS.maxBpm],
+  formerKeys: [
+    {
+      key: FORMER_KEY,
+      parse: (raw) => (isPlainObject(raw) ? parseBpmRange([raw.minBpm, raw.maxBpm]) : undefined)
     }
-    if (!BPM_RANGES.some(([lo, hi]) => lo === out.minBpm && hi === out.maxBpm)) {
-      out.minBpm = DEFAULT_ANALYSIS_SETTINGS.minBpm
-      out.maxBpm = DEFAULT_ANALYSIS_SETTINGS.maxBpm
-    }
-    if (out.gridMode !== 'normal' && out.gridMode !== 'dynamic') out.gridMode = DEFAULT_ANALYSIS_SETTINGS.gridMode
-    out.concurrency = Math.max(1, Math.min(MAX_CONCURRENCY, Math.round(out.concurrency)))
-    return out
-  } catch {
-    return { ...DEFAULT_ANALYSIS_SETTINGS }
+  ]
+})
+export const HIGH_PRECISION = analysisSetting('highPrecision', {
+  label: 'High precision',
+  description: 'Place beats on the kick or snare, to the millisecond.',
+  parse: flag
+})
+export const ROUND_BPM = analysisSetting('roundBpm', {
+  label: 'Round BPM',
+  description: 'Round tempos within 0.05 BPM of a whole number.',
+  parse: flag
+})
+export const DETECT_KEY = analysisSetting('key', {
+  label: 'Detect key',
+  description: 'Detect the musical key.',
+  parse: flag
+})
+export const DETECT_PHRASES = analysisSetting('phrases', {
+  label: 'Detect phrases',
+  description: 'Find intros, builds, drops, breakdowns and outros.',
+  parse: flag
+})
+export const ANALYSIS_CONCURRENCY = analysisSetting('concurrency', {
+  label: 'Tracks analysed at once',
+  description: 'More is faster but leaves less for playback.',
+  parse: wholeNumberIn(1, MAX_CONCURRENCY)
+})
+
+function storedSettings(): AnalysisSettings {
+  const [minBpm, maxBpm] = BPM_RANGE.value
+  return {
+    auto: AUTO_ANALYSE.value,
+    gridMode: GRID_MODE.value,
+    minBpm,
+    maxBpm,
+    highPrecision: HIGH_PRECISION.value,
+    roundBpm: ROUND_BPM.value,
+    key: DETECT_KEY.value,
+    phrases: DETECT_PHRASES.value,
+    concurrency: ANALYSIS_CONCURRENCY.value
   }
 }
 
@@ -69,7 +143,7 @@ export function analysable(track: Track): boolean {
 
 /** Analysis settings, and the progress of the analysis running in the main process. */
 export class Analysis {
-  settings = $state<AnalysisSettings>(load())
+  readonly settings: AnalysisSettings = $derived(storedSettings())
   progress = $state.raw<AnalysisProgress | null>(null)
   running = $derived(!!this.progress && this.progress.done + this.progress.failed < this.progress.total)
   /** The most recent failure in this batch. */
@@ -95,12 +169,18 @@ export class Analysis {
   }
 
   set<K extends keyof AnalysisSettings>(key: K, value: AnalysisSettings[K]): void {
-    this.settings[key] = value
-    this.save()
+    this.save({ ...this.settings, [key]: value })
   }
 
-  private save(): void {
-    setSetting(STORAGE_KEY, JSON.stringify($state.snapshot(this.settings)))
+  private save(s: AnalysisSettings): void {
+    AUTO_ANALYSE.set(s.auto)
+    GRID_MODE.set(s.gridMode)
+    BPM_RANGE.set([s.minBpm, s.maxBpm])
+    HIGH_PRECISION.set(s.highPrecision)
+    ROUND_BPM.set(s.roundBpm)
+    DETECT_KEY.set(s.key)
+    DETECT_PHRASES.set(s.phrases)
+    ANALYSIS_CONCURRENCY.set(s.concurrency)
   }
 
   get settingsAreDefault(): boolean {
@@ -108,13 +188,11 @@ export class Analysis {
   }
 
   resetSettings(): void {
-    this.settings = { ...DEFAULT_ANALYSIS_SETTINGS }
-    this.save()
+    this.save(DEFAULT_ANALYSIS_SETTINGS)
   }
 
   setRange(minBpm: number, maxBpm: number): void {
-    this.set('minBpm', minBpm)
-    this.set('maxBpm', maxBpm)
+    this.save({ ...this.settings, minBpm, maxBpm })
   }
 
   options(s: AnalysisSettings = this.settings): AnalysisOptions {
