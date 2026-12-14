@@ -1,4 +1,5 @@
 import type { AnalysisOptions, AnalysisProgress, GridMode } from '../../../preload/analysis'
+import { MAX_ANALYSIS_CONCURRENCY } from '../../../shared/analysis'
 import { Listeners } from './listeners'
 import {
   defineSetting,
@@ -22,8 +23,6 @@ export const BPM_RANGES: readonly (readonly [number, number])[] = [
   [98, 195],
   [118, 235]
 ]
-
-export const MAX_CONCURRENCY = 4
 
 export interface AnalysisSettings {
   /** Analyse tracks as soon as they are imported. */
@@ -119,7 +118,7 @@ export const DETECT_PHRASES = analysisSetting('phrases', {
 export const ANALYSIS_CONCURRENCY = analysisSetting('concurrency', {
   label: 'Tracks analysed at once',
   description: 'More is faster but leaves less for playback.',
-  parse: wholeNumberIn(1, MAX_CONCURRENCY)
+  parse: wholeNumberIn(1, MAX_ANALYSIS_CONCURRENCY)
 })
 
 function storedSettings(): AnalysisSettings {

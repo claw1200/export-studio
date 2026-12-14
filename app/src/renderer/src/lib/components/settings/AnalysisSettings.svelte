@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MAX_ANALYSIS_CONCURRENCY } from '../../../../../shared/analysis'
   import {
     AUTO_ANALYSE,
     BPM_RANGE,
@@ -8,7 +9,6 @@
     DETECT_PHRASES,
     GRID_MODE,
     HIGH_PRECISION,
-    MAX_CONCURRENCY,
     ROUND_BPM
   } from '$lib/analysis.svelte'
   import { getApp } from '$lib/context'
@@ -31,7 +31,7 @@
     { id: 'dynamic', label: 'Dynamic' }
   ]
   const RANGES: Choice[] = BPM_RANGES.map(([lo, hi]) => ({ id: `${lo}-${hi}`, label: `${lo}–${hi}` }))
-  const CONCURRENCY: Choice[] = Array.from({ length: MAX_CONCURRENCY }, (_, i) => ({
+  const CONCURRENCY: Choice[] = Array.from({ length: MAX_ANALYSIS_CONCURRENCY }, (_, i) => ({
     id: String(i + 1),
     label: String(i + 1)
   }))

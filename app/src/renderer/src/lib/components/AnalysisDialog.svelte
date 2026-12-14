@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { MAX_ANALYSIS_CONCURRENCY } from '../../../../shared/analysis'
   import { AudioWaveform, X } from '@lucide/svelte'
-  import { BPM_RANGES, MAX_CONCURRENCY, type AnalysisSettings } from '$lib/analysis.svelte'
+  import { BPM_RANGES, type AnalysisSettings } from '$lib/analysis.svelte'
   import { getApp } from '$lib/context'
   import { suspendModal } from '$lib/modal'
   import type { Track } from '$lib/types'
@@ -25,7 +26,7 @@
     { id: 'dynamic', label: 'Dynamic' }
   ]
   const BPM_OPTIONS = BPM_RANGES.map(([min, max]) => ({ id: `${min}-${max}`, label: `${min}-${max}` }))
-  const CONCURRENCY = Array.from({ length: MAX_CONCURRENCY }, (_, index) => String(index + 1))
+  const CONCURRENCY = Array.from({ length: MAX_ANALYSIS_CONCURRENCY }, (_, index) => String(index + 1))
 
   function setRange(value: string): void {
     const [minBpm, maxBpm] = value.split('-').map(Number)

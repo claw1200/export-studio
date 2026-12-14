@@ -1,0 +1,1 @@
+export const MAX_ANALYSIS_CONCURRENCY = 4
