@@ -6,6 +6,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+mod analysis_pool;
 pub mod cue_style;
 mod library;
 mod usb;
@@ -14,8 +15,10 @@ mod usb_settings;
 use es_deck::{Bands, DeckEvent, DeckSnapshot, Engine, EventSink, OutputDevice};
 use napi::bindgen_prelude::*;
 use napi::threadsafe_function::{ErrorStrategy, ThreadSafeCallContext, ThreadsafeFunction, ThreadsafeFunctionCallMode};
-use napi::{Env, JsFunction, Task};
+use napi::{Env, JsFunction, JsObject, Task};
 use napi_derive::napi;
+
+use crate::analysis_pool::spawn_analysis;
 
 #[napi(object)]
 pub struct DeckEventJs {
@@ -458,8 +461,8 @@ impl Task for Analyse {
 
 /// Decodes and analyses a file off the main thread. Null when it is too short to draw.
 #[napi(ts_return_type = "Promise<WaveJs | null>")]
-pub fn analyse(path: String, bands: bool, quality: u32) -> AsyncTask<Analyse> {
-    AsyncTask::new(Analyse { path, bands, quality })
+pub fn analyse(env: Env, path: String, bands: bool, quality: u32) -> Result<JsObject> {
+    spawn_analysis(env, Analyse { path, bands, quality })
 }
 
 #[napi(object)]
@@ -563,21 +566,24 @@ impl Task for AnalyseTrack {
 
 /// Beatgrid, tempo, key, sections and waveform loudness for a file, worked out off the main thread.
 #[napi(ts_return_type = "Promise<TrackAnalysisJs>")]
-pub fn analyse_track(path: String, options: TrackAnalysisOptionsJs) -> AsyncTask<AnalyseTrack> {
-    AsyncTask::new(AnalyseTrack {
-        path,
-        options: es_analyse::Options {
-            grid: options.grid,
-            key: options.key,
-            sections: options.sections,
-            kept_grid: options.kept_grid.as_ref().map(GridJs::beats),
-            tempo: es_analyse::TempoOptions {
-                min_bpm: options.min_bpm,
-                max_bpm: options.max_bpm.max(options.min_bpm + 1.0),
-                dynamic: options.dynamic,
-                high_precision: options.high_precision,
-                round_bpm: options.round_bpm,
+pub fn analyse_track(env: Env, path: String, options: TrackAnalysisOptionsJs) -> Result<JsObject> {
+    spawn_analysis(
+        env,
+        AnalyseTrack {
+            path,
+            options: es_analyse::Options {
+                grid: options.grid,
+                key: options.key,
+                sections: options.sections,
+                kept_grid: options.kept_grid.as_ref().map(GridJs::beats),
+                tempo: es_analyse::TempoOptions {
+                    min_bpm: options.min_bpm,
+                    max_bpm: options.max_bpm.max(options.min_bpm + 1.0),
+                    dynamic: options.dynamic,
+                    high_precision: options.high_precision,
+                    round_bpm: options.round_bpm,
+                },
             },
         },
-    })
+    )
 }

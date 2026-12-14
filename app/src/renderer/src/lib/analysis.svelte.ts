@@ -1,6 +1,7 @@
 import type { AnalysisOptions, AnalysisProgress, GridMode } from '../../../preload/analysis'
 import { MAX_ANALYSIS_CONCURRENCY } from '../../../shared/analysis'
 import { Listeners } from './listeners'
+import { whenSettingChanges } from './settingChanges.svelte'
 import {
   defineSetting,
   flag,
@@ -121,6 +122,14 @@ export const ANALYSIS_CONCURRENCY = analysisSetting('concurrency', {
   parse: wholeNumberIn(1, MAX_ANALYSIS_CONCURRENCY)
 })
 
+export const ANALYSIS_RAISE_PRIORITY = defineSetting('analysis.raisePriority', {
+  tab: 'analysis',
+  label: 'Increase priority',
+  description: 'Run analysis threads at normal priority. Only faster when other apps are busy; playback may stutter.',
+  parse: flag,
+  default: false
+})
+
 function storedSettings(): AnalysisSettings {
   const [minBpm, maxBpm] = BPM_RANGE.value
   return {
@@ -151,6 +160,8 @@ export class Analysis {
   private batchDone = new Listeners<[analysed: number, failed: number, error: string | null]>()
 
   constructor() {
+    this.sendRaisePriority()
+    whenSettingChanges(ANALYSIS_RAISE_PRIORITY, () => this.sendRaisePriority())
     window.api.onAnalysis((progress) => {
       const starting = !this.running
       this.progress = progress
@@ -161,6 +172,18 @@ export class Analysis {
       this.finished.notify((finished.track as Track) ?? null, finished.id, finished.error)
       if (!this.running) this.batchDone.notify(progress.done, progress.failed, this.lastError)
     })
+  }
+
+  get raisePriority(): boolean {
+    return ANALYSIS_RAISE_PRIORITY.value
+  }
+
+  setRaisePriority(on: boolean): void {
+    ANALYSIS_RAISE_PRIORITY.set(on)
+  }
+
+  private sendRaisePriority(): void {
+    window.api.setAnalysisRaisePriority(this.raisePriority)
   }
 
   onBatchDone(listener: (analysed: number, failed: number, error: string | null) => void): () => void {

@@ -5,6 +5,7 @@
     BPM_RANGE,
     BPM_RANGES,
     ANALYSIS_CONCURRENCY,
+    ANALYSIS_RAISE_PRIORITY,
     DETECT_KEY,
     DETECT_PHRASES,
     GRID_MODE,
@@ -42,6 +43,11 @@
       () => library.importArtwork,
       DEFAULT_LIBRARY_PREFS.importArtwork,
       (on) => library.setImportArtwork(on)
+    ),
+    setting(
+      () => analysis.raisePriority,
+      ANALYSIS_RAISE_PRIORITY.default,
+      (on) => analysis.setRaisePriority(on)
     )
   )
 
@@ -109,12 +115,21 @@
       on={s.phrases}
       onflip={() => analysis.set('phrases', !s.phrases)}
     />
+  </SettingsGroup>
+
+  <SettingsGroup title="Speed">
     <SettingChoice
       label={ANALYSIS_CONCURRENCY.label}
       description={ANALYSIS_CONCURRENCY.description}
       options={CONCURRENCY}
       current={String(s.concurrency)}
       onpick={(id) => analysis.set('concurrency', Number(id))}
+    />
+    <SettingToggle
+      label={ANALYSIS_RAISE_PRIORITY.label}
+      description={ANALYSIS_RAISE_PRIORITY.description}
+      on={analysis.raisePriority}
+      onflip={() => analysis.setRaisePriority(!analysis.raisePriority)}
     />
   </SettingsGroup>
 

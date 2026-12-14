@@ -207,6 +207,7 @@ export interface NativeModule {
   /** A cue style, as JSON for `placeCues`, learnt from the tracks' memory cues or, with `hot`, hot cues. */
   learnCueStyle(tracks: NativeCuedTrack[], hot: boolean): Promise<string>
   placeCues(path: string, grid: NativeGrid, style: string): Promise<NativePlacedCue[]>
+  setAnalysisRaisePriority(on: boolean): void
 }
 
 /** A file in resources/, which electron-builder unpacks from the asar so native code can open it. */

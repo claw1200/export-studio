@@ -634,6 +634,7 @@ dependencies = [
  "es-engine",
  "es-index",
  "es-wave",
+ "libc",
  "napi",
  "napi-build",
  "napi-derive",

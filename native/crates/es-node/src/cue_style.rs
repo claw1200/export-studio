@@ -10,10 +10,11 @@ use es_analyse::cue_style::{CueStyle, Learning, TrainingTrack};
 use es_analyse::structure::{sections_on, Section};
 use es_analyse::{beat_of_cue, decode_mono, Beat, SAMPLE_RATE};
 use napi::bindgen_prelude::*;
-use napi::{Env, Task};
+use napi::{Env, JsObject, Task};
 use napi_derive::napi;
 use rayon::prelude::*;
 
+use crate::analysis_pool::spawn_analysis;
 use crate::GridJs;
 
 const MEMORY_KIND: u32 = 0;
@@ -109,8 +110,8 @@ impl Task for LearnCueStyle {
 /// The cue style of `tracks`, for hot cues with `hot` and memory cues otherwise, as JSON for
 /// `placeCues`.
 #[napi(ts_return_type = "Promise<string>")]
-pub fn learn_cue_style(tracks: Vec<CuedTrackJs>, hot: bool) -> AsyncTask<LearnCueStyle> {
-    AsyncTask::new(LearnCueStyle { tracks, hot })
+pub fn learn_cue_style(env: Env, tracks: Vec<CuedTrackJs>, hot: bool) -> Result<JsObject> {
+    spawn_analysis(env, LearnCueStyle { tracks, hot })
 }
 
 pub struct PlaceCues {
@@ -141,6 +142,6 @@ impl Task for PlaceCues {
 
 /// Where `style`, from `learnCueStyle`, puts cues on the track at `path` with this grid.
 #[napi(ts_return_type = "Promise<PlacedCueJs[]>")]
-pub fn place_cues(path: String, grid: GridJs, style: String) -> AsyncTask<PlaceCues> {
-    AsyncTask::new(PlaceCues { path, grid, style })
+pub fn place_cues(env: Env, path: String, grid: GridJs, style: String) -> Result<JsObject> {
+    spawn_analysis(env, PlaceCues { path, grid, style })
 }

@@ -26,6 +26,7 @@ export class AnalysisQueue {
       this.enqueue(jobs, concurrency)
     )
     ipcMain.handle('analysis:cancel', () => this.cancel())
+    ipcMain.on('analysis:raisePriority', (_e, on: unknown) => this.native()?.setAnalysisRaisePriority(on === true))
     ipcMain.handle('analysis:sections', (_e, id: string) => this.sections(id))
   }
 
