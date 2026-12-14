@@ -1,12 +1,12 @@
 import { MAX_TEMPO, MIN_TEMPO } from '../../../../shared/engine'
 import type { Deck } from './deck.svelte'
-import { storedFlag, storeFlag } from './stored'
+import { stateFlag, storeStateFlag } from './stored'
 
 export class TempoControl {
   lockedToMaster = $state(false)
 
   constructor(private deck: Deck) {
-    if (storedFlag('masterTempo')) deck.setMasterTempo(true)
+    if (stateFlag('masterTempo')) deck.setMasterTempo(true)
   }
 
   get rate(): number {
@@ -32,7 +32,7 @@ export class TempoControl {
 
   setMasterTempoAndDefault(on: boolean): void {
     this.setMasterTempo(on)
-    storeFlag('masterTempo', on)
+    storeStateFlag('masterTempo', on)
   }
 
   setPercent(percent: number): void {

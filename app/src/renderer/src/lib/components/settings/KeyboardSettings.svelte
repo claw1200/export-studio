@@ -3,6 +3,7 @@
   import type { Attachment } from 'svelte/attachments'
   import { on } from 'svelte/events'
   import { getApp } from '$lib/context'
+  import { LAYER_MODIFIER } from '$lib/keybinds.svelte'
   import {
     ACTION_IDS,
     ACTIONS,
@@ -125,8 +126,8 @@
 
   <div {@attach captureRecordingKeys}>
     <SettingMenu
-      label="Layer modifier"
-      description="In mix mode the deck shortcuts control deck A. Hold this key with them to control deck B. It also swaps what the BPM and key steppers show."
+      label={LAYER_MODIFIER.label}
+      description={LAYER_MODIFIER.description}
       options={MODIFIER_CHOICES}
       current={keybinds.layerModifier}
       onpick={(modifier) => keybinds.setLayerModifier(modifier)}

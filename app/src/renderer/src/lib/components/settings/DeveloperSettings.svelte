@@ -1,9 +1,9 @@
 <script lang="ts">
   import { getApp } from '$lib/context'
-  import { HEIGHT_SCALE_STEP, MIN_HEIGHT_SCALE, type WaveformView } from '$lib/deck/display.svelte'
-  import { devOptions } from '$lib/devOptions.svelte'
-  import { MEMORY_CUE_LIMIT } from '$lib/player.svelte'
-  import { BAND_NAMES_LOW_TO_HIGH, BLEND_MODES, bandStyle } from '$lib/waveform/bandStyle.svelte'
+  import { HEIGHT_SCALE_STEP, MIN_HEIGHT_SCALE, WAVEFORM_HEIGHTS, type WaveformView } from '$lib/deck/display.svelte'
+  import { SHOW_PHRASES, SNAP_PLAYHEAD, UNLIMITED_MEMORY_CUES } from '$lib/deck/prefs.svelte'
+  import { DEVELOPER_OPTIONS, devOptions } from '$lib/devOptions.svelte'
+  import { BAND_BLEND, BAND_NAMES_LOW_TO_HIGH, BLEND_MODES, bandStyle } from '$lib/waveform/bandStyle.svelte'
   import ConfirmDialog from '../ConfirmDialog.svelte'
   import { allOf } from './resettable'
   import SettingMenu from './SettingMenu.svelte'
@@ -38,44 +38,40 @@
 
 <SettingsPage {title} {defaults}>
   <SettingToggle
-    label="Enable developer options"
-    description="Settings for testing and troubleshooting."
+    label={DEVELOPER_OPTIONS.label}
+    description={DEVELOPER_OPTIONS.description}
     on={devOptions.enabled}
     onflip={flipDevOptions}
   />
   <fieldset class="mt-3 min-w-0 border-t border-line-soft pt-3 disabled:opacity-40" disabled={!devOptions.enabled}>
     <SettingToggle
-      label="Snap playhead"
-      description="Draw the playhead exactly where the audio engine reports it, instead of easing small corrections. Can look less smooth."
+      label={SNAP_PLAYHEAD.label}
+      description={SNAP_PLAYHEAD.description}
       on={prefs.snapPlayhead}
       onflip={() => prefs.setSnapPlayhead(!prefs.snapPlayhead)}
     />
     <SettingToggle
-      label="Unlimited memory cues"
-      description="Place more than {MEMORY_CUE_LIMIT} memory cues on a track."
+      label={UNLIMITED_MEMORY_CUES.label}
+      description={UNLIMITED_MEMORY_CUES.description}
       on={prefs.unlimitedMemoryCues}
       onflip={() => prefs.setUnlimitedMemoryCues(!prefs.unlimitedMemoryCues)}
     />
     <SettingToggle
-      label="Show and edit phrases"
-      description="Draw the track's phrases on each deck's waveforms, and edit them from the PHRASE tab on the edit deck."
+      label={SHOW_PHRASES.label}
+      description={SHOW_PHRASES.description}
       on={prefs.showPhrases}
       onflip={() => prefs.setShowPhrases(!prefs.showPhrases)}
     />
     <SettingsGroup title="Waveform height">
-      {@render heightScaleSlider('Player waveform', 'Height of the scrolling waveform on each deck.', 'detail')}
-      {@render heightScaleSlider(
-        'Overview waveforms',
-        'Height of the whole-track waveform on each deck and in the browser.',
-        'overview'
-      )}
+      {@render heightScaleSlider('detail')}
+      {@render heightScaleSlider('overview')}
     </SettingsGroup>
     <SettingsGroup title="Waveform colors">
       {#each BAND_NAMES_LOW_TO_HIGH as name, band (name)}
         {#if band > 0}
           <SettingSlider
             label="{name} opacity"
-            description="How much of the bands beneath show through the {name.toLowerCase()} band where they overlap."
+            description="How much lower bands show through."
             min={0}
             max={1}
             step={0.05}
@@ -86,8 +82,8 @@
         {/if}
       {/each}
       <SettingMenu
-        label="Blend"
-        description="How each band mixes with the bands beneath it where they overlap."
+        label={BAND_BLEND.label}
+        description={BAND_BLEND.description}
         options={BLEND_MODES}
         current={bandStyle.blend}
         onpick={(mode) => bandStyle.setBlend(mode)}
@@ -116,11 +112,11 @@
   />
 {/if}
 
-{#snippet heightScaleSlider(label: string, description: string, view: WaveformView)}
+{#snippet heightScaleSlider(view: WaveformView)}
   {@const scale = prefs.waveform.heightScales[view]}
   <SettingSlider
-    {label}
-    {description}
+    label={WAVEFORM_HEIGHTS[view].label}
+    description={WAVEFORM_HEIGHTS[view].description}
     min={MIN_HEIGHT_SCALE}
     max={1}
     step={HEIGHT_SCALE_STEP}

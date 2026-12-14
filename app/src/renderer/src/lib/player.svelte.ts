@@ -6,7 +6,7 @@ import { Deck, type DeckLoop } from './deck/deck.svelte'
 import { GridEditor } from './deck/grid.svelte'
 import { TrackSession } from './deck/session.svelte'
 import { WaveformDisplay } from './deck/display.svelte'
-import type { CuePlacement, DeckPrefs } from './deck/prefs.svelte'
+import { type CuePlacement, type DeckPrefs, MEMORY_CUE_LIMIT } from './deck/prefs.svelte'
 import { PhraseEditor } from './deck/phrases.svelte'
 import { phraseSections, type PhraseSection } from './deck/sections'
 import { TempoControl } from './deck/tempo.svelte'
@@ -35,7 +35,6 @@ import type { Waveform } from './waveform/data'
 const CUE_HIT_TOLERANCE: Seconds = 0.05
 const END_MARGIN: Seconds = 0.001
 const SAME_LOOP_LENGTH_TOLERANCE: Seconds = 0.002
-export const MEMORY_CUE_LIMIT = 10
 /** Rekordbox's detail rate, so zoom covers the same time for a file that has no analysis. */
 const LOOSE_WAVE_RATE = 150
 /** Matches the error the audio bridge sends when a track's file can't be resolved. */

@@ -12,7 +12,7 @@
   import type { TrackActions } from '$lib/modes/types'
   import { Keybinds } from '$lib/keybinds.svelte'
   import { isFileDrag } from '$lib/library/drop'
-  import { getSetting, setSetting } from '$lib/settings'
+  import { getState, setState } from '$lib/settings'
   import type { ConvertPreset, Cue, Track } from '$lib/types'
   import TitleBar from '$lib/components/TitleBar.svelte'
   import StatusBar from '$lib/components/StatusBar.svelte'
@@ -33,7 +33,7 @@
   const autoCue = new AutoCue(library)
   setApp({ library, decks, keybinds, analysis, autoCue, backups, audition: decks.audition })
 
-  const initialMode = modeById(getSetting('mode'))
+  const initialMode = modeById(getState('mode'))
   let mode = $state.raw(initialMode)
   /** The players the current mode shows, claimed as it is entered. */
   let players = $state.raw(decks.enter(initialMode.decks))
@@ -43,7 +43,7 @@
     if (next === mode) return
     players = decks.enter(next.decks)
     mode = next
-    setSetting('mode', next.id)
+    setState('mode', next.id)
   }
 
   library.onImported((tracks) => {
@@ -78,7 +78,7 @@
     library.notify(`Analysed ${analysed}, but couldn’t analyse ${count}: ${error ?? 'unknown error'}`, 'warning')
   })
 
-  let inspectorOpen = $state(getSetting('inspectorOpen') !== 'false')
+  let inspectorOpen = $state(getState('inspectorOpen') !== 'false')
 
   let searchInput = $state<HTMLInputElement>()
 
@@ -233,7 +233,7 @@
       () => inspectorOpen,
       (v) => {
         inspectorOpen = v
-        setSetting('inspectorOpen', String(v))
+        setState('inspectorOpen', String(v))
       }
     }
   />

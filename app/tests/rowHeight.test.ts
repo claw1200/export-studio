@@ -9,25 +9,25 @@ const {
   ROW_HEIGHT_MAX,
   ROW_HEIGHT_MIN,
   clampRowHeight,
-  readRowHeight,
+  parseRowHeight,
   rowFontSize,
   stackedRowHeight
 } = await import('../src/renderer/src/lib/browserColumns.ts')
 
-describe('readRowHeight', () => {
-  it('keeps the original 32px rows when nothing is stored', () => {
+describe('parseRowHeight', () => {
+  it('keeps the original 32px rows by default', () => {
     assert.equal(ROW_HEIGHT_DEFAULT, 32)
-    assert.equal(readRowHeight(null), 32)
-    assert.equal(readRowHeight(''), 32)
   })
 
-  it('falls back to the default for values that are not numbers', () => {
-    assert.equal(readRowHeight('tall'), ROW_HEIGHT_DEFAULT)
-    assert.equal(readRowHeight('NaN'), ROW_HEIGHT_DEFAULT)
+  it('refuses values that are not numbers', () => {
+    assert.equal(parseRowHeight(null), undefined)
+    assert.equal(parseRowHeight('tall'), undefined)
+    assert.equal(parseRowHeight(NaN), undefined)
   })
 
-  it('reads a stored height', () => {
-    assert.equal(readRowHeight('40'), 40)
+  it('reads a stored height, kept to the slider steps', () => {
+    assert.equal(parseRowHeight(40), 40)
+    assert.equal(parseRowHeight(500), ROW_HEIGHT_MAX)
   })
 })
 

@@ -1,13 +1,18 @@
 <script lang="ts">
   import { getApp } from '$lib/context'
   import {
+    AUTO_MASTER,
+    BASS_SWAP_TIMING,
+    CROSSFADER_CURVE,
     CURVES,
     DEFAULT_AUTO_MASTER,
     DEFAULT_CURVE_ID,
     DEFAULT_KEY_HIGHLIGHT_ID,
     DEFAULT_MIXER_LAYOUT_ID,
     DEFAULT_SWAP_TIMING_ID,
+    KEY_HIGHLIGHT,
     KEY_HIGHLIGHTS,
+    MIXER_LAYOUT,
     MIXER_LAYOUTS,
     SWAP_TIMINGS
   } from '$lib/mix/prefs.svelte'
@@ -55,35 +60,35 @@
   <MixCurvePreview curve={mixPrefs.curve} range={mixPrefs.swapRange} />
   <div class="flex flex-col gap-1">
     <SettingChoice
-      label="Mixer"
-      description="Simple shows the bass swap alone. 3-band EQ adds high, mid and low knobs for each deck."
+      label={MIXER_LAYOUT.label}
+      description={MIXER_LAYOUT.description}
       options={MIXER_LAYOUTS}
       current={mixPrefs.mixerLayoutId}
       onpick={(id) => mixPrefs.setMixerLayout(id)}
     />
     <SettingChoice
-      label="Crossfader curve"
-      description="How quickly a deck fades out as the fader moves away from it."
+      label={CROSSFADER_CURVE.label}
+      description={CROSSFADER_CURVE.description}
       options={CURVES}
       current={mixPrefs.curveId}
       onpick={(id) => mixPrefs.setCurve(id)}
     />
     <SettingChoice
-      label="Bass swap"
-      description="When Auto EQ is on, how soon the incoming deck takes the bass during a fade."
+      label={BASS_SWAP_TIMING.label}
+      description={BASS_SWAP_TIMING.description}
       options={SWAP_TIMINGS}
       current={mixPrefs.swapTimingId}
       onpick={(id) => mixPrefs.setSwapTiming(id)}
     />
     <SettingToggle
-      label="Auto master"
-      description="The deck that alone has sound, playing and not faded out, becomes the master."
+      label={AUTO_MASTER.label}
+      description={AUTO_MASTER.description}
       on={mixPrefs.autoMaster}
       onflip={() => mixPrefs.setAutoMaster(!mixPrefs.autoMaster)}
     />
     <SettingChoice
-      label="Highlight matching keys"
-      description="Colours browser keys that mix with the master deck. Pick the loosest match to show."
+      label={KEY_HIGHLIGHT.label}
+      description={KEY_HIGHLIGHT.description}
       options={KEY_HIGHLIGHTS}
       current={mixPrefs.keyHighlightId}
       onpick={(id) => mixPrefs.setKeyHighlight(id)}

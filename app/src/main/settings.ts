@@ -1,107 +1,80 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
-import { dirname, join } from 'path'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { type PersistedFile, splitOutAppState } from '../shared/persistedFiles'
+import { lineOf, parseJsonc } from '../shared/jsonc'
+import { bagFrom, isPlainObject, JsonFile } from './jsonFile'
 
-/** Preferences file in the user-data directory, which stays in place across updates. */
-const FILE_NAME = 'settings.json'
+export const settings = new JsonFile('settings.json')
+export const appState = new JsonFile('state.json')
 
-type Bag = Record<string, string>
+const FILES: Record<PersistedFile, JsonFile> = { settings, state: appState }
 
-let values: Bag = Object.create(null)
-let path = ''
-let existed = false
-let dirty = false
-let pending: ReturnType<typeof setTimeout> | null = null
-
-function bagFrom(raw: unknown): Bag {
-  const bag: Bag = Object.create(null)
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return bag
-  for (const [key, value] of Object.entries(raw)) {
-    if (key && typeof value === 'string') bag[key] = value
-  }
-  return bag
-}
-
-function writeNow(): void {
-  if (!path) return
-  mkdirSync(dirname(path), { recursive: true })
-  const tmp = `${path}.${process.pid}.tmp`
-  writeFileSync(tmp, `${JSON.stringify({ ...values }, null, 2)}\n`)
-  renameSync(tmp, path)
-  existed = true
-}
-
-function schedule(): void {
-  dirty = true
-  if (pending) clearTimeout(pending)
-  pending = setTimeout(() => {
-    pending = null
-    try {
-      writeNow()
-      dirty = false
-    } catch (err) {
-      console.error('[settings] failed to write', err)
-    }
-  }, 150)
-}
-
-/** Loads the preferences file. A missing file is a first launch, not an empty one. */
 export function loadSettings(): void {
-  path = join(app.getPath('userData'), FILE_NAME)
-  try {
-    values = bagFrom(JSON.parse(readFileSync(path, 'utf8')))
-    existed = true
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code
-    if (code !== 'ENOENT') console.error('[settings] failed to read', err)
-    values = Object.create(null)
-    existed = false
-  }
+  settings.load()
+  appState.load()
+  if (!appState.existed) moveAppStateOutOfSettings()
 }
 
-export function readSetting(key: string): string | undefined {
-  return values[key]
+function moveAppStateOutOfSettings(): void {
+  const { settings: preferences, state } = splitOutAppState(settings.all())
+  if (Object.keys(state).length === 0) return
+  appState.replaceAll(state)
+  settings.replaceAll(preferences)
 }
 
-export function writeSetting(key: string, value: string): void {
-  values[key] = value
-  schedule()
+function settingsTextProblem(text: string): string | null {
+  const { value: raw, problems } = parseJsonc(text)
+  const [first] = problems
+  if (first) return `${first.message} on line ${lineOf(text, first.from)}.`
+  if (!isPlainObject(raw)) return 'Must be a JSON object.'
+  if (Object.keys(raw).some((key) => !key)) return 'Setting names cannot be empty.'
+  return null
+}
+
+function persistedFile(name: unknown): JsonFile | undefined {
+  return typeof name === 'string' ? FILES[name as PersistedFile] : undefined
+}
+
+function sendSettingsToWindows(): void {
+  const values = settings.all()
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.send('settings:fileChanged', values)
 }
 
 export function registerSettings(): void {
-  ipcMain.on('settings:load', (event) => {
-    event.returnValue = { exists: existed, values: { ...values } }
+  settings.watchForOutsideEdits(sendSettingsToWindows)
+  ipcMain.on('persisted:load', (event, name: unknown) => {
+    const file = persistedFile(name)
+    event.returnValue = { exists: file?.existed ?? false, values: file?.all() ?? {} }
   })
-  ipcMain.on('settings:set', (_event, key: unknown, value: unknown) => {
-    if (typeof key !== 'string' || !key || typeof value !== 'string') return
-    writeSetting(key, value)
+  ipcMain.on('persisted:set', (_event, name: unknown, key: unknown, value: unknown) => {
+    if (typeof key !== 'string' || !key) return
+    persistedFile(name)?.set(key, value)
   })
-  ipcMain.on('settings:replace', (_event, next: unknown) => {
-    values = bagFrom(next)
-    dirty = true
-    flushSettings()
-  })
-  // Every store reads its preferences once at startup, so the defaults only take hold on the next launch.
+  ipcMain.on('persisted:replace', (_event, name: unknown, next: unknown) =>
+    persistedFile(name)?.replaceAll(bagFrom(next))
+  )
+  // App state is read once at startup, so its defaults only take hold on the next launch.
   ipcMain.on('settings:reset', () => {
-    values = Object.create(null)
-    dirty = true
+    for (const file of Object.values(FILES)) file.replaceAll(Object.create(null))
     flushSettings()
     for (const win of BrowserWindow.getAllWindows()) win.hide()
     app.quit()
   })
+  ipcMain.handle('settings:readFile', () => ({ path: settings.path, text: settings.text() }))
+  ipcMain.handle('settings:applyFile', (_event, text: unknown) => {
+    if (typeof text !== 'string') return 'Expected the file as text.'
+    const problem = settingsTextProblem(text)
+    if (problem) return problem
+    settings.replaceText(text)
+    settings.flush()
+    sendSettingsToWindows()
+    return null
+  })
+  ipcMain.handle('settings:openFile', () => {
+    settings.flush()
+    return shell.openPath(settings.path)
+  })
 }
 
-/** Writes any change still waiting on the debounce, including during quit. */
 export function flushSettings(): void {
-  if (!dirty) return
-  if (pending) {
-    clearTimeout(pending)
-    pending = null
-  }
-  try {
-    writeNow()
-    dirty = false
-  } catch (err) {
-    console.error('[settings] failed to write', err)
-  }
+  for (const file of Object.values(FILES)) file.flush()
 }

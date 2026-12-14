@@ -35,6 +35,8 @@ Checks on the design:
 
 - **Keep both deck modes in step.** Edit mode (`components/Deck.svelte`) and mix mode (`components/mix/MixDeck.svelte`) are built from the shared parts in `components/deck/`. When you change a deck control, change the shared part rather than adding a mode-specific copy. Put mode differences in props, such as `playOnly` or `showBeatLoop`.
 
+- **Keep UI text short.** Setting labels, descriptions and messages say only what the user needs, in as few words as reads naturally. Don't restate the label, explain internals, or list every case. Write "Unknown setting will be ignored.", not "Unknown setting. It is kept, but nothing reads it." A setting's label and description live in its `defineSetting` definition; the settings pages read them from there.
+
 - **Use the shared helpers.** Get shortcut hints from `useShortcut()` or `shortcutHint()`, not from hard-coded key names. Use the theme tokens in `app.css` (such as `bg-wave`) rather than literal colours.
 
 ## Checks

@@ -1,5 +1,5 @@
 import type { SwapRange } from '../crossfade'
-import { getSetting, setSetting } from '../settings'
+import { defineSetting, flag, oneOf, type Setting } from '../settings'
 import type { KeyMatch } from './harmonic'
 
 export type CurveId = 'smooth' | 'normal' | 'sharp'
@@ -43,19 +43,73 @@ export const DEFAULT_SWAP_TIMING_ID: SwapTimingId = 'centre'
 export const DEFAULT_KEY_HIGHLIGHT_ID: KeyHighlightId = 'adjacent'
 export const DEFAULT_AUTO_MASTER = true
 
-function stored<T extends string>(key: string, ids: { id: T }[], fallback: T): T {
-  const raw = getSetting(key)
-  return ids.find((o) => o.id === raw)?.id ?? fallback
+function choiceSetting<T extends string>(
+  key: string,
+  { label, description, options, fallback }: { label: string; description: string; options: { id: T }[]; fallback: T }
+): Setting<T> {
+  return defineSetting(key, {
+    tab: 'mix',
+    label,
+    description,
+    parse: oneOf(options.map((o) => o.id)),
+    default: fallback
+  })
 }
 
-/** How mix mode's mixer, crossfader, bass swap, master deck and key highlighting behave, kept between sessions. */
+export const MIXER_LAYOUT = choiceSetting('mix.mixerLayout', {
+  label: 'Mixer',
+  description: 'Simple has bass swap only. 3-band EQ adds EQ knobs to each deck.',
+  options: MIXER_LAYOUTS,
+  fallback: DEFAULT_MIXER_LAYOUT_ID
+})
+export const CROSSFADER_CURVE = choiceSetting('mix.curve', {
+  label: 'Crossfader curve',
+  description: 'How fast a deck fades as the fader moves away.',
+  options: CURVES,
+  fallback: DEFAULT_CURVE_ID
+})
+export const BASS_SWAP_TIMING = choiceSetting('mix.swapTiming', {
+  label: 'Bass swap',
+  description: 'With Auto EQ on, when the incoming deck takes the bass.',
+  options: SWAP_TIMINGS,
+  fallback: DEFAULT_SWAP_TIMING_ID
+})
+export const KEY_HIGHLIGHT = choiceSetting('mix.keyHighlight', {
+  label: 'Highlight matching keys',
+  description: 'Highlight browser keys that mix with the master deck, down to this match.',
+  options: KEY_HIGHLIGHTS,
+  fallback: DEFAULT_KEY_HIGHLIGHT_ID
+})
+export const AUTO_MASTER = defineSetting('mix.autoMaster', {
+  tab: 'mix',
+  label: 'Auto master',
+  description: 'The only audible deck becomes the master.',
+  parse: flag,
+  default: DEFAULT_AUTO_MASTER
+})
+
+/** How mix mode's mixer, crossfader, bass swap, master deck and key highlighting behave. */
 export class MixPrefs {
-  mixerLayoutId = $state<MixerLayoutId>(stored('mix.mixerLayout', MIXER_LAYOUTS, DEFAULT_MIXER_LAYOUT_ID))
-  curveId = $state<CurveId>(stored('mix.curve', CURVES, DEFAULT_CURVE_ID))
-  swapTimingId = $state<SwapTimingId>(stored('mix.swapTiming', SWAP_TIMINGS, DEFAULT_SWAP_TIMING_ID))
+  get mixerLayoutId(): MixerLayoutId {
+    return MIXER_LAYOUT.value
+  }
+
+  get curveId(): CurveId {
+    return CROSSFADER_CURVE.value
+  }
+
+  get swapTimingId(): SwapTimingId {
+    return BASS_SWAP_TIMING.value
+  }
+
   /** The deck that alone has sound becomes the master. See `Mixer.makeSoleAudibleDeckMaster`. */
-  autoMaster = $state((getSetting('mix.autoMaster') ?? String(DEFAULT_AUTO_MASTER)) !== 'false')
-  keyHighlightId = $state<KeyHighlightId>(stored('mix.keyHighlight', KEY_HIGHLIGHTS, DEFAULT_KEY_HIGHLIGHT_ID))
+  get autoMaster(): boolean {
+    return AUTO_MASTER.value
+  }
+
+  get keyHighlightId(): KeyHighlightId {
+    return KEY_HIGHLIGHT.value
+  }
 
   get hasEqKnobs(): boolean {
     return this.mixerLayoutId === 'eq'
@@ -75,27 +129,22 @@ export class MixPrefs {
   }
 
   setMixerLayout(id: MixerLayoutId): void {
-    this.mixerLayoutId = id
-    setSetting('mix.mixerLayout', id)
+    MIXER_LAYOUT.set(id)
   }
 
   setCurve(id: CurveId): void {
-    this.curveId = id
-    setSetting('mix.curve', id)
+    CROSSFADER_CURVE.set(id)
   }
 
   setSwapTiming(id: SwapTimingId): void {
-    this.swapTimingId = id
-    setSetting('mix.swapTiming', id)
+    BASS_SWAP_TIMING.set(id)
   }
 
   setKeyHighlight(id: KeyHighlightId): void {
-    this.keyHighlightId = id
-    setSetting('mix.keyHighlight', id)
+    KEY_HIGHLIGHT.set(id)
   }
 
   setAutoMaster(on: boolean): void {
-    this.autoMaster = on
-    setSetting('mix.autoMaster', String(on))
+    AUTO_MASTER.set(on)
   }
 }

@@ -26,7 +26,7 @@
   import { droppedPaths, isFileDrag } from '$lib/library/drop'
   import type { SortKey } from '$lib/library/sort'
   import { menuAt, tidy, type MenuEntry, type MenuRequest } from '$lib/menu'
-  import { getSetting, setSetting } from '$lib/settings'
+  import { getState, setState } from '$lib/settings'
   import { fileMenu, trackMenu, type TrackMenuShortcut } from '$lib/trackMenu'
   import type { ConvertPreset, Track } from '$lib/types'
   import type { CueSort } from '../../../../preload/autoCue'
@@ -84,7 +84,7 @@
   }
   const isMac = window.api.platform === 'darwin'
 
-  const initial = readColumnPrefs(getSetting(BROWSER_COLUMNS_KEY))
+  const initial = readColumnPrefs(getState(BROWSER_COLUMNS_KEY))
   let widths = $state(initial.widths)
   let sized = $state(initial.sized)
   let hidden = $state(initial.hidden)
@@ -158,7 +158,7 @@
   )
 
   function save(): void {
-    setSetting(BROWSER_COLUMNS_KEY, JSON.stringify({ layout: COLUMN_LAYOUT_VERSION, widths, sized, hidden, order }))
+    setState(BROWSER_COLUMNS_KEY, JSON.stringify({ layout: COLUMN_LAYOUT_VERSION, widths, sized, hidden, order }))
   }
 
   function toggleColumn(id: string): void {

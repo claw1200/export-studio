@@ -11,7 +11,8 @@ import {
   type LayerModifier,
   withoutModifier
 } from './keymap'
-import { getSetting, setSetting } from './settings'
+import { whenSettingChanges } from './settingChanges.svelte'
+import { defineSetting } from './settings'
 
 export type ActionHandler = (() => void) | { down: () => void; up: () => void }
 
@@ -24,28 +25,36 @@ export type KeyLayer = 'plain' | 'modified'
 
 type Overrides = Partial<Record<ActionId, string[]>>
 
-const STORAGE_KEY = 'keybinds'
-const LAYER_MODIFIER_KEY = 'layerModifier'
 const TEXT_INPUTS = new Set(['text', 'search', 'email', 'password', 'url', 'number'])
 
-function storedOverrides(): Overrides {
-  try {
-    const parsed = JSON.parse(getSetting(STORAGE_KEY) ?? '{}')
-    const overrides: Overrides = {}
-    for (const id of ACTION_IDS) {
-      const chords = parsed?.[id]
-      if (Array.isArray(chords)) overrides[id] = chords.filter((c): c is string => typeof c === 'string')
-    }
-    return overrides
-  } catch {
-    return {}
+function parseOverrides(raw: unknown): Overrides | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const stored = raw as Record<string, unknown>
+  const overrides: Overrides = {}
+  for (const id of ACTION_IDS) {
+    const chords = stored[id]
+    if (Array.isArray(chords)) overrides[id] = chords.filter((c): c is string => typeof c === 'string')
   }
+  return overrides
 }
 
-function storedLayerModifier(): LayerModifier {
-  const stored = getSetting(LAYER_MODIFIER_KEY)
-  return isLayerModifier(stored) ? stored : DEFAULT_LAYER_MODIFIER
-}
+export const SHORTCUTS = defineSetting<Overrides>('keyboard.shortcuts', {
+  tab: 'keyboard',
+  label: 'Keyboard shortcuts',
+  description: 'Shortcuts changed from their defaults.',
+  format: 'Action id to a list of key chords.',
+  parse: parseOverrides,
+  default: {},
+  formerKeys: ['keybinds']
+})
+export const LAYER_MODIFIER = defineSetting<LayerModifier>('keyboard.layerModifier', {
+  tab: 'keyboard',
+  label: 'Layer modifier',
+  description: 'Hold with deck shortcuts to control deck B in mix mode. Also swaps the BPM and key readout.',
+  parse: (raw) => (isLayerModifier(raw) ? raw : undefined),
+  default: DEFAULT_LAYER_MODIFIER,
+  formerKeys: ['layerModifier']
+})
 
 function sameChords(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((c) => b.includes(c))
@@ -68,8 +77,6 @@ function firesIn(spec: ActionSpec, chord: string, target: EventTarget | null): b
 }
 
 export class Keybinds {
-  overrides = $state<Overrides>(storedOverrides())
-  layerModifier = $state<LayerModifier>(storedLayerModifier())
   readonly bindings: Record<ActionId, readonly string[]> = $derived({ ...DEFAULT_BINDINGS, ...this.overrides })
   private readonly actionByChord = $derived.by(() => {
     const map = new Map<string, ActionId>()
@@ -82,6 +89,18 @@ export class Keybinds {
   private held = new Map<string, ActionHandler>()
   private swallowed = new Set<string>()
   private suspended = 0
+
+  constructor() {
+    whenSettingChanges(LAYER_MODIFIER, this.releaseAll)
+  }
+
+  get overrides(): Overrides {
+    return SHORTCUTS.value
+  }
+
+  get layerModifier(): LayerModifier {
+    return LAYER_MODIFIER.value
+  }
 
   register(handlers: Partial<Record<ActionId, ActionHandler>>, layer: KeyLayer = 'plain'): () => void {
     const map = layer === 'modified' ? this.modified : this.handlers
@@ -118,9 +137,7 @@ export class Keybinds {
   }
 
   setLayerModifier(modifier: LayerModifier): void {
-    this.releaseAll()
-    this.layerModifier = modifier
-    setSetting(LAYER_MODIFIER_KEY, modifier)
+    LAYER_MODIFIER.set(modifier)
   }
 
   /** Returns the action the chord was taken from, if any. */
@@ -140,13 +157,14 @@ export class Keybinds {
 
   setBinding(id: ActionId, chords: readonly string[]): void {
     const next = [...new Set(chords)]
+    const overrides = { ...this.overrides }
     for (const other of ACTION_IDS) {
       if (other === id) continue
       const kept = this.bindings[other].filter((c) => !next.includes(c))
-      if (kept.length !== this.bindings[other].length) this.override(other, kept)
+      if (kept.length !== this.bindings[other].length) override(overrides, other, kept)
     }
-    this.override(id, next)
-    this.save()
+    override(overrides, id, next)
+    SHORTCUTS.set(overrides)
   }
 
   resetBinding(id: ActionId): void {
@@ -154,14 +172,8 @@ export class Keybinds {
   }
 
   resetAll(): void {
-    this.overrides = {}
-    this.save()
-    this.setLayerModifier(DEFAULT_LAYER_MODIFIER)
-  }
-
-  private override(id: ActionId, chords: string[]): void {
-    if (sameChords(chords, DEFAULT_BINDINGS[id])) delete this.overrides[id]
-    else this.overrides[id] = chords
+    SHORTCUTS.reset()
+    LAYER_MODIFIER.reset()
   }
 
   suspend(): () => void {
@@ -173,10 +185,6 @@ export class Keybinds {
       resumed = true
       this.suspended--
     }
-  }
-
-  private save(): void {
-    setSetting(STORAGE_KEY, JSON.stringify($state.snapshot(this.overrides)))
   }
 
   keydown = (e: KeyboardEvent): void => {
@@ -213,6 +221,11 @@ export class Keybinds {
     this.swallowed.clear()
     for (const handler of handlers) release(handler)
   }
+}
+
+function override(overrides: Overrides, id: ActionId, chords: string[]): void {
+  if (sameChords(chords, DEFAULT_BINDINGS[id])) delete overrides[id]
+  else overrides[id] = chords
 }
 
 function release(handler: ActionHandler): void {

@@ -1,10 +1,10 @@
-import { getSetting, setSetting } from './settings'
+import { getState, setState } from './settings'
 
 const KEY = 'cuePalette'
 
 function load(): string[] {
   try {
-    const stored: unknown = JSON.parse(getSetting(KEY) ?? '[]')
+    const stored: unknown = JSON.parse(getState(KEY) ?? '[]')
     return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : []
   } catch {
     return []
@@ -36,6 +36,6 @@ export class CuePalette {
 
   private save(ids: string[]): void {
     this.ids = ids
-    setSetting(KEY, JSON.stringify(ids))
+    setState(KEY, JSON.stringify(ids))
   }
 }
