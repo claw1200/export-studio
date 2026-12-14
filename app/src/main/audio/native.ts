@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { join, sep } from 'path'
 import { statSync } from 'fs'
-import type { BandGains, OutputDevice } from '../../shared/engine'
+import type { BandGains, MetronomeSound, OutputDevice } from '../../shared/engine'
 
 export interface NativeDeckEvent {
   kind: 'loaded' | 'error'
@@ -45,7 +45,11 @@ export interface NativeEngine {
   play(deck: number): void
   playUnsynced(deck: number): void
   align(deck: number): void
-  setBeatgrid(deck: number, timesMs: number[], bpms: number[]): void
+  setBeatgrid(deck: number, timesMs: number[], bpms: number[], placesInBar: number[]): void
+  setMetronome(deck: number | null): void
+  /** Throws, keeping the sounds it had, when either file cannot be read. */
+  setMetronomeSounds(downbeatPath: string, beatPath: string): void
+  setMetronomeLevel(gain: number): void
   setSync(master: number, follower: number): void
   clearSync(): void
   pause(deck: number): void
@@ -205,12 +209,21 @@ export interface NativeModule {
   placeCues(path: string, grid: NativeGrid, style: string): Promise<NativePlacedCue[]>
 }
 
-/** Built by `npm run build:native` into resources/, which electron-builder unpacks from the asar. */
+/** A file in resources/, which electron-builder unpacks from the asar so native code can open it. */
+function unpackedResource(...segments: string[]): string {
+  return join(app.getAppPath(), 'resources', ...segments).replace(`app.asar${sep}`, `app.asar.unpacked${sep}`)
+}
+
+/** Built by `npm run build:native`. */
 function addonPath(): string {
-  return join(app.getAppPath(), 'resources', 'native', 'es_node.node').replace(
-    `app.asar${sep}`,
-    `app.asar.unpacked${sep}`
-  )
+  return unpackedResource('native', 'es_node.node')
+}
+
+export function metronomeSoundPaths(sound: MetronomeSound): { downbeat: string; beat: string } {
+  return {
+    downbeat: unpackedResource('metronome', sound, 'downbeat.wav'),
+    beat: unpackedResource('metronome', sound, 'beat.wav')
+  }
 }
 
 /** Changes whenever the addon is rebuilt, so results it learnt can be told from a newer build's. */

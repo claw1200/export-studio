@@ -1,5 +1,5 @@
 import { api } from '../api'
-import { fractionalBeatIndex, nearestBeatIndex } from '../beat'
+import { fractionalBeatIndex, nearestBeatIndex, usableBeatgrid } from '../beat'
 import {
   addFlag,
   compileTempoMap,
@@ -275,7 +275,7 @@ export class GridEditor {
     const moves = this.movedCues()
     const saved = await this.session.edit(
       (id) => api.setBeatgrid(id, grid, moves),
-      (detail, result) => ({ ...detail, beatgrid: result.beatgrid, cues: result.cues })
+      (detail, result) => ({ ...detail, beatgrid: usableBeatgrid(result.beatgrid), cues: result.cues })
     )
     if (!saved) return
     const track = this.session.track

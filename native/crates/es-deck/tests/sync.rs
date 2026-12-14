@@ -9,20 +9,21 @@ const BEAT: u64 = RATE as u64 / 2;
 /// Close enough to call in time: well under what anyone could hear as a flam.
 const TOLERANCE: f64 = RATE as f64 / 1000.0;
 
-fn grid(bpm: f64, seconds: u32) -> (Vec<f64>, Vec<f64>) {
+fn grid(bpm: f64, seconds: u32) -> (Vec<f64>, Vec<f64>, Vec<u8>) {
     let beats = (f64::from(seconds) * bpm / 60.0) as usize;
     let times = (0..beats).map(|i| i as f64 * 60_000.0 / bpm).collect();
-    (times, vec![bpm; beats])
+    let places = (0..beats).map(|i| (i % 4 + 1) as u8).collect();
+    (times, vec![bpm; beats], places)
 }
 
 fn two_decks(name: &str, bpm_b: f64) -> Rig {
     let rig = Rig::with_decks(2);
     rig.load_on(0, &dc(&format!("{name}-a"), RATE * 20));
     rig.load_on(1, &dc(&format!("{name}-b"), RATE * 20));
-    let (times, bpms) = grid(120.0, 20);
-    rig.engine.set_beatgrid(0, &times, &bpms);
-    let (times, bpms) = grid(bpm_b, 20);
-    rig.engine.set_beatgrid(1, &times, &bpms);
+    let (times, bpms, places) = grid(120.0, 20);
+    rig.engine.set_beatgrid(0, &times, &bpms, &places);
+    let (times, bpms, places) = grid(bpm_b, 20);
+    rig.engine.set_beatgrid(1, &times, &bpms, &places);
     rig
 }
 

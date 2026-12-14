@@ -26,15 +26,6 @@ import type { MixPrefs } from './mix/prefs.svelte'
 import { Player } from './player.svelte'
 import { getState, setState } from './settings'
 
-type BeatsForSync = { timesMs: number[]; bpms: number[] }
-
-function beatsForSync(player: Player): BeatsForSync {
-  const grid = player.displayGrid
-  if (grid?.times.length) return { timesMs: grid.times, bpms: grid.bpms }
-  const bpm = player.track?.bpm ?? 0
-  return bpm > 0 ? { timesMs: [0], bpms: [bpm] } : { timesMs: [], bpms: [] }
-}
-
 function storedCrossfader(): number {
   const raw = getState('crossfader')
   const n = raw == null ? NaN : Number(raw)
@@ -62,7 +53,9 @@ export class Mixer {
     this.applyFader()
     this.shareSync()
     $effect(() => this.applyPrefs())
-    $effect(() => this.shareBeatgrids())
+    $effect(() => {
+      for (const player of this.players) player.shareBeatgrid()
+    })
     $effect(() => this.makeSoleAudibleDeckMaster())
     $effect(() => {
       if (this.synced && !this.canSync) this.setSynced(false)
@@ -106,7 +99,7 @@ export class Mixer {
   }
 
   get canSync(): boolean {
-    return this.players.every((player) => player.track && player.trackBpmAtPlayhead > 0)
+    return this.players.every((player) => player.hasBeatgrid)
   }
 
   following(player: Player): boolean {
@@ -140,13 +133,6 @@ export class Mixer {
   setSynced(on: boolean): void {
     this.synced = on && this.canSync
     this.shareSync()
-  }
-
-  private shareBeatgrids(): void {
-    for (const player of this.players) {
-      const { timesMs, bpms } = beatsForSync(player)
-      player.deck.setBeatgrid(timesMs, bpms)
-    }
   }
 
   setSwapBass(on: boolean): void {

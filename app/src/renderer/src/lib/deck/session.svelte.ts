@@ -1,4 +1,5 @@
 import { api } from '../api'
+import { usableBeatgrid } from '../beat'
 import { Lru } from '../lru'
 import type { Track, TrackDetail } from '../types'
 import { decodeWaveform, type Waveform } from '../waveform/data'
@@ -9,7 +10,10 @@ const detailCache = new Lru<string, Promise<DetailEntry>>(24)
 export function loadDetail(id: string): Promise<DetailEntry> {
   const hit = detailCache.get(id)
   if (hit) return hit
-  const entry = api.trackDetail(id).then((detail) => ({ detail, waveform: decodeWaveform(detail) }))
+  const entry = api.trackDetail(id).then((detail) => ({
+    detail: { ...detail, beatgrid: usableBeatgrid(detail.beatgrid) },
+    waveform: decodeWaveform(detail)
+  }))
   entry.catch(() => detailCache.delete(id))
   detailCache.set(id, entry)
   return entry

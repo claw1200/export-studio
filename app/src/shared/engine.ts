@@ -28,3 +28,7 @@ export const MAX_TEMPO = 2
 
 /** Furthest a deck's key can move either way, in semitones. */
 export const MAX_KEY_SHIFT = 12
+
+/** Each is a folder of `resources/metronome` holding `downbeat.wav` and `beat.wav`. */
+export const METRONOME_SOUNDS = ['tick', 'beep', 'pulse', 'hi-hat', 'cowbell'] as const
+export type MetronomeSound = (typeof METRONOME_SOUNDS)[number]

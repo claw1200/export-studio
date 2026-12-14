@@ -11,6 +11,7 @@ use rtrb::Consumer;
 use crate::block::{Block, BLOCK_FRAMES};
 use crate::clock::{DeckClock, KeepTime};
 use crate::fade::{Ramp, FADE_FRAMES};
+use crate::metronome::NOTHING_HEARD;
 use crate::tempo::{Mode, Stretcher, Varispeed, POSITIONS};
 
 /// The deck's decoded audio as single frames, in file order.
@@ -148,8 +149,10 @@ impl DeckReader {
     }
 
     /// Adds this deck's audio to `out` (interleaved stereo). `start` is how many frames the
-    /// output had played before this buffer.
-    pub fn mix_into(&mut self, out: &mut [f32], start: u64) {
+    /// output had played before this buffer. `heard` gets the playhead after each frame, or
+    /// [`NOTHING_HEARD`] where the frame played none of the file where the deck now is.
+    pub fn mix_into(&mut self, out: &mut [f32], start: u64, heard: &mut [u64]) {
+        heard.fill(NOTHING_HEARD);
         if self.stretcher.is_none() {
             self.stretcher = self.stretchers.pop().ok();
         }
@@ -228,6 +231,7 @@ impl DeckReader {
             // the playhead the seek has already set.
             if !changing {
                 position = Some(at);
+                heard[done] = at;
             }
             done += 1;
             if owing {
