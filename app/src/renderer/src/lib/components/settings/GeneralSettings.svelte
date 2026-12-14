@@ -8,6 +8,8 @@
     DEFAULT_DECK_PREFS,
     LOAD_AT_FIRST_CUE,
     QUANTISE,
+    QUANTISE_STEP,
+    QUANTISE_STEP_CHOICES,
     TEMPO_READOUT,
     type CuePlacement,
     type TempoReadout
@@ -50,6 +52,11 @@
       (on) => prefs.setQuantise(on)
     ),
     setting(
+      () => prefs.quantiseStep,
+      DEFAULT_DECK_PREFS.quantiseStep,
+      (step) => prefs.setQuantiseStep(step)
+    ),
+    setting(
       () => prefs.loadAtFirstCue,
       DEFAULT_DECK_PREFS.loadAtFirstCue,
       (on) => prefs.setLoadAtFirstCue(on)
@@ -88,6 +95,13 @@
       description={QUANTISE.description}
       on={prefs.quantise}
       onflip={() => prefs.setQuantise(!prefs.quantise)}
+    />
+    <SettingChoice
+      label={QUANTISE_STEP.label}
+      description={QUANTISE_STEP.description}
+      options={QUANTISE_STEP_CHOICES}
+      current={prefs.quantiseStep}
+      onpick={(step) => prefs.setQuantiseStep(step)}
     />
     <SettingToggle
       label={LOAD_AT_FIRST_CUE.label}

@@ -18,6 +18,7 @@
   } from '@lucide/svelte'
   import { getApp } from '$lib/context'
   import { METRONOME_LEVEL, METRONOME_SOUND, METRONOME_SOUND_CHOICES } from '$lib/deck/metronome.svelte'
+  import { QUANTISE_STEP, QUANTISE_STEP_CHOICES } from '$lib/deck/prefs.svelte'
   import { formatLevel } from '$lib/format'
   import { chordLabel, shortcutHint } from '$lib/keymap'
   import type { MenuRequest } from '$lib/menu'
@@ -116,6 +117,18 @@
     })
   }
 </script>
+
+{#snippet quantiseSettings()}
+  <QuickSetting label="Snap to">
+    <ChoiceButtons
+      label={QUANTISE_STEP.label}
+      options={QUANTISE_STEP_CHOICES}
+      current={prefs.quantiseStep}
+      onpick={(step) => prefs.setQuantiseStep(step)}
+      fillWidth
+    />
+  </QuickSetting>
+{/snippet}
 
 {#snippet metronomeSettings()}
   <QuickSetting label="Sound">
@@ -280,6 +293,7 @@
         : 'Quantise off: cues, loops and scrubbing land exactly where you put them') +
         shortcutHint(keybinds.bindings['deck.quantise'])}
       onflip={() => prefs.setQuantise(!prefs.quantise)}
+      quickSettings={quantiseSettings}
     />
 
     <div class="no-drag flex h-7 items-center rounded-md pr-1.5">

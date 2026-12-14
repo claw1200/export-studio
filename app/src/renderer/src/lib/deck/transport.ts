@@ -1,5 +1,5 @@
 // Pure, so the CDJ semantics can be tested without the engine.
-import { firstIndexAtOrAfter, fractionalBeatIndex, msAtFractionalBeatIndex, nearestBeat } from '../beat'
+import { firstIndexAtOrAfter, fractionalBeatIndex, msAtFractionalBeatIndex } from '../beat'
 import type { Beatgrid, Cue } from '../types'
 import type { LoopRange, Seconds } from './clock'
 import type { DeckLoop } from './deck.svelte'
@@ -88,15 +88,8 @@ function beatLength(at: Seconds, grid: Beatgrid | null, fallbackBpm: number): Se
   return fallbackBpm > 0 ? secondsPerBeat(fallbackBpm) : null
 }
 
-export function beatLoop(
-  from: Seconds,
-  beats: number,
-  grid: Beatgrid | null,
-  fallbackBpm: number,
-  quantise: boolean
-): LoopRange | null {
+export function beatLoop(start: Seconds, beats: number, grid: Beatgrid | null, fallbackBpm: number): LoopRange | null {
   if (!(beats > 0)) return null
-  const start = quantise ? nearestBeat(from, grid) : from
   const times = grid?.times ?? []
   const at = firstIndexAtOrAfter(times, start * 1000)
   const onBeat = at < times.length && Math.abs(times[at] - start * 1000) < ON_BEAT_TOLERANCE_MS

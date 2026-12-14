@@ -22,30 +22,12 @@ function lastIndexAtOrBefore(times: readonly number[], ms: number): number {
   return lo
 }
 
-export function nearestBeat(seconds: number, grid: Beatgrid | null): number {
-  const times = grid?.times
-  if (!grid || !times?.length) return seconds
-  const ms = seconds * 1000
-  const last = times.length - 1
-  if (ms <= times[0]) return beatFromAnchor(ms, times[0], grid.bpms[0]) / 1000
-  if (ms >= times[last]) return beatFromAnchor(ms, times[last], grid.bpms[last]) / 1000
-
-  const nextIndex = firstIndexAtOrAfter(times, ms)
-  const previous = times[nextIndex - 1]
-  const next = times[nextIndex]
-  return (ms - previous <= next - ms ? previous : next) / 1000
-}
-
-function beatFromAnchor(ms: number, anchor: number, bpm: number): number {
-  if (!(bpm > 0)) return Math.max(0, anchor)
-  const step = 60_000 / bpm
-  let steps = Math.round((ms - anchor) / step)
-  let snapped = anchor + steps * step
-  if (snapped < 0) {
-    steps = Math.ceil(-anchor / step)
-    snapped = anchor + steps * step
-  }
-  return snapped
+export function snapToGrid(seconds: number, grid: Beatgrid | null, stepBeats: number): number {
+  if (!grid?.times.length) return seconds
+  const nearestStep = (ms: number, round: (x: number) => number): number =>
+    msAtFractionalBeatIndex(grid, round(fractionalBeatIndex(grid, ms) / stepBeats) * stepBeats)
+  const snapped = nearestStep(seconds * 1000, Math.round)
+  return (snapped >= 0 ? snapped : nearestStep(0, Math.ceil)) / 1000
 }
 
 export const BEATS_PER_BAR = 4
