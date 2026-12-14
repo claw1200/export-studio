@@ -26,7 +26,7 @@
   import HeaderToggle from './HeaderToggle.svelte'
   import QuickSetting from './QuickSetting.svelte'
   import RangeSlider from './RangeSlider.svelte'
-  import ChoiceButtons from './settings/ChoiceButtons.svelte'
+  import ChoicePicker from './settings/ChoicePicker.svelte'
   import SettingsDialog from './settings/SettingsDialog.svelte'
   import type { SettingsSection } from './settings/sections'
 
@@ -120,7 +120,7 @@
 
 {#snippet quantiseSettings()}
   <QuickSetting label="Snap to">
-    <ChoiceButtons
+    <ChoicePicker
       label={QUANTISE_STEP.label}
       options={QUANTISE_STEP_CHOICES}
       current={prefs.quantiseStep}
@@ -132,7 +132,7 @@
 
 {#snippet metronomeSettings()}
   <QuickSetting label="Sound">
-    <ChoiceButtons
+    <ChoicePicker
       label={METRONOME_SOUND.label}
       options={METRONOME_SOUND_CHOICES}
       current={metronome.sound}
