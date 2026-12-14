@@ -17,10 +17,15 @@
     Metronome
   } from '@lucide/svelte'
   import { getApp } from '$lib/context'
+  import { METRONOME_LEVEL, METRONOME_SOUND, METRONOME_SOUND_CHOICES } from '$lib/deck/metronome.svelte'
+  import { formatLevel } from '$lib/format'
   import { chordLabel, shortcutHint } from '$lib/keymap'
   import type { MenuRequest } from '$lib/menu'
   import ContextMenu from './ContextMenu.svelte'
+  import HeaderToggle from './HeaderToggle.svelte'
+  import QuickSetting from './QuickSetting.svelte'
   import RangeSlider from './RangeSlider.svelte'
+  import ChoiceButtons from './settings/ChoiceButtons.svelte'
   import SettingsDialog from './settings/SettingsDialog.svelte'
   import type { SettingsSection } from './settings/sections'
 
@@ -51,7 +56,7 @@
   const prefs = decks.prefs
   const metronome = decks.metronome
   const silent = $derived(output.muted || output.volume === 0)
-  const volumePercent = $derived(Math.round(output.volume * 100))
+  const volumeLevel = $derived(formatLevel(output.volume))
   const isMac = window.api.platform === 'darwin'
   let importMenu = $state<MenuRequest | null>(null)
 
@@ -112,19 +117,28 @@
   }
 </script>
 
-{#snippet toggle(label: string, Icon: typeof Magnet, on: boolean, title: string, onflip: () => void)}
-  <button
-    class={[
-      'no-drag flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium',
-      on ? 'bg-accent-soft text-accent hover:bg-accent/25' : 'text-faint hover:bg-hover hover:text-muted'
-    ]}
-    onclick={onflip}
-    aria-pressed={on}
-    {title}
-  >
-    <Icon class="size-3" />
-    {label}
-  </button>
+{#snippet metronomeSettings()}
+  <QuickSetting label="Sound">
+    <ChoiceButtons
+      label={METRONOME_SOUND.label}
+      options={METRONOME_SOUND_CHOICES}
+      current={metronome.sound}
+      onpick={(sound) => metronome.setSound(sound)}
+      fillWidth
+    />
+  </QuickSetting>
+  <QuickSetting label="Level" value={formatLevel(metronome.linearGain)}>
+    <RangeSlider
+      class="w-full"
+      min={0}
+      max={1}
+      step={0.01}
+      value={metronome.linearGain}
+      label={METRONOME_LEVEL.label}
+      valueText={formatLevel(metronome.linearGain)}
+      onchange={(gain) => metronome.setLinearGain(gain)}
+    />
+  </QuickSetting>
 {/snippet}
 
 {#if settings}
@@ -246,26 +260,27 @@
     {/if}
 
     {#if metronomeToggle}
-      {@render toggle(
-        'Metronome',
-        Metronome,
-        metronome.on,
-        (metronome.on ? 'Metronome on: clicks on every beat' : 'Metronome off') +
-          shortcutHint(keybinds.bindings['edit.metronome']),
-        () => metronome.toggle()
-      )}
+      <HeaderToggle
+        label="Metronome"
+        icon={Metronome}
+        on={metronome.on}
+        title={(metronome.on ? 'Metronome on: clicks on every beat' : 'Metronome off') +
+          shortcutHint(keybinds.bindings['edit.metronome'])}
+        onflip={() => metronome.toggle()}
+        quickSettings={metronomeSettings}
+      />
     {/if}
 
-    {@render toggle(
-      'Quantise',
-      Magnet,
-      prefs.quantise,
-      (prefs.quantise
+    <HeaderToggle
+      label="Quantise"
+      icon={Magnet}
+      on={prefs.quantise}
+      title={(prefs.quantise
         ? 'Quantise on: cues, loops and scrubbing snap to the beat on every deck'
         : 'Quantise off: cues, loops and scrubbing land exactly where you put them') +
-        shortcutHint(keybinds.bindings['deck.quantise']),
-      () => prefs.setQuantise(!prefs.quantise)
-    )}
+        shortcutHint(keybinds.bindings['deck.quantise'])}
+      onflip={() => prefs.setQuantise(!prefs.quantise)}
+    />
 
     <div class="no-drag flex h-7 items-center rounded-md pr-1.5">
       <button
@@ -290,8 +305,8 @@
         step={0.01}
         value={output.volume}
         label="Volume"
-        valueText="{volumePercent}%"
-        title="Volume {volumePercent}%"
+        valueText={volumeLevel}
+        title="Volume {volumeLevel}"
         onchange={(volume) => output.setVolume(volume)}
       />
     </div>

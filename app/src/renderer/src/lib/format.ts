@@ -72,6 +72,8 @@ export function pitchSemitones(rate: number): number {
 
 const withSign = (n: number, magnitude: string): string => `${n > 0 ? '+' : '−'}${magnitude}`
 
+export const formatLevel = (linearGain: number): string => `${Math.round(linearGain * 100)}%`
+
 export function formatTempoChange(percent: number): string {
   const hundredths = Math.round(percent * 100)
   if (!hundredths) return '0.00%'

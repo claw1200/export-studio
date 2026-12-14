@@ -1,14 +1,20 @@
 import { METRONOME_SOUNDS, type MetronomeSound } from '../../../../shared/engine'
+import type { Choice } from '../components/settings/choice'
 import { whenSettingChanges } from '../settingChanges.svelte'
 import { defineSetting, numberIn, oneOf } from '../settings'
 import { Deck } from './deck.svelte'
 import { stateFlag, storeStateFlag } from './stored'
 
-export const METRONOME_SOUND_LABELS: Record<MetronomeSound, string> = {
+const METRONOME_SOUND_LABELS: Record<MetronomeSound, string> = {
   click: 'Click',
   woodblock: 'Woodblock',
   beep: 'Beep'
 }
+
+export const METRONOME_SOUND_CHOICES: Choice<MetronomeSound>[] = METRONOME_SOUNDS.map((id) => ({
+  id,
+  label: METRONOME_SOUND_LABELS[id]
+}))
 
 export const DEFAULT_METRONOME = { sound: 'click' as MetronomeSound, linearGain: 0.7 }
 

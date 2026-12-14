@@ -7,7 +7,7 @@
     DEFAULT_METRONOME,
     METRONOME_LEVEL,
     METRONOME_SOUND,
-    METRONOME_SOUND_LABELS
+    METRONOME_SOUND_CHOICES
   } from '$lib/deck/metronome.svelte'
   import { DEFAULT_NORMALISATION, NORMALISATION, type Normalisation } from '$lib/deck/output.svelte'
   import {
@@ -19,11 +19,11 @@
     type CuePlacement,
     type TempoReadout
   } from '$lib/deck/prefs.svelte'
+  import { formatLevel } from '$lib/format'
   import { layerModifierName } from '$lib/keymap'
   import { DEFAULT_LIBRARY_PREFS, DOUBLE_CLICK_TO_LOAD } from '$lib/library.svelte'
   import { resetSettings } from '$lib/settings'
   import ConfirmDialog from '../ConfirmDialog.svelte'
-  import { METRONOME_SOUNDS, type MetronomeSound } from '../../../../../shared/engine'
   import type { Choice } from './choice'
   import OutputDeviceSetting from './OutputDeviceSetting.svelte'
   import { allOf, setting } from './resettable'
@@ -55,10 +55,6 @@
     { id: '-3', label: '−3 dB' },
     { id: '-6', label: '−6 dB' }
   ]
-  const METRONOME_SOUND_CHOICES: Choice<MetronomeSound>[] = METRONOME_SOUNDS.map((id) => ({
-    id,
-    label: METRONOME_SOUND_LABELS[id]
-  }))
 
   const defaults = allOf(
     setting(
@@ -170,7 +166,7 @@
       max={1}
       step={0.01}
       value={metronome.linearGain}
-      valueText="{Math.round(metronome.linearGain * 100)}%"
+      valueText={formatLevel(metronome.linearGain)}
       onchange={(gain) => metronome.setLinearGain(gain)}
     />
   </div>
