@@ -18,7 +18,7 @@
   const followerLabel = $derived(mixer.label(mixer.follower))
   const syncTitle = $derived(
     !mixer.canSync
-      ? 'Load a track with a tempo on both decks to sync them'
+      ? 'Load a track with a beatgrid on both decks to sync them'
       : mixer.synced
         ? `Deck ${followerLabel} follows deck ${masterLabel}. Click to stop syncing.`
         : `Sync deck ${followerLabel} to deck ${masterLabel}: match its tempo and line up the beats`

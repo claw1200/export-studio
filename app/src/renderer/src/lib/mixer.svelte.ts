@@ -99,7 +99,7 @@ export class Mixer {
   }
 
   get canSync(): boolean {
-    return this.players.every((player) => player.track && player.trackBpmAtPlayhead > 0)
+    return this.players.every((player) => player.hasBeatgrid)
   }
 
   following(player: Player): boolean {

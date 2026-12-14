@@ -193,11 +193,13 @@ export class Player {
     return this.grid.grid
   }
 
+  get hasBeatgrid(): boolean {
+    return !!this.displayGrid?.times.length
+  }
+
   shareBeatgrid(): void {
     const grid = this.displayGrid
-    const bpm = this.track?.bpm ?? 0
-    if (grid?.times.length) this.deck.setBeatgrid(grid.times, grid.bpms, grid.beats)
-    else if (bpm > 0) this.deck.setBeatgrid([0], [bpm], [1])
+    if (grid) this.deck.setBeatgrid(grid.times, grid.bpms, grid.beats)
     else this.deck.setBeatgrid([], [], [])
   }
 
