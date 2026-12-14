@@ -6,6 +6,8 @@ export interface AutoCueRequest {
   /** The tracks whose cues the style is learnt from. */
   paletteIds: string[]
   sort: CueSort
+  /** Tracks cued at once. */
+  concurrency: number
 }
 
 import type { SectionKind } from './analysis'

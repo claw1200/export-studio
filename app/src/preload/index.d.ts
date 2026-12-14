@@ -28,6 +28,8 @@ export interface Api {
   onZipProgress(listener: (progress: ZipProgress) => void): () => void
   onMenu(listener: (command: MenuCommand) => void): () => void
   analyse(jobs: AnalysisJob[], concurrency: number): Promise<void>
+  /** Applies to track analysis, waveform scans and auto-cue alike. */
+  setAnalysisRaisePriority(on: boolean): void
   cancelAnalysis(): Promise<void>
   /** The sections our analysis finds on the track's own grid, without writing anything. */
   trackSections(id: string): Promise<SectionStart[]>

@@ -1,14 +1,15 @@
 <script lang="ts">
+  import { MAX_ANALYSIS_CONCURRENCY } from '../../../../../shared/analysis'
   import {
     AUTO_ANALYSE,
     BPM_RANGE,
     BPM_RANGES,
     ANALYSIS_CONCURRENCY,
+    ANALYSIS_RAISE_PRIORITY,
     DETECT_KEY,
     DETECT_PHRASES,
     GRID_MODE,
     HIGH_PRECISION,
-    MAX_CONCURRENCY,
     ROUND_BPM
   } from '$lib/analysis.svelte'
   import { getApp } from '$lib/context'
@@ -31,7 +32,7 @@
     { id: 'dynamic', label: 'Dynamic' }
   ]
   const RANGES: Choice[] = BPM_RANGES.map(([lo, hi]) => ({ id: `${lo}-${hi}`, label: `${lo}–${hi}` }))
-  const CONCURRENCY: Choice[] = Array.from({ length: MAX_CONCURRENCY }, (_, i) => ({
+  const CONCURRENCY: Choice[] = Array.from({ length: MAX_ANALYSIS_CONCURRENCY }, (_, i) => ({
     id: String(i + 1),
     label: String(i + 1)
   }))
@@ -42,6 +43,11 @@
       () => library.importArtwork,
       DEFAULT_LIBRARY_PREFS.importArtwork,
       (on) => library.setImportArtwork(on)
+    ),
+    setting(
+      () => analysis.raisePriority,
+      ANALYSIS_RAISE_PRIORITY.default,
+      (on) => analysis.setRaisePriority(on)
     )
   )
 
@@ -109,12 +115,21 @@
       on={s.phrases}
       onflip={() => analysis.set('phrases', !s.phrases)}
     />
+  </SettingsGroup>
+
+  <SettingsGroup title="Performance">
     <SettingChoice
       label={ANALYSIS_CONCURRENCY.label}
       description={ANALYSIS_CONCURRENCY.description}
       options={CONCURRENCY}
       current={String(s.concurrency)}
       onpick={(id) => analysis.set('concurrency', Number(id))}
+    />
+    <SettingToggle
+      label={ANALYSIS_RAISE_PRIORITY.label}
+      description={ANALYSIS_RAISE_PRIORITY.description}
+      on={analysis.raisePriority}
+      onflip={() => analysis.setRaisePriority(!analysis.raisePriority)}
     />
   </SettingsGroup>
 

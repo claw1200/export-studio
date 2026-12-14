@@ -68,6 +68,10 @@ const api = {
     return ipcRenderer.invoke('analysis:enqueue', jobs, concurrency)
   },
 
+  setAnalysisRaisePriority(on: boolean): void {
+    ipcRenderer.send('analysis:raisePriority', on)
+  },
+
   cancelAnalysis(): Promise<void> {
     return ipcRenderer.invoke('analysis:cancel')
   },

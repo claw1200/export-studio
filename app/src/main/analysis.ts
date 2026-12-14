@@ -2,8 +2,7 @@ import { BrowserWindow, ipcMain } from 'electron'
 import type { AnalysisFinished, AnalysisJob, AnalysisProgress, SectionStart } from '../preload/analysis'
 import type { NativeGrid, NativeModule } from './audio/native'
 import type { Library } from './library'
-
-const MAX_CONCURRENCY = 4
+import { clampConcurrency } from '../shared/analysis'
 
 /**
  * Analyses tracks a few at a time: the native analyser works out the grid, key and waveform, and
@@ -27,6 +26,7 @@ export class AnalysisQueue {
       this.enqueue(jobs, concurrency)
     )
     ipcMain.handle('analysis:cancel', () => this.cancel())
+    ipcMain.on('analysis:raisePriority', (_e, on: unknown) => this.native()?.setAnalysisRaisePriority(on === true))
     ipcMain.handle('analysis:sections', (_e, id: string) => this.sections(id))
   }
 
@@ -52,7 +52,7 @@ export class AnalysisQueue {
   }
 
   private enqueue(jobs: AnalysisJob[], concurrency: number): void {
-    this.concurrency = Math.max(1, Math.min(MAX_CONCURRENCY, Math.round(concurrency) || 1))
+    this.concurrency = clampConcurrency(concurrency)
     const queued = new Set(this.queue.map((job) => job.id))
     const fresh = jobs.filter((job) => !queued.has(job.id) && !this.active.has(job.id))
     if (!fresh.length) return
