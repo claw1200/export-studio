@@ -21,6 +21,7 @@
   import type { Choice } from './choice'
   import { allOf, setting } from './resettable'
   import SettingChoice from './SettingChoice.svelte'
+  import SettingMenu from './SettingMenu.svelte'
   import SettingsGroup from './SettingsGroup.svelte'
   import SettingsPage from './SettingsPage.svelte'
   import SettingText from './SettingText.svelte'
@@ -124,6 +125,31 @@
       options={TEMPO_READOUTS}
       current={prefs.tempoReadout}
       onpick={(r) => prefs.setTempoReadout(r)}
+    />
+    <OutputDeviceSetting />
+    <SettingChoice
+      label={NORMALISATION.label}
+      description={NORMALISATION.description}
+      options={NORMALISATION_CHOICES}
+      current={output.normalisation}
+      onpick={(n) => output.setNormalisation(n)}
+    />
+    <SettingMenu
+      label={METRONOME_SOUND.label}
+      description={METRONOME_SOUND.description}
+      options={METRONOME_SOUND_CHOICES}
+      current={metronome.sound}
+      onpick={(sound) => metronome.setSound(sound)}
+    />
+    <SettingSlider
+      label={METRONOME_LEVEL.label}
+      description={METRONOME_LEVEL.description}
+      min={0}
+      max={1}
+      step={0.01}
+      value={metronome.linearGain}
+      valueText={formatLevel(metronome.linearGain)}
+      onchange={(gain) => metronome.setLinearGain(gain)}
     />
   </div>
 
