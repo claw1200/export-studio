@@ -96,11 +96,16 @@ export function bpmAt(seconds: number, grid: Beatgrid | null, fallback = 0): num
 
 export const beatMs = (bpm: number): number => 60_000 / bpm
 
-const UNKNOWN_TEMPO_BEAT_MS = beatMs(120)
-
 function beatMsFrom(grid: Beatgrid, index: number): number {
-  const bpm = grid.bpms[index]
-  return bpm > 0 ? beatMs(bpm) : UNKNOWN_TEMPO_BEAT_MS
+  return beatMs(grid.bpms[index])
+}
+
+export function usableBeatgrid(grid: Beatgrid | null): Beatgrid | null {
+  if (!grid?.times.length) return null
+  const everyBeatDescribed = grid.bpms.length === grid.times.length && grid.beats.length === grid.times.length
+  const temposKnown = grid.bpms.every((bpm) => Number.isFinite(bpm) && bpm > 0)
+  const placesKnown = grid.beats.every((place) => place >= 1 && place <= BEATS_PER_BAR)
+  return everyBeatDescribed && temposKnown && placesKnown ? grid : null
 }
 
 export function fractionalBeatIndex(grid: Beatgrid, ms: number): number {

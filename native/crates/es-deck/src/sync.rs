@@ -25,22 +25,20 @@ pub(crate) struct Grid {
 }
 
 impl Grid {
-    /// `bpms` is the tempo from each beat on. A beat missing from `places_in_bar` counts on from
-    /// the first. `None` when there is no beat to go by.
+    /// `bpms` is the tempo from each beat on. `None` unless every beat has a time, a tempo and a
+    /// place in its bar.
     pub fn new(times_ms: &[f64], bpms: &[f64], places_in_bar: &[u8], sample_rate: u32) -> Option<Self> {
         let per_ms = f64::from(sample_rate) / 1000.0;
         let times: Vec<f64> = times_ms.iter().map(|ms| ms * per_ms).collect();
         let sorted = times.windows(2).all(|w| w[1] >= w[0]);
-        if times.is_empty() || !sorted || times.iter().any(|t| !t.is_finite()) {
+        let every_beat_described = bpms.len() == times.len() && places_in_bar.len() == times.len();
+        let tempos_known = bpms.iter().all(|&bpm| bpm > 0.0 && bpm.is_finite());
+        let places_known = places_in_bar.iter().all(|&place| (1..=BEATS_PER_BAR).contains(&i64::from(place)));
+        let times_known = times.iter().all(|t| t.is_finite());
+        if times.is_empty() || !sorted || !every_beat_described || !tempos_known || !places_known || !times_known {
             return None;
         }
-        let half_second = f64::from(sample_rate) / 2.0;
-        let steps = (0..times.len())
-            .map(|i| match bpms.get(i) {
-                Some(&bpm) if bpm > 0.0 && bpm.is_finite() => 60.0 * f64::from(sample_rate) / bpm,
-                _ => half_second,
-            })
-            .collect();
+        let steps = bpms.iter().map(|bpm| 60.0 * f64::from(sample_rate) / bpm).collect();
         Some(Self { times, steps, places_in_bar: places_in_bar.to_vec() })
     }
 
@@ -79,7 +77,7 @@ impl Grid {
     /// from the edge beat.
     pub fn is_downbeat(&self, beat: i64) -> bool {
         let edge = beat.clamp(0, self.times.len() as i64 - 1);
-        let edge_place = self.places_in_bar.get(edge as usize).map_or(edge, |&place| i64::from(place) - 1);
+        let edge_place = i64::from(self.places_in_bar[edge as usize]) - 1;
         (edge_place + beat - edge).rem_euclid(BEATS_PER_BAR) == 0
     }
 
@@ -311,6 +309,18 @@ mod tests {
         let grid = Grid::new(&times, &[120.0; 5], &[3, 4, 1, 2, 3], RATE).unwrap();
         let downbeats: Vec<i64> = (-4..12).filter(|&beat| grid.is_downbeat(beat)).collect();
         assert_eq!(downbeats, [-2, 2, 6, 10]);
+    }
+
+    #[test]
+    fn a_grid_missing_a_tempo_or_a_place_in_the_bar_is_no_grid() {
+        let times = [0.0, 500.0, 1_000.0];
+        assert!(Grid::new(&times, &[120.0, 0.0, 120.0], &[1, 2, 3], RATE).is_none());
+        assert!(Grid::new(&times, &[120.0, f64::NAN, 120.0], &[1, 2, 3], RATE).is_none());
+        assert!(Grid::new(&times, &[120.0; 2], &[1, 2, 3], RATE).is_none());
+        assert!(Grid::new(&times, &[120.0; 3], &[1, 2], RATE).is_none());
+        assert!(Grid::new(&times, &[120.0; 3], &[1, 0, 3], RATE).is_none());
+        assert!(Grid::new(&times, &[120.0; 3], &[1, 2, 5], RATE).is_none());
+        assert!(Grid::new(&times, &[120.0; 3], &[1, 2, 3], RATE).is_some());
     }
 
     #[test]
