@@ -1,5 +1,5 @@
 import { api } from './api'
-import { bpmAt, nearestBeat } from './beat'
+import { bpmAt, snapToGrid } from './beat'
 import type { LoopRange, Seconds } from './deck/clock'
 import { CueEditor } from './deck/cues.svelte'
 import { Deck, type DeckLoop } from './deck/deck.svelte'
@@ -512,7 +512,7 @@ export class Player {
 
   beatLoop(beats: number): void {
     if (!this.playable) return
-    const range = beatLoop(this.position, beats, this.displayGrid, this.track.bpm ?? 0, this.quantise)
+    const range = beatLoop(this.quantised(this.position), beats, this.displayGrid, this.track.bpm ?? 0)
     if (!range) return
     const [start, end] = range
     const loop = this.activeLoopAroundPlayhead()
@@ -629,8 +629,8 @@ export class Player {
   private cueHitTolerance(): Seconds {
     const bpm = this.trackBpmAtPlayhead
     if (!this.quantise || !(bpm > 0)) return CUE_HIT_TOLERANCE
-    const halfBeat = 60 / bpm / 2
-    return halfBeat
+    const halfStep = ((60 / bpm) * this.prefs.quantiseStepBeats) / 2
+    return halfStep
   }
 
   setQuantise(on: boolean): void {
@@ -639,7 +639,7 @@ export class Player {
 
   quantised(seconds: Seconds): Seconds {
     if (!this.quantise) return seconds
-    return nearestBeat(seconds, this.displayGrid)
+    return snapToGrid(seconds, this.displayGrid, this.prefs.quantiseStepBeats)
   }
 
   private trackMs(): number {

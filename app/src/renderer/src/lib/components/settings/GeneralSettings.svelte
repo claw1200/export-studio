@@ -15,6 +15,8 @@
     DEFAULT_DECK_PREFS,
     LOAD_AT_FIRST_CUE,
     QUANTISE,
+    QUANTISE_STEP,
+    QUANTISE_STEP_CHOICES,
     TEMPO_READOUT,
     type CuePlacement,
     type TempoReadout
@@ -28,7 +30,6 @@
   import OutputDeviceSetting from './OutputDeviceSetting.svelte'
   import { allOf, setting } from './resettable'
   import SettingChoice from './SettingChoice.svelte'
-  import SettingMenu from './SettingMenu.svelte'
   import SettingsGroup from './SettingsGroup.svelte'
   import SettingSlider from './SettingSlider.svelte'
   import SettingsPage from './SettingsPage.svelte'
@@ -67,6 +68,11 @@
       () => prefs.quantise,
       DEFAULT_DECK_PREFS.quantise,
       (on) => prefs.setQuantise(on)
+    ),
+    setting(
+      () => prefs.quantiseStep,
+      DEFAULT_DECK_PREFS.quantiseStep,
+      (step) => prefs.setQuantiseStep(step)
     ),
     setting(
       () => prefs.loadAtFirstCue,
@@ -123,6 +129,13 @@
       on={prefs.quantise}
       onflip={() => prefs.setQuantise(!prefs.quantise)}
     />
+    <SettingChoice
+      label={QUANTISE_STEP.label}
+      description={QUANTISE_STEP.description}
+      options={QUANTISE_STEP_CHOICES}
+      current={prefs.quantiseStep}
+      onpick={(step) => prefs.setQuantiseStep(step)}
+    />
     <SettingToggle
       label={LOAD_AT_FIRST_CUE.label}
       description={LOAD_AT_FIRST_CUE.description}
@@ -153,7 +166,7 @@
       current={output.normalisation}
       onpick={(n) => output.setNormalisation(n)}
     />
-    <SettingMenu
+    <SettingChoice
       label={METRONOME_SOUND.label}
       description={METRONOME_SOUND.description}
       options={METRONOME_SOUND_CHOICES}

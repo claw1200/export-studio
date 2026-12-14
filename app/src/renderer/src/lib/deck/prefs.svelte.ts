@@ -1,11 +1,22 @@
+import type { Choice } from '../components/settings/choice'
 import { defineSetting, flag, oneOf } from '../settings'
 import { WaveformPrefs } from './display.svelte'
 
 export type CuePlacement = 'playhead' | 'cuePoint'
 export type TempoReadout = 'absolute' | 'relative'
+export const QUANTISE_STEPS = ['1/8', '1/4', '1/2', '1'] as const
+export type QuantiseStep = (typeof QUANTISE_STEPS)[number]
+
+const QUANTISE_STEP_BEATS: Record<QuantiseStep, number> = { '1/8': 1 / 8, '1/4': 1 / 4, '1/2': 1 / 2, '1': 1 }
+
+export const QUANTISE_STEP_CHOICES: Choice<QuantiseStep>[] = QUANTISE_STEPS.map((id) => ({
+  id,
+  label: id === '1' ? '1 beat' : id
+}))
 
 export const DEFAULT_DECK_PREFS = {
   quantise: true,
+  quantiseStep: '1' as QuantiseStep,
   loadAtFirstCue: true,
   cuePlacement: 'cuePoint' as CuePlacement,
   tempoReadout: 'absolute' as TempoReadout
@@ -20,6 +31,14 @@ export const QUANTISE = defineSetting('deck.quantise', {
   parse: flag,
   default: DEFAULT_DECK_PREFS.quantise,
   formerKeys: ['quantise']
+})
+export const QUANTISE_STEP = defineSetting<QuantiseStep>('deck.quantiseStep', {
+  tab: 'general',
+  label: 'Quantise to',
+  description: 'The fraction of a beat quantise snaps to.',
+  format: 'A fraction of a beat: "1/8", "1/4", "1/2" or "1".',
+  parse: oneOf(QUANTISE_STEPS),
+  default: DEFAULT_DECK_PREFS.quantiseStep
 })
 export const LOAD_AT_FIRST_CUE = defineSetting('deck.loadAtFirstCue', {
   tab: 'general',
@@ -78,6 +97,14 @@ export class DeckPrefs {
     return QUANTISE.value
   }
 
+  get quantiseStep(): QuantiseStep {
+    return QUANTISE_STEP.value
+  }
+
+  get quantiseStepBeats(): number {
+    return QUANTISE_STEP_BEATS[this.quantiseStep]
+  }
+
   get loadAtFirstCue(): boolean {
     return LOAD_AT_FIRST_CUE.value
   }
@@ -104,6 +131,10 @@ export class DeckPrefs {
 
   setQuantise(on: boolean): void {
     QUANTISE.set(on)
+  }
+
+  setQuantiseStep(step: QuantiseStep): void {
+    QUANTISE_STEP.set(step)
   }
 
   setLoadAtFirstCue(on: boolean): void {

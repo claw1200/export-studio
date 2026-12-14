@@ -4,6 +4,7 @@ import { type PersistedFile, splitOutAppState } from '../../../shared/persistedF
 
 export const SETTINGS_TABS = [
   'general',
+  'audio',
   'display',
   'theme',
   'mix',

@@ -21,14 +21,14 @@ export const METRONOME_SOUND_CHOICES: Choice<MetronomeSound>[] = METRONOME_SOUND
 export const DEFAULT_METRONOME = { sound: 'tick' as MetronomeSound, linearGain: 0.7 }
 
 export const METRONOME_SOUND = defineSetting<MetronomeSound>('metronome.sound', {
-  tab: 'general',
+  tab: 'audio',
   label: 'Metronome sound',
   description: 'Clicks on each beat in edit mode.',
   parse: oneOf(METRONOME_SOUNDS),
   default: DEFAULT_METRONOME.sound
 })
 export const METRONOME_LEVEL = defineSetting('metronome.level', {
-  tab: 'general',
+  tab: 'audio',
   label: 'Metronome level',
   description: 'Relative to the master volume.',
   parse: numberIn(0, 1),
