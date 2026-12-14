@@ -9,7 +9,7 @@ export type Normalisation = (typeof NORMALISATIONS)[number]
 export const DEFAULT_NORMALISATION: Normalisation = '-3'
 
 export const NORMALISATION = defineSetting<Normalisation>('audio.normalisation', {
-  tab: 'general',
+  tab: 'audio',
   label: 'Normalise playback',
   description: 'Play every track with its loudest peak at this level, so quiet and loud tracks match.',
   format: '"off", or a peak level in dBFS: "0", "-3" or "-6".',
@@ -18,7 +18,7 @@ export const NORMALISATION = defineSetting<Normalisation>('audio.normalisation',
   formerKeys: ['normalisation']
 })
 export const OUTPUT_DEVICE = defineSetting<OutputDevice | null>(OUTPUT_DEVICE_SETTING, {
-  tab: 'general',
+  tab: 'audio',
   label: 'Output device',
   description: 'Where the decks and preview play.',
   format: '{ "id", "name" } of a device, or null for the system default.',
