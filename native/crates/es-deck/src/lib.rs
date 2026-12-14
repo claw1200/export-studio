@@ -14,6 +14,7 @@ mod clock;
 mod deck;
 mod fade;
 mod isolator;
+mod metronome;
 mod normalise;
 mod reader;
 mod scrub;
@@ -36,6 +37,7 @@ pub use sink::{connected_outputs, ConnectedOutput, CpalSink, NullSink, OutputDev
 pub use tempo::{MAX_TEMPO, MIN_TEMPO};
 
 use clock::{DeckClock, KeepTime};
+use metronome::{Clicker, Clicks, Metronome, NOTHING_HEARD};
 use normalise::Normaliser;
 use reader::DeckReader;
 use smooth::Smoothed;
@@ -52,6 +54,8 @@ pub enum EngineError {
     NotConnected,
     #[error("that audio device cannot play at {0} Hz, the rate playback runs at")]
     RateUnsupported(u32),
+    #[error("the metronome sound could not be read: {0}")]
+    MetronomeSound(es_decode::DecodeError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
@@ -92,6 +96,7 @@ pub struct Engine {
     /// The callback only ever tries the lock, so holding it never holds up audio.
     sync: Arc<Mutex<BeatSync>>,
     timeline: Arc<Timeline>,
+    metronome: Arc<Metronome>,
 }
 
 impl Engine {
@@ -111,6 +116,8 @@ impl Engine {
         let callback_sync = Arc::clone(&sync);
         let timeline = Arc::new(Timeline::new(decks));
         let callback_timeline = Arc::clone(&timeline);
+        let metronome = Arc::new(Metronome::new());
+        let mut clicker = Clicker::new(Arc::clone(&metronome));
         let mut elapsed: u64 = 0;
         let mut producers = Vec::with_capacity(decks);
         let mut stretchers = Vec::with_capacity(decks);
@@ -141,14 +148,20 @@ impl Engine {
         // Each deck mixes here first so its own level can be applied. Sized for a large device
         // buffer up front so the callback does not allocate.
         let mut scratch: Vec<f32> = vec![0.0; 16_384];
+        let mut heard: Vec<u64> = vec![NOTHING_HEARD; 8_192];
         let render: Render = Box::new(move |out: &mut [f32]| {
             if scratch.len() < out.len() {
                 scratch.resize(out.len(), 0.0);
+            }
+            let frames = out.len() / 2;
+            if heard.len() < frames {
+                heard.resize(frames, NOTHING_HEARD);
             }
             let sample_rate = callback_rate.load(Ordering::Relaxed);
             if let Ok(mut sync) = callback_sync.try_lock() {
                 sync.follow_tempo(&callback_clocks);
             }
+            clicker.update(sample_rate);
             for (deck, ((((reader, level), smooth), isolator_setting), isolator)) in readers
                 .iter_mut()
                 .zip(&deck_levels)
@@ -160,8 +173,12 @@ impl Engine {
                 let target = f32::from_bits(level.load(Ordering::Relaxed)) * callback_normaliser.gain(deck);
                 let smooth = smooth.get_or_insert_with(|| Smoothed::new(target, sample_rate, 10.0));
                 let deck_out = &mut scratch[..out.len()];
+                let deck_heard = &mut heard[..frames];
                 deck_out.fill(0.0);
-                reader.mix_into(deck_out, elapsed);
+                reader.mix_into(deck_out, elapsed, deck_heard);
+                if clicker.follows(deck) {
+                    clicker.listen(deck_heard, &callback_clocks[deck]);
+                }
                 isolator
                     .get_or_insert_with(|| isolator::Isolator::new(sample_rate))
                     .process(deck_out, isolator_setting.get());
@@ -171,6 +188,7 @@ impl Engine {
                     frame[1] += mixed[1] * gain;
                 }
             }
+            clicker.play_into(out);
             let target = f32::from_bits(level.load(Ordering::Relaxed));
             let smoothed =
                 smoothed.get_or_insert_with(|| Smoothed::new(target, callback_rate.load(Ordering::Relaxed), 10.0));
@@ -179,7 +197,7 @@ impl Engine {
                 frame[0] = (frame[0] * gain).clamp(-1.0, 1.0);
                 frame[1] = (frame[1] * gain).clamp(-1.0, 1.0);
             }
-            elapsed += (out.len() / 2) as u64;
+            elapsed += frames as u64;
             callback_timeline.publish(elapsed, &callback_clocks);
         });
 
@@ -208,6 +226,7 @@ impl Engine {
             normaliser,
             sync,
             timeline,
+            metronome,
         })
     }
 
@@ -544,15 +563,13 @@ impl Engine {
 
     /// The master level, linear, 0 to 1.
     pub fn set_volume(&self, gain: f32) {
-        let safe = if gain.is_finite() { gain.clamp(0.0, 1.0) } else { 1.0 };
-        self.master.store(safe.to_bits(), Ordering::Relaxed);
+        self.master.store(level_from(gain).to_bits(), Ordering::Relaxed);
     }
 
     /// One deck's own level, linear, 0 to 1, glided like the master so a fader move never clicks.
     pub fn set_deck_gain(&self, deck: DeckId, gain: f32) {
-        let safe = if gain.is_finite() { gain.clamp(0.0, 1.0) } else { 1.0 };
         if let Some(level) = self.gains.get(deck) {
-            level.store(safe.to_bits(), Ordering::Relaxed);
+            level.store(level_from(gain).to_bits(), Ordering::Relaxed);
         }
     }
 
@@ -573,13 +590,33 @@ impl Engine {
         }
     }
 
-    /// The deck's beats, at fractional `times_ms` into the file, each with the tempo from it on.
-    /// Empty clears it. Sync goes by these.
-    pub fn set_beatgrid(&self, deck: DeckId, times_ms: &[f64], bpms: &[f64]) {
+    /// The deck's beats, at fractional `times_ms` into the file, each with the tempo from it on
+    /// and its place in the bar from 1. Empty clears it. Sync and the metronome go by these.
+    pub fn set_beatgrid(&self, deck: DeckId, times_ms: &[f64], bpms: &[f64], places_in_bar: &[u8]) {
         let mut sync = lock(&self.sync);
-        let grid = Grid::new(times_ms, bpms, sync.sample_rate());
+        let grid = Grid::new(times_ms, bpms, places_in_bar, sync.sample_rate());
+        self.metronome.grid_changed(deck, grid.as_ref());
         sync.set_grid(deck, grid);
         sync.follow_tempo(&self.clocks());
+    }
+
+    /// Clicks on `deck`'s beats as it plays them, the downbeat's click on each bar's first. `None`
+    /// stops it.
+    pub fn set_metronome(&self, deck: Option<DeckId>) {
+        let grid = deck.and_then(|deck| lock(&self.sync).grid(deck).cloned());
+        self.metronome.follow(deck, grid.as_ref());
+    }
+
+    /// Decoded here, off the callback, and kept until the next call.
+    pub fn set_metronome_sounds(&self, downbeat: &Path, beat: &Path) -> Result<()> {
+        let clicks = Clicks::decode(downbeat, beat, self.sample_rate).map_err(EngineError::MetronomeSound)?;
+        self.metronome.set_clicks(clicks);
+        Ok(())
+    }
+
+    /// The metronome's own level, under the master.
+    pub fn set_metronome_level(&self, linear_gain: f32) {
+        self.metronome.set_level(level_from(linear_gain));
     }
 
     /// `follower` keeps `master`'s tempo, at half or double time when that is nearer its own, and
@@ -699,6 +736,15 @@ impl Engine {
         } else {
             self.sink.stop();
         }
+    }
+}
+
+/// A linear gain from 0 to 1; anything that is not a number plays at full level.
+fn level_from(linear_gain: f32) -> f32 {
+    if linear_gain.is_finite() {
+        linear_gain.clamp(0.0, 1.0)
+    } else {
+        1.0
     }
 }
 

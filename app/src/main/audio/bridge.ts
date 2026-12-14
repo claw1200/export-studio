@@ -1,9 +1,14 @@
 import { BrowserWindow, ipcMain } from 'electron'
 import type { AudioStatus, DeckCommand, DeckEvent, DeckTick, Tick, WaveAnalysis } from '../../preload/audio'
 import type { Library } from '../library'
-import { ENGINE_DECKS as DECKS, OUTPUT_DEVICE_SETTING, parseOutputDevice } from '../../shared/engine'
+import {
+  ENGINE_DECKS as DECKS,
+  type MetronomeSound,
+  OUTPUT_DEVICE_SETTING,
+  parseOutputDevice
+} from '../../shared/engine'
 import { settings } from '../settings'
-import { loadNative, type NativeEngine, type NativeModule } from './native'
+import { loadNative, metronomeSoundPaths, type NativeEngine, type NativeModule } from './native'
 
 /** Position ticks per second while a deck is sounding. The renderer extrapolates between them. */
 const TICK_MS = 33
@@ -168,7 +173,16 @@ export class AudioBridge {
         engine.playTogether(command.decks)
         break
       case 'beatgrid':
-        engine.setBeatgrid(command.deck, command.timesMs, command.bpms)
+        engine.setBeatgrid(command.deck, command.timesMs, command.bpms, command.placesInBar)
+        break
+      case 'metronome':
+        engine.setMetronome(command.deck)
+        break
+      case 'metronomeSound':
+        this.setMetronomeSound(engine, command.sound)
+        break
+      case 'metronomeLevel':
+        engine.setMetronomeLevel(command.gain)
         break
       case 'sync':
         if (command.link) engine.setSync(command.link.master, command.link.follower)
@@ -176,6 +190,15 @@ export class AudioBridge {
         break
     }
     this.startTicker()
+  }
+
+  private setMetronomeSound(engine: NativeEngine, sound: MetronomeSound): void {
+    const { downbeat, beat } = metronomeSoundPaths(sound)
+    try {
+      engine.setMetronomeSounds(downbeat, beat)
+    } catch (err) {
+      console.error('[audio] could not load the metronome sound', sound, err)
+    }
   }
 
   private async resolvePath(trackId: string): Promise<string | null> {

@@ -20,9 +20,9 @@ fn two_decks(name: &str, bpm_b: f64) -> Rig {
     rig.load_on(0, &dc(&format!("{name}-a"), RATE * 20));
     rig.load_on(1, &dc(&format!("{name}-b"), RATE * 20));
     let (times, bpms) = grid(120.0, 20);
-    rig.engine.set_beatgrid(0, &times, &bpms);
+    rig.engine.set_beatgrid(0, &times, &bpms, &[]);
     let (times, bpms) = grid(bpm_b, 20);
-    rig.engine.set_beatgrid(1, &times, &bpms);
+    rig.engine.set_beatgrid(1, &times, &bpms, &[]);
     rig
 }
 

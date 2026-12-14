@@ -229,6 +229,7 @@
     bind:searchInput
     bind:settings
     inspectorToggle={mode.inspector}
+    metronomeToggle={mode.metronome}
     bind:inspectorOpen={
       () => inspectorOpen,
       (v) => {

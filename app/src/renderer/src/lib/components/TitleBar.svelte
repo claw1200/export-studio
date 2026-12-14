@@ -13,7 +13,8 @@
     FilePlus,
     FolderInput,
     Import,
-    Magnet
+    Magnet,
+    Metronome
   } from '@lucide/svelte'
   import { getApp } from '$lib/context'
   import { chordLabel, shortcutHint } from '$lib/keymap'
@@ -28,6 +29,7 @@
     mode,
     onmode,
     inspectorToggle = true,
+    metronomeToggle = false,
     inspectorOpen = $bindable(true),
     searchInput = $bindable(),
     settings = $bindable(null)
@@ -38,6 +40,7 @@
     onmode?: (id: string) => void
     /** The current mode has an info panel to toggle. */
     inspectorToggle?: boolean
+    metronomeToggle?: boolean
     inspectorOpen: boolean
     searchInput?: HTMLInputElement
     settings?: SettingsSection | null
@@ -46,6 +49,7 @@
   const { library, decks, keybinds } = getApp()
   const output = decks.output
   const prefs = decks.prefs
+  const metronome = decks.metronome
   const silent = $derived(output.muted || output.volume === 0)
   const volumePercent = $derived(Math.round(output.volume * 100))
   const isMac = window.api.platform === 'darwin'
@@ -107,6 +111,21 @@
     })
   }
 </script>
+
+{#snippet toggle(label: string, Icon: typeof Magnet, on: boolean, title: string, onflip: () => void)}
+  <button
+    class={[
+      'no-drag flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium',
+      on ? 'bg-accent-soft text-accent hover:bg-accent/25' : 'text-faint hover:bg-hover hover:text-muted'
+    ]}
+    onclick={onflip}
+    aria-pressed={on}
+    {title}
+  >
+    <Icon class="size-3" />
+    {label}
+  </button>
+{/snippet}
 
 {#if settings}
   <SettingsDialog initialSection={settings} onclose={() => (settings = null)} />
@@ -226,21 +245,27 @@
       </button>
     {/if}
 
-    <button
-      class={[
-        'no-drag flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium',
-        prefs.quantise ? 'bg-accent-soft text-accent hover:bg-accent/25' : 'text-faint hover:bg-hover hover:text-muted'
-      ]}
-      onclick={() => prefs.setQuantise(!prefs.quantise)}
-      aria-pressed={prefs.quantise}
-      title={(prefs.quantise
+    {#if metronomeToggle}
+      {@render toggle(
+        'Metronome',
+        Metronome,
+        metronome.on,
+        (metronome.on ? 'Metronome on: clicks on every beat' : 'Metronome off') +
+          shortcutHint(keybinds.bindings['edit.metronome']),
+        () => metronome.toggle()
+      )}
+    {/if}
+
+    {@render toggle(
+      'Quantise',
+      Magnet,
+      prefs.quantise,
+      (prefs.quantise
         ? 'Quantise on: cues, loops and scrubbing snap to the beat on every deck'
         : 'Quantise off: cues, loops and scrubbing land exactly where you put them') +
-        shortcutHint(keybinds.bindings['deck.quantise'])}
-    >
-      <Magnet class="size-3" />
-      Quantise
-    </button>
+        shortcutHint(keybinds.bindings['deck.quantise']),
+      () => prefs.setQuantise(!prefs.quantise)
+    )}
 
     <div class="no-drag flex h-7 items-center rounded-md pr-1.5">
       <button

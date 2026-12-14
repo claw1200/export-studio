@@ -1,6 +1,7 @@
 import { ENGINE_DECKS } from '../../../shared/engine'
 import { Audition } from './audition.svelte'
 import { Output } from './deck/output.svelte'
+import { Metronome } from './deck/metronome.svelte'
 import { forgetDetail } from './deck/session.svelte'
 import { DeckPrefs } from './deck/prefs.svelte'
 import { pathKey } from './library/views'
@@ -16,6 +17,7 @@ export class Decks {
   readonly prefs = new DeckPrefs()
   readonly mixPrefs = new MixPrefs()
   readonly output = new Output()
+  readonly metronome = new Metronome()
   readonly audition = new Audition(AUDITION_ENGINE_DECK)
   focused = $state.raw<Player | null>(null)
   mixMaster = $state.raw<Player | null>(null)

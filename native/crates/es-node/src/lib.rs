@@ -214,11 +214,37 @@ impl AudioEngine {
         }
     }
 
-    /// The deck's beats in ms into the file, each with the tempo from it on. Empty clears it.
+    /// The deck's beats in ms into the file, each with the tempo from it on and its place in the
+    /// bar from 1. Empty clears it.
     #[napi]
-    pub fn set_beatgrid(&self, deck: u32, times_ms: Vec<f64>, bpms: Vec<f64>) {
+    pub fn set_beatgrid(&self, deck: u32, times_ms: Vec<f64>, bpms: Vec<f64>, places_in_bar: Vec<u32>) {
         if let Some(engine) = self.engine() {
-            engine.set_beatgrid(deck_index(deck), &times_ms, &bpms);
+            let places: Vec<u8> = places_in_bar.into_iter().map(|place| place.min(u32::from(u8::MAX)) as u8).collect();
+            engine.set_beatgrid(deck_index(deck), &times_ms, &bpms, &places);
+        }
+    }
+
+    /// Clicks on `deck`'s beats as it plays them; null stops it.
+    #[napi]
+    pub fn set_metronome(&self, deck: Option<u32>) {
+        if let Some(engine) = self.engine() {
+            engine.set_metronome(deck.map(deck_index));
+        }
+    }
+
+    /// Throws when either file cannot be read, keeping the sounds it had.
+    #[napi]
+    pub fn set_metronome_sounds(&self, downbeat_path: String, beat_path: String) -> Result<()> {
+        let Some(engine) = self.engine() else {
+            return Ok(());
+        };
+        engine.set_metronome_sounds(Path::new(&downbeat_path), Path::new(&beat_path)).map_err(engine_error)
+    }
+
+    #[napi]
+    pub fn set_metronome_level(&self, gain: f64) {
+        if let Some(engine) = self.engine() {
+            engine.set_metronome_level(gain as f32);
         }
     }
 

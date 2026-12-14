@@ -12,17 +12,22 @@ use crate::clock::DeckClock;
 use crate::tempo::{MAX_TEMPO, MIN_TEMPO};
 use crate::DeckId;
 
+const BEATS_PER_BAR: i64 = 4;
+
 /// A deck's beats, in device-rate frames of the file.
 #[derive(Debug, Clone)]
 pub(crate) struct Grid {
     times: Vec<f64>,
     /// Frames per beat from each beat on, as the grid states it: what the edges extend with.
     steps: Vec<f64>,
+    /// Each beat's place in its bar, from 1.
+    places_in_bar: Vec<u8>,
 }
 
 impl Grid {
-    /// `bpms` is the tempo from each beat on. `None` when there is no beat to go by.
-    pub fn new(times_ms: &[f64], bpms: &[f64], sample_rate: u32) -> Option<Self> {
+    /// `bpms` is the tempo from each beat on. A beat missing from `places_in_bar` counts on from
+    /// the first. `None` when there is no beat to go by.
+    pub fn new(times_ms: &[f64], bpms: &[f64], places_in_bar: &[u8], sample_rate: u32) -> Option<Self> {
         let per_ms = f64::from(sample_rate) / 1000.0;
         let times: Vec<f64> = times_ms.iter().map(|ms| ms * per_ms).collect();
         let sorted = times.windows(2).all(|w| w[1] >= w[0]);
@@ -36,7 +41,7 @@ impl Grid {
                 _ => half_second,
             })
             .collect();
-        Some(Self { times, steps })
+        Some(Self { times, steps, places_in_bar: places_in_bar.to_vec() })
     }
 
     fn last_at_or_before(&self, frame: f64) -> usize {
@@ -68,6 +73,14 @@ impl Grid {
         }
         let i = beat.floor() as usize;
         self.times[i] + (beat - i as f64) * (self.times[i + 1] - self.times[i])
+    }
+
+    /// Whether whole beat `beat` along the grid starts a bar. Past either end the bars carry on
+    /// from the edge beat.
+    pub fn is_downbeat(&self, beat: i64) -> bool {
+        let edge = beat.clamp(0, self.times.len() as i64 - 1);
+        let edge_place = self.places_in_bar.get(edge as usize).map_or(edge, |&place| i64::from(place) - 1);
+        (edge_place + beat - edge).rem_euclid(BEATS_PER_BAR) == 0
     }
 
     /// Beats per minute of the music at `frame`, at the file's own speed.
@@ -132,6 +145,10 @@ impl BeatSync {
         if let Some(slot) = self.grids.get_mut(deck) {
             *slot = grid;
         }
+    }
+
+    pub fn grid(&self, deck: DeckId) -> Option<&Grid> {
+        self.grids.get(deck)?.as_ref()
     }
 
     pub fn set_link(&mut self, link: Option<(DeckId, DeckId)>) {
@@ -274,7 +291,8 @@ mod tests {
     fn steady(bpm: f64, beats: usize, first_ms: f64) -> Grid {
         let step = 60_000.0 / bpm;
         let times: Vec<f64> = (0..beats).map(|i| first_ms + i as f64 * step).collect();
-        Grid::new(&times, &vec![bpm; beats], RATE).unwrap()
+        let places: Vec<u8> = (0..beats).map(|i| (i % 4 + 1) as u8).collect();
+        Grid::new(&times, &vec![bpm; beats], &places, RATE).unwrap()
     }
 
     #[test]
@@ -285,6 +303,14 @@ mod tests {
         }
         assert_eq!(grid.beat_at(4_800.0), 0.0, "the first beat is at 100 ms");
         assert_eq!(grid.beat_at(4_800.0 + 24_000.0), 1.0);
+    }
+
+    #[test]
+    fn downbeats_follow_the_bars_the_grid_states_and_carry_on_past_its_ends() {
+        let times = [0.0, 500.0, 1_000.0, 1_500.0, 2_000.0];
+        let grid = Grid::new(&times, &[120.0; 5], &[3, 4, 1, 2, 3], RATE).unwrap();
+        let downbeats: Vec<i64> = (-4..12).filter(|&beat| grid.is_downbeat(beat)).collect();
+        assert_eq!(downbeats, [-2, 2, 6, 10]);
     }
 
     #[test]

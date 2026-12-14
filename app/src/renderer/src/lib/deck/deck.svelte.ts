@@ -98,12 +98,16 @@ export class Deck {
     window.audio.send({ op: 'sync', link: decks })
   }
 
+  static setMetronome(deck: Deck | null): void {
+    window.audio.send({ op: 'metronome', deck: deck?.index ?? null })
+  }
+
   align(): void {
     this.sendIfReady({ op: 'align', deck: this.index })
   }
 
-  setBeatgrid(timesMs: number[], bpms: number[]): void {
-    this.send({ op: 'beatgrid', deck: this.index, timesMs, bpms })
+  setBeatgrid(timesMs: number[], bpms: number[], placesInBar: number[]): void {
+    this.send({ op: 'beatgrid', deck: this.index, timesMs, bpms, placesInBar })
   }
 
   setGain(linearGain: number): void {

@@ -36,5 +36,7 @@ export interface ModeDefinition {
   decks: readonly string[]
   /** Shows the info panel beside the library. Without it the title bar's toggle is hidden too. */
   inspector: boolean
+  /** Has a deck the metronome clicks along with. Without it the title bar's toggle is hidden. */
+  metronome: boolean
   component: Component<ModeProps>
 }

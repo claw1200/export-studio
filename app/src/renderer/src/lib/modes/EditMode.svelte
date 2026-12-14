@@ -7,11 +7,18 @@
 
   let { players, actions, inspectorOpen }: ModeProps = $props()
 
-  const { library } = getApp()
+  const { library, decks, keybinds } = getApp()
+  const metronome = decks.metronome
   const player = $derived(players[0])
   let previewTimer: ReturnType<typeof setTimeout> | undefined
 
   $effect(() => () => clearTimeout(previewTimer))
+  $effect(() => player.shareBeatgrid())
+  $effect(() => {
+    metronome.clickAlongWith(player.deck)
+    return () => metronome.stop()
+  })
+  $effect(() => keybinds.register({ 'edit.metronome': () => metronome.toggle() }))
 
   function preview(track: Track): void {
     if (player.playing || library.doubleClickToLoad) return

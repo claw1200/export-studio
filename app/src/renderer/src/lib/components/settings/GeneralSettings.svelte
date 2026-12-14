@@ -3,6 +3,12 @@
   import { api } from '$lib/api'
   import { DEFAULT_BACKUP_SETTINGS } from '$lib/backups.svelte'
   import { getApp } from '$lib/context'
+  import {
+    DEFAULT_METRONOME,
+    METRONOME_LEVEL,
+    METRONOME_SOUND,
+    METRONOME_SOUND_LABELS
+  } from '$lib/deck/metronome.svelte'
   import { DEFAULT_NORMALISATION, NORMALISATION, type Normalisation } from '$lib/deck/output.svelte'
   import {
     CUE_PLACEMENT,
@@ -17,11 +23,13 @@
   import { DEFAULT_LIBRARY_PREFS, DOUBLE_CLICK_TO_LOAD } from '$lib/library.svelte'
   import { resetSettings } from '$lib/settings'
   import ConfirmDialog from '../ConfirmDialog.svelte'
+  import { METRONOME_SOUNDS, type MetronomeSound } from '../../../../../shared/engine'
   import type { Choice } from './choice'
   import OutputDeviceSetting from './OutputDeviceSetting.svelte'
   import { allOf, setting } from './resettable'
   import SettingChoice from './SettingChoice.svelte'
   import SettingsGroup from './SettingsGroup.svelte'
+  import SettingSlider from './SettingSlider.svelte'
   import SettingsPage from './SettingsPage.svelte'
   import SettingText from './SettingText.svelte'
   import SettingToggle from './SettingToggle.svelte'
@@ -31,6 +39,7 @@
   const { library, decks, keybinds, backups } = getApp()
   const prefs = decks.prefs
   const output = decks.output
+  const metronome = decks.metronome
 
   const PLACEMENTS: Choice<CuePlacement>[] = [
     { id: 'playhead', label: 'Playhead' },
@@ -46,6 +55,10 @@
     { id: '-3', label: '−3 dB' },
     { id: '-6', label: '−6 dB' }
   ]
+  const METRONOME_SOUND_CHOICES: Choice<MetronomeSound>[] = METRONOME_SOUNDS.map((id) => ({
+    id,
+    label: METRONOME_SOUND_LABELS[id]
+  }))
 
   const defaults = allOf(
     setting(
@@ -77,6 +90,16 @@
       () => output.normalisation,
       DEFAULT_NORMALISATION,
       (n) => output.setNormalisation(n)
+    ),
+    setting(
+      () => metronome.sound,
+      DEFAULT_METRONOME.sound,
+      (sound) => metronome.setSound(sound)
+    ),
+    setting(
+      () => metronome.linearGain,
+      DEFAULT_METRONOME.linearGain,
+      (gain) => metronome.setLinearGain(gain)
     )
   )
 
@@ -132,6 +155,23 @@
       options={NORMALISATION_CHOICES}
       current={output.normalisation}
       onpick={(n) => output.setNormalisation(n)}
+    />
+    <SettingChoice
+      label={METRONOME_SOUND.label}
+      description={METRONOME_SOUND.description}
+      options={METRONOME_SOUND_CHOICES}
+      current={metronome.sound}
+      onpick={(sound) => metronome.setSound(sound)}
+    />
+    <SettingSlider
+      label={METRONOME_LEVEL.label}
+      description={METRONOME_LEVEL.description}
+      min={0}
+      max={1}
+      step={0.01}
+      value={metronome.linearGain}
+      valueText="{Math.round(metronome.linearGain * 100)}%"
+      onchange={(gain) => metronome.setLinearGain(gain)}
     />
   </div>
 

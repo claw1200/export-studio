@@ -1,4 +1,4 @@
-import type { BandGains, OutputDevice } from '../shared/engine'
+import type { BandGains, MetronomeSound, OutputDevice } from '../shared/engine'
 
 /** Commands the renderer sends to the deck engine. Times are fractional milliseconds. */
 export type DeckCommand =
@@ -41,8 +41,13 @@ export type DeckCommand =
   | { op: 'deckEq'; deck: number; bands: BandGains | null }
   /** Start several decks in the same instant, so the gap between their playheads holds. */
   | { op: 'playTogether'; decks: number[] }
-  /** The deck's beats in ms into the file, each with the tempo from it on. Empty clears it. */
-  | { op: 'beatgrid'; deck: number; timesMs: number[]; bpms: number[] }
+  /** The deck's beats in ms into the file, each with the tempo from it on and its place in the bar from 1. Empty clears it. */
+  | { op: 'beatgrid'; deck: number; timesMs: number[]; bpms: number[]; placesInBar: number[] }
+  /** Click on the deck's beats as it plays them; null stops. */
+  | { op: 'metronome'; deck: number | null }
+  | { op: 'metronomeSound'; sound: MetronomeSound }
+  /** Linear, 0 to 1, under the master. */
+  | { op: 'metronomeLevel'; gain: number }
   /** `follower` keeps `master`'s tempo and starts on its beat; null turns sync off. */
   | { op: 'sync'; link: { master: number; follower: number } | null }
 
