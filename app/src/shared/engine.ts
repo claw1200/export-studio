@@ -30,5 +30,5 @@ export const MAX_TEMPO = 2
 export const MAX_KEY_SHIFT = 12
 
 /** Each is a folder of `resources/metronome` holding `downbeat.wav` and `beat.wav`. */
-export const METRONOME_SOUNDS = ['click', 'woodblock', 'beep'] as const
+export const METRONOME_SOUNDS = ['tick', 'beep', 'pulse', 'hi-hat', 'cowbell'] as const
 export type MetronomeSound = (typeof METRONOME_SOUNDS)[number]

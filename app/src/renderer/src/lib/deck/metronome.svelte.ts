@@ -6,9 +6,11 @@ import { Deck } from './deck.svelte'
 import { stateFlag, storeStateFlag } from './stored'
 
 const METRONOME_SOUND_LABELS: Record<MetronomeSound, string> = {
-  click: 'Click',
-  woodblock: 'Woodblock',
-  beep: 'Beep'
+  tick: 'Tick',
+  beep: 'Beep',
+  pulse: 'Pulse',
+  'hi-hat': 'Hi-hat',
+  cowbell: 'Cowbell'
 }
 
 export const METRONOME_SOUND_CHOICES: Choice<MetronomeSound>[] = METRONOME_SOUNDS.map((id) => ({
@@ -16,7 +18,7 @@ export const METRONOME_SOUND_CHOICES: Choice<MetronomeSound>[] = METRONOME_SOUND
   label: METRONOME_SOUND_LABELS[id]
 }))
 
-export const DEFAULT_METRONOME = { sound: 'click' as MetronomeSound, linearGain: 0.7 }
+export const DEFAULT_METRONOME = { sound: 'tick' as MetronomeSound, linearGain: 0.7 }
 
 export const METRONOME_SOUND = defineSetting<MetronomeSound>('metronome.sound', {
   tab: 'audio',
