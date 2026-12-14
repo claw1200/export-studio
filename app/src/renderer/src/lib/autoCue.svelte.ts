@@ -1,5 +1,6 @@
 import type { AutoCueFinished, AutoCueProgress, AutoCueRequest, CueSort } from '../../../preload/autoCue'
 import { isOwnCue } from '../../../shared/cues'
+import { ANALYSIS_CONCURRENCY } from './analysis.svelte'
 import { api } from './api'
 import type { Library } from './library.svelte'
 import { ipcErrorMessage } from './ipcError'
@@ -56,7 +57,7 @@ export class AutoCue {
     if (!this.library.writable) return this.library.notify('Unlock editing to auto cue tracks')
     if (!paletteIds.length) return this.library.notify('Add tracks you have cued to the cue palette first')
     if (this.running) return this.library.notify('Auto cue is already running')
-    const request = { trackIds, paletteIds, sort }
+    const request = { trackIds, paletteIds, sort, concurrency: ANALYSIS_CONCURRENCY.value }
     try {
       const ownCued = (await api.trackCues(trackIds)).filter(({ cues }) =>
         cues.some((cue) => cue.kind === sort && isOwnCue(cue))

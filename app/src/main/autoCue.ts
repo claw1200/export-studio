@@ -4,8 +4,7 @@ import { isOwnCue } from '../shared/cues'
 import { nativeBuild, type NativeCuedTrack, type NativeGrid, type NativeModule } from './audio/native'
 import { CueStyleCache } from './cueStyleCache'
 import type { Library } from './library'
-
-const CONCURRENCY = 3
+import { clampConcurrency } from '../shared/analysis'
 
 interface DetailCue {
   kind: 'hot' | 'memory'
@@ -77,7 +76,7 @@ export class AutoCue {
     return style
   }
 
-  private async run({ trackIds, paletteIds, sort }: AutoCueRequest): Promise<void> {
+  private async run({ trackIds, paletteIds, sort, concurrency }: AutoCueRequest): Promise<void> {
     if (this.progress) throw new Error('Auto cue is already running')
     this.progress = { learning: true, total: trackIds.length, done: 0, failed: 0 }
     this.broadcast()
@@ -93,7 +92,7 @@ export class AutoCue {
     this.progress = { ...this.progress, learning: false }
     this.queue = [...trackIds]
     this.broadcast()
-    await Promise.all(Array.from({ length: CONCURRENCY }, () => this.work(style, sort)))
+    await Promise.all(Array.from({ length: clampConcurrency(concurrency) }, () => this.work(style, sort)))
     this.progress = null
   }
 

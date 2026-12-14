@@ -117,8 +117,8 @@ export const DETECT_PHRASES = analysisSetting('phrases', {
   parse: flag
 })
 export const ANALYSIS_CONCURRENCY = analysisSetting('concurrency', {
-  label: 'Tracks analysed at once',
-  description: 'More is faster but leaves less for playback.',
+  label: 'Tracks processed at once',
+  description: 'For analysis and auto cue. More is faster but leaves less for playback.',
   parse: wholeNumberIn(1, MAX_ANALYSIS_CONCURRENCY)
 })
 

@@ -117,7 +117,7 @@
     />
   </SettingsGroup>
 
-  <SettingsGroup title="Speed">
+  <SettingsGroup title="Performance">
     <SettingChoice
       label={ANALYSIS_CONCURRENCY.label}
       description={ANALYSIS_CONCURRENCY.description}
