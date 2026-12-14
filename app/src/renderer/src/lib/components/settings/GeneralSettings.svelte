@@ -4,13 +4,6 @@
   import { DEFAULT_BACKUP_SETTINGS } from '$lib/backups.svelte'
   import { getApp } from '$lib/context'
   import {
-    DEFAULT_METRONOME,
-    METRONOME_LEVEL,
-    METRONOME_SOUND,
-    METRONOME_SOUND_CHOICES
-  } from '$lib/deck/metronome.svelte'
-  import { DEFAULT_NORMALISATION, NORMALISATION, type Normalisation } from '$lib/deck/output.svelte'
-  import {
     CUE_PLACEMENT,
     DEFAULT_DECK_PREFS,
     LOAD_AT_FIRST_CUE,
@@ -21,17 +14,14 @@
     type CuePlacement,
     type TempoReadout
   } from '$lib/deck/prefs.svelte'
-  import { formatLevel } from '$lib/format'
   import { layerModifierName } from '$lib/keymap'
   import { DEFAULT_LIBRARY_PREFS, DOUBLE_CLICK_TO_LOAD } from '$lib/library.svelte'
   import { resetSettings } from '$lib/settings'
   import ConfirmDialog from '../ConfirmDialog.svelte'
   import type { Choice } from './choice'
-  import OutputDeviceSetting from './OutputDeviceSetting.svelte'
   import { allOf, setting } from './resettable'
   import SettingChoice from './SettingChoice.svelte'
   import SettingsGroup from './SettingsGroup.svelte'
-  import SettingSlider from './SettingSlider.svelte'
   import SettingsPage from './SettingsPage.svelte'
   import SettingText from './SettingText.svelte'
   import SettingToggle from './SettingToggle.svelte'
@@ -40,8 +30,6 @@
 
   const { library, decks, keybinds, backups } = getApp()
   const prefs = decks.prefs
-  const output = decks.output
-  const metronome = decks.metronome
 
   const PLACEMENTS: Choice<CuePlacement>[] = [
     { id: 'playhead', label: 'Playhead' },
@@ -50,12 +38,6 @@
   const TEMPO_READOUTS: Choice<TempoReadout>[] = [
     { id: 'absolute', label: 'Value' },
     { id: 'relative', label: 'Change' }
-  ]
-  const NORMALISATION_CHOICES: Choice<Normalisation>[] = [
-    { id: 'off', label: 'Off' },
-    { id: '0', label: '0 dB' },
-    { id: '-3', label: '−3 dB' },
-    { id: '-6', label: '−6 dB' }
   ]
 
   const defaults = allOf(
@@ -88,21 +70,6 @@
       () => prefs.tempoReadout,
       DEFAULT_DECK_PREFS.tempoReadout,
       (r) => prefs.setTempoReadout(r)
-    ),
-    setting(
-      () => output.normalisation,
-      DEFAULT_NORMALISATION,
-      (n) => output.setNormalisation(n)
-    ),
-    setting(
-      () => metronome.sound,
-      DEFAULT_METRONOME.sound,
-      (sound) => metronome.setSound(sound)
-    ),
-    setting(
-      () => metronome.linearGain,
-      DEFAULT_METRONOME.linearGain,
-      (gain) => metronome.setLinearGain(gain)
     )
   )
 
@@ -157,31 +124,6 @@
       options={TEMPO_READOUTS}
       current={prefs.tempoReadout}
       onpick={(r) => prefs.setTempoReadout(r)}
-    />
-    <OutputDeviceSetting />
-    <SettingChoice
-      label={NORMALISATION.label}
-      description={NORMALISATION.description}
-      options={NORMALISATION_CHOICES}
-      current={output.normalisation}
-      onpick={(n) => output.setNormalisation(n)}
-    />
-    <SettingChoice
-      label={METRONOME_SOUND.label}
-      description={METRONOME_SOUND.description}
-      options={METRONOME_SOUND_CHOICES}
-      current={metronome.sound}
-      onpick={(sound) => metronome.setSound(sound)}
-    />
-    <SettingSlider
-      label={METRONOME_LEVEL.label}
-      description={METRONOME_LEVEL.description}
-      min={0}
-      max={1}
-      step={0.01}
-      value={metronome.linearGain}
-      valueText={formatLevel(metronome.linearGain)}
-      onchange={(gain) => metronome.setLinearGain(gain)}
     />
   </div>
 
