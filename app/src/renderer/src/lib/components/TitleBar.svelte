@@ -26,7 +26,7 @@
   import HeaderToggle from './HeaderToggle.svelte'
   import QuickSetting from './QuickSetting.svelte'
   import RangeSlider from './RangeSlider.svelte'
-  import ChoiceMenu from './settings/ChoiceMenu.svelte'
+  import ChoicePicker from './settings/ChoicePicker.svelte'
   import SettingsDialog from './settings/SettingsDialog.svelte'
   import type { SettingsSection } from './settings/sections'
 
@@ -132,7 +132,7 @@
 
 {#snippet metronomeSettings()}
   <QuickSetting label="Sound">
-    <ChoiceMenu
+    <ChoicePicker
       label={METRONOME_SOUND.label}
       options={METRONOME_SOUND_CHOICES}
       current={metronome.sound}
