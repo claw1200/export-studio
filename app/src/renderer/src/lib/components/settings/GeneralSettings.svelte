@@ -28,6 +28,7 @@
   import OutputDeviceSetting from './OutputDeviceSetting.svelte'
   import { allOf, setting } from './resettable'
   import SettingChoice from './SettingChoice.svelte'
+  import SettingMenu from './SettingMenu.svelte'
   import SettingsGroup from './SettingsGroup.svelte'
   import SettingSlider from './SettingSlider.svelte'
   import SettingsPage from './SettingsPage.svelte'
@@ -152,7 +153,7 @@
       current={output.normalisation}
       onpick={(n) => output.setNormalisation(n)}
     />
-    <SettingChoice
+    <SettingMenu
       label={METRONOME_SOUND.label}
       description={METRONOME_SOUND.description}
       options={METRONOME_SOUND_CHOICES}
