@@ -156,9 +156,11 @@ export interface NativeLibrary {
   dailyBackup(): Promise<unknown>
   trackUpdate(ids: string[], fields: string, writeTags?: boolean): Promise<unknown>
   trackUpdateFromFiles(ids: string[], artistSeparator: string): Promise<unknown>
+  trackWriteToFiles(ids: string[]): Promise<unknown>
   trackImport(paths: string[], playlistId: string | null, artwork: boolean, artistSeparator: string): Promise<unknown>
   setWritable(on: boolean): Promise<unknown>
   trackPreviews(ids: string[]): Promise<unknown>
+  fileMetadata(path: string, artistSeparator: string): Promise<unknown>
   filesRead(paths: string[], artistSeparator: string): Promise<unknown>
   beatgridSet(id: string, body: string): Promise<unknown>
   trackConvert(ids: string[], preset: string, mode: string): Promise<unknown>

@@ -131,3 +131,19 @@ fn itunes_data_is_not_read_as_the_comment() {
     std::fs::write(&path, wav_with_id3v24(&[hidden, written])).unwrap();
     assert_eq!(read(&path).unwrap().fields.comment, "Peak time");
 }
+
+#[test]
+fn a_file_that_already_says_the_same_is_not_rewritten() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.flac");
+    std::fs::write(&path, flac()).unwrap();
+    let edit = Edit { title: Some("T".into()), artist: Some("A; B".into()), year: Some(2024), ..Edit::default() };
+    write(&path, &edit).unwrap();
+    let mut permissions = std::fs::metadata(&path).unwrap().permissions();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&path, permissions).unwrap();
+
+    write(&path, &edit).unwrap();
+    write(&path, &Edit { artist: Some("A B".into()), ..Edit::default() }).unwrap();
+    assert!(write(&path, &Edit { title: Some("Other".into()), ..Edit::default() }).is_err());
+}

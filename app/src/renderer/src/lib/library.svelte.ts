@@ -33,7 +33,7 @@ import type {
   AudioProbe,
   Track,
   TrackEdit,
-  TrackTagUpdate,
+  TrackFileSync,
   TrackViewFilters,
   TreeItem,
   PlaylistPolicy,
@@ -63,7 +63,7 @@ export type BrowserTrackStyle = 'standard' | 'alternative'
 
 export const DEFAULT_LIBRARY_PREFS = {
   writeFileTags: false,
-  artistSeparator: 'space' as ArtistSeparator,
+  artistSeparator: 'semicolon' as ArtistSeparator,
   importArtwork: true,
   hideStreaming: true,
   hidePresetTracks: true,
@@ -720,7 +720,7 @@ export class Library {
     if (src.type === 'playlist' && !playlists.some((p) => p.id === src.id)) void this.setSource({ type: 'collection' })
   }
 
-  async updateTracks(ids: string[], fields: TrackEdit): Promise<boolean> {
+  async updateTracks(ids: string[], fields: TrackEdit, writeTags = this.writeFileTags): Promise<boolean> {
     if (!ids.length || !Object.keys(fields).length) return true
     if (ids.some(isLooseFile)) {
       this.notify('Import a file before editing it')
@@ -730,7 +730,7 @@ export class Library {
       this.notify('Device tracks follow the playlist synced to that volume')
       return false
     }
-    const result = await this.edit(() => api.updateTracks(ids, fields, this.writeFileTags))
+    const result = await this.edit(() => api.updateTracks(ids, fields, writeTags))
     if (!result) return false
     this.applyTracks(result.tracks)
     const failed = result.tagErrors
@@ -749,7 +749,19 @@ export class Library {
     this.notify(this.tagUpdateSummary(result), result.failed.length ? 'warning' : 'info')
   }
 
-  private tagUpdateSummary({ tracks, failed }: TrackTagUpdate): string {
+  /** Resolves to what went wrong, or null. */
+  async writeToFiles(tracks: Track[]): Promise<string | null> {
+    const result = await this.edit(() => api.writeToFiles(tracks.map((track) => track.id)))
+    if (!result) return this.editError
+    this.applyTracks(result.tracks)
+    return result.failed.length ? this.failureSummary(result.failed, 'written') : null
+  }
+
+  fileMetadata(track: Track): Promise<TrackEdit> {
+    return api.fileMetadata(track.path, this.artistSeparator)
+  }
+
+  private tagUpdateSummary({ tracks, failed }: TrackFileSync): string {
     const parts: string[] = []
     if (tracks.length) parts.push(`Updated ${tracks.length === 1 ? 'one track' : `${tracks.length} tracks`}.`)
     else if (!failed.length) parts.push('Already up to date.')

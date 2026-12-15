@@ -71,8 +71,8 @@ export interface FileFailure {
   error: string
 }
 
-export interface TrackTagUpdate {
-  /** Only the tracks whose fields changed. */
+export interface TrackFileSync {
+  /** Only the tracks whose rows changed. */
   tracks: Track[]
   failed: FileFailure[]
 }

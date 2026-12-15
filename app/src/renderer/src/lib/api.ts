@@ -19,7 +19,7 @@ import type {
   TrackDetail,
   TrackPreview,
   TrackEdit,
-  TrackTagUpdate,
+  TrackFileSync,
   TrackUpdate,
   DeviceLibraryView,
   TreeItem,
@@ -71,7 +71,10 @@ export const api = {
   inspectTracks: (tracks: { id: string; size?: number; mtime?: string | null }[]) =>
     call<TrackInspection[]>('track.inspect', { tracks }),
   updateFromFiles: (ids: string[], artistSeparator: ArtistSeparator) =>
-    call<TrackTagUpdate>('track.updateFromFiles', { ids, artistSeparator }),
+    call<TrackFileSync>('track.updateFromFiles', { ids, artistSeparator }),
+  writeToFiles: (ids: string[]) => call<TrackFileSync>('track.writeToFiles', { ids }),
+  fileMetadata: (path: string, artistSeparator: ArtistSeparator) =>
+    call<TrackEdit>('files.metadata', { path, artistSeparator }),
   importTracks: (paths: string[], playlistId: string | null, artwork: boolean, artistSeparator: ArtistSeparator) =>
     call<ImportResult>('track.import', { paths, playlistId, artwork, artistSeparator }),
   removeFromCollection: (ids: string[]) => call<RemoveResult>('track.removeFromCollection', { ids }),

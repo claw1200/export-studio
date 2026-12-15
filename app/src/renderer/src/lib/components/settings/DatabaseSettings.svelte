@@ -20,8 +20,8 @@
 
   const KEEP: Choice[] = KEEP_CHOICES.map((n) => ({ id: String(n), label: String(n) }))
   const ARTIST_SEPARATORS: Choice<ArtistSeparator>[] = [
-    { id: 'space', label: 'Space' },
-    { id: 'semicolon', label: 'Semicolon' }
+    { id: 'semicolon', label: 'Semicolon' },
+    { id: 'space', label: 'Space' }
   ]
   const INTERVAL: Choice[] = INTERVAL_CHOICES.map((c) => ({ id: String(c.hours), label: c.label }))
 

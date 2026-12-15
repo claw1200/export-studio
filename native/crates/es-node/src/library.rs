@@ -2,7 +2,7 @@
 //! database for one transaction and then refresh the snapshot. Each call runs on a worker thread
 //! and resolves to JSON text in the shapes the interface already consumes.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -191,6 +191,7 @@ enum Op {
     TrackFindMissing(Vec<String>, String),
     TrackInspect(String),
     FilesRead(Vec<String>, ArtistSeparator),
+    FileMetadata(String, ArtistSeparator),
     BeatgridSet(String, String),
     Convert { ids: Vec<String>, preset: String, mode: String },
     ApplyAnalysis(String, String),
@@ -204,6 +205,7 @@ enum Op {
     CueSetColor(String, String, Option<i64>),
     TrackUpdate(Vec<String>, String, bool),
     TrackUpdateFromFiles(Vec<String>, ArtistSeparator),
+    TrackWriteToFiles(Vec<String>),
     TrackImport { paths: Vec<String>, playlist: Option<String>, artwork: bool, separator: ArtistSeparator },
     BackupList,
     BackupCreate,
@@ -329,6 +331,9 @@ impl Run {
         if let Op::FilesRead(paths, separator) = &self.op {
             return json_of(&es_engine::browse::file_rows(paths, *separator));
         }
+        if let Op::FileMetadata(path, separator) = &self.op {
+            return es_engine::browse::file_metadata(Path::new(path), *separator).map_err(failure);
+        }
         if let Op::Usb(op) = &self.op {
             return crate::usb::perform(&self.core, service, op);
         }
@@ -422,6 +427,7 @@ impl Run {
             Op::TrackUpdateFromFiles(ids, separator) => {
                 return json_of(&service.track_update_from_files(ids, *separator).map_err(failure)?);
             }
+            Op::TrackWriteToFiles(ids) => return json_of(&service.track_write_to_files(ids).map_err(failure)?),
             Op::TrackImport { paths, playlist, artwork, separator } => {
                 return json_of(&service.track_import(paths, playlist.clone(), *artwork, *separator).map_err(failure)?);
             }
@@ -774,6 +780,16 @@ impl RekordboxLibrary {
     #[napi(ts_return_type = "Promise<unknown>")]
     pub fn track_update_from_files(&self, ids: Vec<String>, artist_separator: String) -> napi::Result<AsyncTask<Run>> {
         Ok(self.run(Op::TrackUpdateFromFiles(ids, separator_named(&artist_separator)?)))
+    }
+
+    #[napi(ts_return_type = "Promise<unknown>")]
+    pub fn track_write_to_files(&self, ids: Vec<String>) -> AsyncTask<Run> {
+        self.run(Op::TrackWriteToFiles(ids))
+    }
+
+    #[napi(ts_return_type = "Promise<unknown>")]
+    pub fn file_metadata(&self, path: String, artist_separator: String) -> napi::Result<AsyncTask<Run>> {
+        Ok(self.run(Op::FileMetadata(path, separator_named(&artist_separator)?)))
     }
 
     /// Where backup progress and library events go: `(event, json)`.

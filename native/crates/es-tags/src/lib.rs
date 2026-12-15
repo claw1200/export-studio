@@ -27,8 +27,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ArtistSeparator {
     /// What rekordbox's own import does.
-    #[default]
     Space,
+    #[default]
     Semicolon,
 }
 
@@ -184,6 +184,22 @@ fn flac_bitrate(path: &Path, duration_secs: f64) -> Option<i64> {
     Some((audio as f64 * 8.0 / duration_secs / 1000.0).round_ties_even() as i64)
 }
 
+fn fields_of(tag: &Tag) -> Fields {
+    Fields {
+        title: text(tag, &ItemKey::TrackTitle),
+        artists: texts(tag, &ItemKey::TrackArtist),
+        album: text(tag, &ItemKey::AlbumTitle),
+        genre: text(tag, &ItemKey::Genre),
+        label: text(tag, &ItemKey::Label),
+        remixer: text(tag, &ItemKey::Remixer),
+        original_artist: original_artist(tag),
+        composer: text(tag, &ItemKey::Composer),
+        comment: comment(tag),
+        year: year(tag),
+        track_no: tag.track().unwrap_or(0),
+    }
+}
+
 /// Fields to write into a file's own tags. `None` leaves a field alone; empty text or 0 removes it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Edit {
@@ -198,6 +214,29 @@ pub struct Edit {
     pub comment: Option<String>,
     pub year: Option<u32>,
     pub track_no: Option<u32>,
+}
+
+impl Edit {
+    /// Drops what the file already says, so values rekordbox can't hold, such as more composers, are not lost.
+    fn changes_to(&self, current: &Fields) -> Self {
+        let changed = |new: &Option<String>, current: &str| new.clone().filter(|text| text.trim() != current);
+        let same_artists = |text: &String| {
+            [ArtistSeparator::Space, ArtistSeparator::Semicolon].iter().any(|s| current.artist(*s) == text.trim())
+        };
+        Self {
+            title: changed(&self.title, &current.title),
+            artist: self.artist.clone().filter(|text| !same_artists(text)),
+            album: changed(&self.album, &current.album),
+            genre: changed(&self.genre, &current.genre),
+            label: changed(&self.label, &current.label),
+            remixer: changed(&self.remixer, &current.remixer),
+            original_artist: changed(&self.original_artist, &current.original_artist),
+            composer: changed(&self.composer, &current.composer),
+            comment: changed(&self.comment, &current.comment),
+            year: self.year.filter(|year| *year != current.year),
+            track_no: self.track_no.filter(|number| *number != current.track_no),
+        }
+    }
 }
 
 /// Name rekordbox and other tools use for a field the format has no standard place for.
@@ -226,7 +265,7 @@ fn set_vorbis_artists(tag: &mut Tag, artists: &str) {
 }
 
 /// Write the given fields into the audio file's own tags: ID3v2.3 for MP3, WAV and AIFF, Vorbis comments for
-/// FLAC and iTunes atoms for M4A.
+/// FLAC and iTunes atoms for M4A. A file that already says the same is not rewritten.
 pub fn write(path: &Path, edit: &Edit) -> Result<()> {
     use lofty::config::WriteOptions;
     if !path.is_file() {
@@ -244,6 +283,10 @@ pub fn write(path: &Path, edit: &Edit) -> Result<()> {
         file.insert_tag(Tag::new(kind));
     }
     let tag = file.tag_mut(kind).ok_or_else(|| Error::Unsupported("tags".into()))?;
+    let edit = edit.changes_to(&fields_of(tag));
+    if edit == Edit::default() {
+        return Ok(());
+    }
     let vorbis = kind == TagType::VorbisComments;
     let mp4 = kind == TagType::Mp4Ilst;
     let freeform = |name: &str| format!("----:com.apple.iTunes:{name}");
@@ -344,19 +387,7 @@ pub fn read(path: &Path) -> Result<Info> {
         }
     }
     if let Some(tag) = pick(&file) {
-        info.fields = Fields {
-            title: text(tag, &ItemKey::TrackTitle),
-            artists: texts(tag, &ItemKey::TrackArtist),
-            album: text(tag, &ItemKey::AlbumTitle),
-            genre: text(tag, &ItemKey::Genre),
-            label: text(tag, &ItemKey::Label),
-            remixer: text(tag, &ItemKey::Remixer),
-            original_artist: original_artist(tag),
-            composer: text(tag, &ItemKey::Composer),
-            comment: comment(tag),
-            year: year(tag),
-            track_no: tag.track().unwrap_or(0),
-        };
+        info.fields = fields_of(tag);
         let pictures: Vec<_> = tag.pictures().iter().filter(|p| !p.data().is_empty()).collect();
         info.artwork = pictures
             .iter()

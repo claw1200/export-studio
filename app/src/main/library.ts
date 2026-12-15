@@ -32,6 +32,7 @@ const READS: CommandHandlers = {
   },
   'track.cues': (lib, p) => lib.trackCues(list(p?.ids)),
   'track.previews': (lib, p) => lib.trackPreviews(list(p?.ids)),
+  'files.metadata': (lib, p) => lib.fileMetadata(text(p?.path), text(p?.artistSeparator)),
   'files.read': (lib, p) => lib.filesRead(list(p?.paths), text(p?.artistSeparator)),
   'track.findMissing': (lib, p) => lib.trackFindMissing(list(p?.ids), text(p?.directory)),
   'track.inspect': (lib, p) => lib.trackInspect(JSON.stringify(p?.tracks ?? [])),
@@ -68,6 +69,7 @@ const WRITES: CommandHandlers = {
   'track.removeFromCollection': (lib, p) => lib.removeTracks(list(p?.ids)),
   'track.update': (lib, p) => lib.trackUpdate(list(p?.ids), JSON.stringify(p?.fields ?? {}), Boolean(p?.writeTags)),
   'track.updateFromFiles': (lib, p) => lib.trackUpdateFromFiles(list(p?.ids), text(p?.artistSeparator)),
+  'track.writeToFiles': (lib, p) => lib.trackWriteToFiles(list(p?.ids)),
   'track.import': (lib, p) =>
     lib.trackImport(
       list(p?.paths),

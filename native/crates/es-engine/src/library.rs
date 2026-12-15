@@ -157,8 +157,8 @@ pub struct TrackUpdateResult {
 }
 
 #[derive(Debug, Serialize)]
-pub struct TrackTagUpdateResult {
-    /// Only the tracks whose fields changed.
+pub struct TrackFileSync {
+    /// Only the tracks whose rows changed.
     pub tracks: Vec<es_index::TrackRow>,
     pub failed: Vec<TrackImportFailure>,
 }
@@ -232,6 +232,25 @@ fn tag_edit(change: &TrackEdit) -> es_tags::Edit {
         comment: change.comment.clone(),
         year: change.year.map(|year| u32::try_from(year).unwrap_or(0)),
         track_no: change.track_no.map(|number| u32::try_from(number).unwrap_or(0)),
+    }
+}
+
+/// Only the fields the track has a value for.
+fn tags_of(track: &es_index::TrackRow) -> es_tags::Edit {
+    let text = |value: &String| (!value.is_empty()).then(|| value.clone());
+    let number = |value: i64| u32::try_from(value).ok().filter(|number| *number > 0);
+    es_tags::Edit {
+        title: text(&track.title),
+        artist: text(&track.artist),
+        album: text(&track.album),
+        genre: text(&track.genre),
+        label: text(&track.label),
+        remixer: text(&track.remixer),
+        original_artist: text(&track.original_artist),
+        composer: text(&track.composer),
+        comment: text(&track.comment),
+        year: number(track.year),
+        track_no: number(track.track_no),
     }
 }
 
@@ -570,42 +589,53 @@ impl LibraryService {
         }
 
         let mut tag_errors = Vec::new();
-        if write_tags && !unique.is_empty() {
+        if write_tags {
+            let rows = self.tracks_by_id(&unique)?;
             let file_edit = tag_edit(change);
-            if file_edit != es_tags::Edit::default() {
-                let mut sizes = Vec::new();
-                for id in &unique {
-                    let Some(files) = self
-                        .session
-                        .as_ref()
-                        .ok_or_else(|| crate::Error::Other("Library not open".into()))?
-                        .database()
-                        .track_files(id)?
-                    else {
-                        continue;
-                    };
-                    let path = Path::new(&files.folder_path);
-                    match es_tags::write(path, &file_edit) {
-                        Ok(()) => {
-                            if let Ok(metadata) = path.metadata() {
-                                sizes.push((id.clone(), i64::try_from(metadata.len()).unwrap_or(0)));
-                            }
-                        }
-                        Err(error) => {
-                            let name = path
-                                .file_name()
-                                .map_or_else(|| files.folder_path.clone(), |name| name.to_string_lossy().into_owned());
-                            tag_errors.push(format!("{name}: {error}"));
-                        }
-                    }
-                }
-                if !sizes.is_empty() {
-                    self.edit(|tx| sizes.iter().try_for_each(|(id, size)| tx.set_file_size(id, *size)))?;
-                }
-            }
+            let failed = self.write_tags(&rows.iter().map(|row| (row, file_edit.clone())).collect::<Vec<_>>())?;
+            tag_errors.extend(failed.into_iter().map(|failure| {
+                let name = Path::new(&failure.path).file_name().map(|name| name.to_string_lossy().into_owned());
+                format!("{}: {}", name.unwrap_or(failure.path), failure.error)
+            }));
         }
 
         Ok(TrackUpdateResult { tracks: self.tracks_by_id(&unique)?, tag_errors })
+    }
+
+    fn write_tags(&mut self, edits: &[(&es_index::TrackRow, es_tags::Edit)]) -> Result<Vec<TrackImportFailure>> {
+        let mut sizes = Vec::new();
+        let mut failed = Vec::new();
+        for (track, edit) in edits.iter().filter(|(track, edit)| !track.streaming && edit != &es_tags::Edit::default())
+        {
+            let path = Path::new(&track.path);
+            match es_tags::write(path, edit) {
+                Ok(()) => {
+                    if let Ok(metadata) = path.metadata() {
+                        sizes.push((track.id.as_str(), i64::try_from(metadata.len()).unwrap_or(0)));
+                    }
+                }
+                Err(error) => failed.push(TrackImportFailure { path: track.path.clone(), error: error.to_string() }),
+            }
+        }
+        if !sizes.is_empty() {
+            self.edit(|tx| sizes.iter().try_for_each(|(id, size)| tx.set_file_size(id, *size)))?;
+        }
+        Ok(failed)
+    }
+
+    /// Write track fields into their audio files. A field the track leaves out stays as it is in the file.
+    pub fn track_write_to_files(&mut self, ids: &[String]) -> Result<TrackFileSync> {
+        self.session.as_ref().ok_or_else(|| crate::Error::Other("Library not open".into()))?.ensure_editable()?;
+        let rows = self.tracks_by_id(ids)?;
+        let failed = self.write_tags(&rows.iter().map(|row| (row, tags_of(row))).collect::<Vec<_>>())?;
+        self.changed_since(&rows, failed)
+    }
+
+    fn changed_since(&self, before: &[es_index::TrackRow], failed: Vec<TrackImportFailure>) -> Result<TrackFileSync> {
+        let ids: Vec<String> = before.iter().map(|row| row.id.clone()).collect();
+        let mut tracks = self.tracks_by_id(&ids)?;
+        tracks.retain(|track| !before.contains(track));
+        Ok(TrackFileSync { tracks, failed })
     }
 
     /// Replace track fields with the ones in their audio files. A field the file leaves out stays as it is.
@@ -613,7 +643,7 @@ impl LibraryService {
         &mut self,
         ids: &[String],
         separator: es_tags::ArtistSeparator,
-    ) -> Result<TrackTagUpdateResult> {
+    ) -> Result<TrackFileSync> {
         let before = self.tracks_by_id(ids)?;
         let mut edits = Vec::new();
         let mut failed = Vec::new();
@@ -624,9 +654,7 @@ impl LibraryService {
             }
         }
         self.edit(|tx| edits.iter().try_for_each(|(id, edit)| tx.update_tracks(std::slice::from_ref(id), edit)))?;
-        let mut tracks = self.tracks_by_id(ids)?;
-        tracks.retain(|track| !before.contains(track));
-        Ok(TrackTagUpdateResult { tracks, failed })
+        self.changed_since(&before, failed)
     }
 
     pub fn track_import(
@@ -1145,6 +1173,34 @@ mod tests {
         assert_eq!((track.rating, track.color), (4, 2));
         assert_eq!(updated.failed.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), [removed]);
         assert!(service.track_update_from_files(&ids, Semicolon).unwrap().tracks.is_empty());
+    }
+
+    #[test]
+    fn writing_to_files_keeps_what_rekordbox_cannot_hold() {
+        use es_tags::ArtistSeparator::Space;
+        let directory = tempfile::tempdir().unwrap();
+        let path = fixture::build(directory.path(), 1).unwrap();
+        let mut service = writable_fixture_service(directory.path(), &path);
+        let audio = directory.path().join("a.flac");
+        let tags = es_tags::Edit {
+            title: Some("Old".into()),
+            artist: Some("A; B".into()),
+            album: Some("Only in the file".into()),
+            ..es_tags::Edit::default()
+        };
+        let file = flac_with(&audio, &tags);
+        let ids = service.track_import(&[file], None, false, Space).unwrap().ids;
+        let edited = TrackEdit { title: Some("New".into()), album: Some(String::new()), ..TrackEdit::default() };
+        service.track_update(&ids, &edited, false).unwrap();
+
+        assert!(service.track_write_to_files(&ids).unwrap().failed.is_empty());
+
+        let fields = es_tags::read(&audio).unwrap().fields;
+        assert_eq!((fields.title.as_str(), fields.album.as_str()), ("New", "Only in the file"));
+        assert_eq!(fields.artists, ["A", "B"], "artists joined with a space must stay separate in the file");
+
+        std::fs::remove_file(&audio).unwrap();
+        assert_eq!(service.track_write_to_files(&ids).unwrap().failed.len(), 1);
     }
 
     #[test]

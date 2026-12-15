@@ -116,6 +116,7 @@ export interface EngineCommandParams {
   'track.cues': { ids: string[] }
   'media.resolve': { kind: string; id: string; size?: string }
   'track.previews': { ids: string[] }
+  'files.metadata': { path: string; artistSeparator: ArtistSeparator }
   'files.read': { paths: string[]; artistSeparator: ArtistSeparator }
   'track.findMissing': { ids: string[]; directory: string }
   'track.inspect': { tracks: { id: string; size?: number | string; mtime?: string | null }[] }
@@ -140,6 +141,7 @@ export interface EngineCommandParams {
   'track.removeFromCollection': { ids: string[] }
   'track.update': { ids: string[]; fields: TrackEditFields; writeTags?: boolean }
   'track.updateFromFiles': { ids: string[]; artistSeparator: ArtistSeparator }
+  'track.writeToFiles': { ids: string[] }
   'track.import': {
     paths: string[]
     playlistId?: string | null
