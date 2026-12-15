@@ -76,7 +76,7 @@
   let confirmingFactoryReset = $state(false)
 
   async function factoryReset(): Promise<void> {
-    // Straight to the engine: backups.setSettings can re-list every backup, which only slows the quit.
+    // The engine keeps its own copy, and the app quits before a changed setting would reach it.
     if (!backups.settingsAreDefault) await api.setBackupSettings(DEFAULT_BACKUP_SETTINGS).catch(() => {})
     resetSettings()
   }
