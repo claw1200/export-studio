@@ -10,7 +10,8 @@
     MAX_QUALITY,
     PLAYHEAD_PLACEMENT,
     THREE_BAND_SMOOTHING,
-    WAVEFORM_QUALITIES
+    WAVEFORM_QUALITIES,
+    type PlayheadPlacement
   } from '$lib/deck/display.svelte'
   import { ROLLING_WAVEFORM } from '$lib/experiments/rollingWaveform'
   import { PLAYERS } from '$lib/hardware/players'
@@ -25,7 +26,6 @@
   } from '$lib/library.svelte'
   import type { WaveformMode } from '$lib/waveform/data'
   import type { Choice } from './choice'
-  import { PLAYHEAD_PLACEMENTS } from './playheadPlaces'
   import { allOf, setting } from './resettable'
   import SettingChoice from './SettingChoice.svelte'
   import SettingMenu from './SettingMenu.svelte'
@@ -43,6 +43,10 @@
   const TRACK_STYLES: Choice<BrowserTrackStyle>[] = [
     { id: 'standard', label: 'Standard' },
     { id: 'alternative', label: 'Alternative' }
+  ]
+  const PLAYHEAD_PLACEMENTS: Choice<PlayheadPlacement>[] = [
+    { id: 'centre', label: 'Centre' },
+    { id: 'leftThird', label: 'Left third' }
   ]
 
   const defaults = allOf(

@@ -3,9 +3,10 @@ import { Listeners } from '../listeners'
 import { whenSettingChanges } from '../settingChanges.svelte'
 import { defineSetting, flag, getState, numberIn, oneOf, type Setting, setState, wholeNumberIn } from '../settings'
 import type { Waveform, WaveformMode } from '../waveform/data'
+import type { WidthFraction } from '../waveform/frame'
 import { gradientColors, pendingColors } from '../waveform/gradientColors'
 import { rgbGradient } from '../waveform/rgbGradient.svelte'
-import { PLAYHEAD_PLACES, type PlayheadMotion, type PlayheadPlace } from './playheadMotion'
+import type { PlayheadMotion } from './playheadMotion'
 import type { Percent } from './stored'
 import { WaveformWindow } from './waveformWindow.svelte'
 import { WaveLoader, type WaveSamples } from './waves.svelte'
@@ -66,8 +67,9 @@ export const CUSTOM_RGB_COLORS = defineSetting('waveform.customRgbColors', {
 
 export type WaveformView = 'detail' | 'overview'
 
-export type PlayheadPlacement = Exclude<PlayheadPlace, 'leftEdge'>
+export type PlayheadPlacement = 'centre' | 'leftThird'
 export const DEFAULT_PLAYHEAD_PLACEMENT: PlayheadPlacement = 'centre'
+const PLAYHEAD_AT: Record<PlayheadPlacement, WidthFraction> = { centre: 1 / 2, leftThird: 1 / 3 }
 export const PLAYHEAD_PLACEMENT = defineSetting<PlayheadPlacement>('waveform.playheadPlacement', {
   tab: 'display',
   label: 'Playhead position',
@@ -231,7 +233,7 @@ export class WaveformPrefs {
 
   get playheadMotion(): PlayheadMotion {
     if (ROLLING_WAVEFORM.value) return rollingPlayheadMotion()
-    return { restingAt: PLAYHEAD_PLACES[this.playheadPlacement], playheadShare: 0 }
+    return { restingAt: PLAYHEAD_AT[this.playheadPlacement], slidesBackAt: 1, playheadShare: 0 }
   }
 
   setZoom(zoom: number): void {

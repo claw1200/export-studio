@@ -5,15 +5,21 @@ import type { PlayheadView, ShownPlayhead, Sweep } from '../src/renderer/src/lib
 
 register(new URL('./resolve-ts.mjs', import.meta.url).href)
 
-const { nextPlayheadMove, PLAYHEAD_RETURNS_AT, sweptPlayheadAt, sweptWindowStart } =
+const { nextPlayheadMove, sweptPlayheadAt, sweptWindowStart } =
   await import('../src/renderer/src/lib/deck/playheadMotion.ts')
 
 const RESTING_AT = 0.5
+const SLIDES_BACK_AT = 0.9
 const CONTINUE = { kind: 'continue' }
 const PLACE_AT_REST = { kind: 'place', to: RESTING_AT }
 
 function sweepOf(playheadShare: number, visibleSpan = 10): Sweep {
-  return { from: 100, playheadFrom: RESTING_AT, visibleSpan, motion: { restingAt: RESTING_AT, playheadShare } }
+  return {
+    from: 100,
+    playheadFrom: RESTING_AT,
+    visibleSpan,
+    motion: { restingAt: RESTING_AT, slidesBackAt: SLIDES_BACK_AT, playheadShare }
+  }
 }
 
 function shownAt(position: number, sweep: Sweep, slideOffset = 0): ShownPlayhead {
@@ -49,8 +55,8 @@ describe('nextPlayheadMove', () => {
         const sweep = sweepOf(playheadShare, visibleSpan)
         const positionWithPlayheadAt = (at: number): number =>
           sweep.from + ((at - RESTING_AT) * visibleSpan) / playheadShare
-        const before = positionWithPlayheadAt(PLAYHEAD_RETURNS_AT - 0.001)
-        const after = positionWithPlayheadAt(PLAYHEAD_RETURNS_AT + 0.001)
+        const before = positionWithPlayheadAt(SLIDES_BACK_AT - 0.001)
+        const after = positionWithPlayheadAt(SLIDES_BACK_AT + 0.001)
         assert.deepEqual(moveTo(before, shownAt(before, sweep)), CONTINUE)
         assert.deepEqual(moveTo(after, shownAt(before, sweep)), { kind: 'slide', to: RESTING_AT })
       })
@@ -72,12 +78,14 @@ describe('nextPlayheadMove', () => {
     }
   })
 
-  it('rests when the share or resting place changes', () => {
-    const view = { position: 103, visibleSpan: 10, scrubbing: false }
-    const shown = shownAt(103, sweepOf(1))
-    assert.deepEqual(nextPlayheadMove(shown, view, { restingAt: RESTING_AT, playheadShare: 0 }), PLACE_AT_REST)
-    assert.deepEqual(nextPlayheadMove(shown, view, { restingAt: 0.1, playheadShare: 1 }), { kind: 'place', to: 0.1 })
-  })
+  for (const change of [{ playheadShare: 0 }, { restingAt: 0.1 }, { slidesBackAt: 0.7 }]) {
+    it(`rests when the motion changes to ${JSON.stringify(change)}`, () => {
+      const view = { position: 103, visibleSpan: 10, scrubbing: false }
+      const shown = shownAt(103, sweepOf(1))
+      const motion = { ...shown.sweep.motion, ...change }
+      assert.deepEqual(nextPlayheadMove(shown, view, motion), { kind: 'place', to: motion.restingAt })
+    })
+  }
 
   it('holds the playhead where it is shown while scrubbing or zooming', () => {
     const midSlide = shownAt(101, sweepOf(1), 0.2)

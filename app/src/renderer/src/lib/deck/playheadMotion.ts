@@ -1,16 +1,9 @@
 import type { WidthFraction } from '../waveform/frame'
 import type { Seconds } from './clock'
 
-export const PLAYHEAD_RETURNS_AT: WidthFraction = 0.9
-
-export const PLAYHEAD_PLACES = { centre: 1 / 2, leftThird: 1 / 3, leftEdge: 1 / 10 } satisfies Record<
-  string,
-  WidthFraction
->
-export type PlayheadPlace = keyof typeof PLAYHEAD_PLACES
-
 export interface PlayheadMotion {
   restingAt: WidthFraction
+  slidesBackAt: WidthFraction
   playheadShare: number
 }
 
@@ -46,7 +39,7 @@ export function sweptWindowStart(sweep: Sweep, position: Seconds): Seconds {
 }
 
 function sameMotion(a: PlayheadMotion, b: PlayheadMotion): boolean {
-  return a.restingAt === b.restingAt && a.playheadShare === b.playheadShare
+  return a.restingAt === b.restingAt && a.slidesBackAt === b.slidesBackAt && a.playheadShare === b.playheadShare
 }
 
 export function nextPlayheadMove(
@@ -65,6 +58,6 @@ export function nextPlayheadMove(
   const soughtOutOfView = landsAt < 0 || landsAt > 1
   if (soughtOutOfView) return { kind: 'place', to: motion.restingAt }
 
-  if (sweptPlayheadAt(sweep, view.position) >= PLAYHEAD_RETURNS_AT) return { kind: 'slide', to: motion.restingAt }
+  if (sweptPlayheadAt(sweep, view.position) >= motion.slidesBackAt) return { kind: 'slide', to: motion.restingAt }
   return { kind: 'continue' }
 }
