@@ -13,15 +13,17 @@
 
 <section class="flex items-center gap-3 rounded-lg border border-line-soft bg-bg/50 p-3" aria-label={enabled.label}>
   <SettingText label={enabled.label} description={enabled.description} />
-  <button
-    type="button"
-    class="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-hover hover:text-fg"
-    aria-label="{enabled.label} settings"
-    title="Settings"
-    onclick={() => (showingSettings = true)}
-  >
-    <Settings class="size-4" />
-  </button>
+  {#if experiment.page}
+    <button
+      type="button"
+      class="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-hover hover:text-fg"
+      aria-label="{enabled.label} settings"
+      title="Settings"
+      onclick={() => (showingSettings = true)}
+    >
+      <Settings class="size-4" />
+    </button>
+  {/if}
   <button
     type="button"
     class="shrink-0 rounded-full"
@@ -34,6 +36,6 @@
   </button>
 </section>
 
-{#if showingSettings}
-  <ExperimentDialog {experiment} onclose={() => (showingSettings = false)} />
+{#if showingSettings && experiment.page}
+  <ExperimentDialog title={enabled.label} page={experiment.page} onclose={() => (showingSettings = false)} />
 {/if}

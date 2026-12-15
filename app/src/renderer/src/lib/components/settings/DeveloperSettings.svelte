@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getApp } from '$lib/context'
   import { HEIGHT_SCALE_STEP, MIN_HEIGHT_SCALE, WAVEFORM_HEIGHTS, type WaveformView } from '$lib/deck/display.svelte'
-  import { SHOW_PHRASES, SNAP_PLAYHEAD, UNLIMITED_MEMORY_CUES } from '$lib/deck/prefs.svelte'
+  import { SNAP_PLAYHEAD, UNLIMITED_MEMORY_CUES } from '$lib/deck/prefs.svelte'
   import { DEVELOPER_OPTIONS, devOptions } from '$lib/devOptions.svelte'
   import { BAND_BLEND, BAND_NAMES_LOW_TO_HIGH, BLEND_MODES, bandStyle } from '$lib/waveform/bandStyle.svelte'
   import ConfirmDialog from '../ConfirmDialog.svelte'
@@ -55,12 +55,6 @@
       description={UNLIMITED_MEMORY_CUES.description}
       on={prefs.unlimitedMemoryCues}
       onflip={() => prefs.setUnlimitedMemoryCues(!prefs.unlimitedMemoryCues)}
-    />
-    <SettingToggle
-      label={SHOW_PHRASES.label}
-      description={SHOW_PHRASES.description}
-      on={prefs.showPhrases}
-      onflip={() => prefs.setShowPhrases(!prefs.showPhrases)}
     />
     <SettingsGroup title="Waveform height">
       {@render heightScaleSlider('detail')}

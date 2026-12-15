@@ -3,6 +3,7 @@
   import { setDeckInfo, setPlayer } from '$lib/deck/context'
   import { deckKeys } from '$lib/deck/keys'
   import { useShortcut } from '$lib/deck/shortcut'
+  import { PHRASE_EDITING } from '$lib/experiments/phraseEditing'
   import type { Player } from '$lib/player.svelte'
   import { DEVICE_TRACKS_READ_ONLY, isDeviceTrack } from '$lib/trackIds'
   import WaveformOverview from './WaveformOverview.svelte'
@@ -98,7 +99,7 @@
       ? 'Save the phrases'
       : !library.writable
         ? 'Unlock editing to change the phrases'
-        : 'Edit the phrases (developer option)'
+        : 'Edit the phrases'
   )
 </script>
 
@@ -143,7 +144,7 @@
         aria-label="Edit"
       >
         {@render editButton('Grid', editingGrid, gridEditable, gridTitle, toggleGridEdit)}
-        {#if decks.prefs.showPhrases || editingPhrases}
+        {#if PHRASE_EDITING.value || editingPhrases}
           {@render editButton('Phrases', editingPhrases, phrasesEditable, phraseTitle, togglePhraseEdit)}
         {/if}
       </div>

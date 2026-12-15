@@ -14,7 +14,7 @@ const UNLIT_FLAG = 'text-flag hover:bg-flag/15'
 
 export function segmentButton(lit = false, tone: Tone = 'cue'): string[] {
   return [
-    'grid min-w-6 place-items-center px-1.5 text-[10.5px] font-bold tracking-wide transition-colors disabled:pointer-events-none disabled:opacity-30',
+    'grid min-w-6 grid-flow-col place-content-center place-items-center px-1.5 text-[10.5px] font-bold tracking-wide transition-colors disabled:pointer-events-none disabled:opacity-30',
     lit ? LIT[tone] : tone === 'flag' ? UNLIT_FLAG : UNLIT
   ]
 }

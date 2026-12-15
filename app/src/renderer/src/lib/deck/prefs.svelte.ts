@@ -80,14 +80,6 @@ export const UNLIMITED_MEMORY_CUES = defineSetting('developer.unlimitedMemoryCue
   default: false,
   formerKeys: ['unlimitedMemoryCues']
 })
-export const SHOW_PHRASES = defineSetting('developer.showPhrases', {
-  tab: 'developer',
-  label: 'Show and edit phrases',
-  description: 'Show phrases on the waveforms, and edit them in the PHRASE tab.',
-  parse: flag,
-  default: false,
-  formerKeys: ['showPhrases']
-})
 
 /** Deck preferences that hold for every deck at once. */
 export class DeckPrefs {
@@ -121,10 +113,6 @@ export class DeckPrefs {
     return UNLIMITED_MEMORY_CUES.value
   }
 
-  get showPhrases(): boolean {
-    return SHOW_PHRASES.value
-  }
-
   get tempoReadout(): TempoReadout {
     return TEMPO_READOUT.value
   }
@@ -149,18 +137,13 @@ export class DeckPrefs {
     UNLIMITED_MEMORY_CUES.set(on)
   }
 
-  setShowPhrases(on: boolean): void {
-    SHOW_PHRASES.set(on)
-  }
-
   get developerOptionsAreDefault(): boolean {
-    return !this.snapPlayhead && !this.unlimitedMemoryCues && !this.showPhrases && this.waveform.heightScalesAreDefault
+    return !this.snapPlayhead && !this.unlimitedMemoryCues && this.waveform.heightScalesAreDefault
   }
 
   resetDeveloperOptions(): void {
     this.setSnapPlayhead(false)
     this.setUnlimitedMemoryCues(false)
-    this.setShowPhrases(false)
     this.waveform.resetHeightScales()
   }
 

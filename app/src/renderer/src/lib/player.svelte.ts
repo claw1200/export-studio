@@ -8,6 +8,7 @@ import { TrackSession } from './deck/session.svelte'
 import { WaveformDisplay } from './deck/display.svelte'
 import { type CuePlacement, type DeckPrefs, MEMORY_CUE_LIMIT } from './deck/prefs.svelte'
 import { PhraseEditor } from './deck/phrases.svelte'
+import { PHRASE_EDITING } from './experiments/phraseEditing'
 import { phraseSections, type PhraseSection } from './deck/sections'
 import { TempoControl } from './deck/tempo.svelte'
 import { Listeners } from './listeners'
@@ -106,7 +107,7 @@ export class Player {
   }
 
   get phraseSections(): PhraseSection[] {
-    const phrases = this.phrases.editing ? this.phrases.phrases : this.prefs.showPhrases ? this.detail?.phrases : null
+    const phrases = this.phrases.editing ? this.phrases.phrases : PHRASE_EDITING.value ? this.detail?.phrases : null
     return phrases ? phraseSections(phrases, this.displayGrid, this.duration) : []
   }
 
