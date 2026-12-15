@@ -25,6 +25,7 @@ import type {
   ConvertMode,
   ConvertPreset,
   Cue,
+  FileFailure,
   ImportResult,
   LibraryInfo,
   Source,
@@ -32,6 +33,7 @@ import type {
   AudioProbe,
   Track,
   TrackEdit,
+  TrackTagUpdate,
   TrackViewFilters,
   TreeItem,
   PlaylistPolicy,
@@ -40,7 +42,7 @@ import type {
   Volume
 } from './types'
 import { DEVICE_TRACKS_READ_ONLY, isDeviceTrack, isLooseFile } from './trackIds'
-import type { SyncDecisions } from '../../../preload/engine'
+import type { ArtistSeparator, SyncDecisions } from '../../../preload/engine'
 import type { ZipProgress, ZipResult, ZipSource } from '../../../shared/zip'
 
 export interface SyncOptions {
@@ -61,6 +63,7 @@ export type BrowserTrackStyle = 'standard' | 'alternative'
 
 export const DEFAULT_LIBRARY_PREFS = {
   writeFileTags: false,
+  artistSeparator: 'space' as ArtistSeparator,
   importArtwork: true,
   hideStreaming: true,
   hidePresetTracks: true,
@@ -77,6 +80,13 @@ export const WRITE_FILE_TAGS = defineSetting('library.writeFileTags', {
   parse: flag,
   default: DEFAULT_LIBRARY_PREFS.writeFileTags,
   formerKeys: ['writeFileTags']
+})
+export const ARTIST_SEPARATOR = defineSetting<ArtistSeparator>('library.artistSeparator', {
+  tab: 'database',
+  label: 'Separate artists with',
+  description: 'Used by Import and Update metadata. Rekordbox uses a space.',
+  parse: oneOf(['space', 'semicolon']),
+  default: DEFAULT_LIBRARY_PREFS.artistSeparator
 })
 export const IMPORT_ARTWORK = defineSetting('analysis.importArtwork', {
   tab: 'analysis',
@@ -515,6 +525,10 @@ export class Library {
     return WRITE_FILE_TAGS.value
   }
 
+  get artistSeparator(): ArtistSeparator {
+    return ARTIST_SEPARATOR.value
+  }
+
   get importArtwork(): boolean {
     return IMPORT_ARTWORK.value
   }
@@ -545,6 +559,10 @@ export class Library {
 
   setWriteFileTags(on: boolean): void {
     WRITE_FILE_TAGS.set(on)
+  }
+
+  setArtistSeparator(separator: ArtistSeparator): void {
+    ARTIST_SEPARATOR.set(separator)
   }
 
   setImportArtwork(on: boolean): void {
@@ -723,6 +741,22 @@ export class Library {
     return true
   }
 
+  async updateFromFiles(tracks: Track[]): Promise<void> {
+    const ids = tracks.map((track) => track.id)
+    const result = await this.edit(() => api.updateFromFiles(ids, this.artistSeparator))
+    if (!result) return
+    this.applyTracks(result.tracks)
+    this.notify(this.tagUpdateSummary(result), result.failed.length ? 'warning' : 'info')
+  }
+
+  private tagUpdateSummary({ tracks, failed }: TrackTagUpdate): string {
+    const parts: string[] = []
+    if (tracks.length) parts.push(`Updated ${tracks.length === 1 ? 'one track' : `${tracks.length} tracks`}.`)
+    else if (!failed.length) parts.push('Already up to date.')
+    if (failed.length) parts.push(this.failureSummary(failed, 'read'))
+    return parts.join(' ')
+  }
+
   async relocate(moves: Record<string, string>): Promise<boolean> {
     if (!Object.keys(moves).length) return true
     const result = await this.edit(() => api.relocate(moves))
@@ -772,7 +806,9 @@ export class Library {
         this.notify('No audio files that rekordbox can import')
         return null
       }
-      const result = await this.edit(() => api.importTracks(files, playlistId, this.importArtwork))
+      const result = await this.edit(() =>
+        api.importTracks(files, playlistId, this.importArtwork, this.artistSeparator)
+      )
       if (!result) return null
       const known = new Set(this.tracks.map((t) => t.id))
       const fresh = result.tracks.filter((t) => !known.has(t.id))
@@ -806,13 +842,15 @@ export class Library {
           : `${result.skipped} were already in the collection.`
       )
     }
-    if (result.failed.length) {
-      const first = result.failed[0]
-      const name = first.path.split(/[\\/]/).pop()
-      const files = result.failed.length === 1 ? 'One file' : `${result.failed.length} files`
-      parts.push(`${files} couldn’t be imported (${name}: ${first.error}).`)
-    }
+    if (result.failed.length) parts.push(this.failureSummary(result.failed, 'imported'))
     return parts.join(' ') || 'Nothing to import'
+  }
+
+  private failureSummary(failed: FileFailure[], action: string): string {
+    const [first] = failed
+    const name = first.path.split(/[\\/]/).pop()
+    const files = failed.length === 1 ? 'One file' : `${failed.length} files`
+    return `${files} couldn’t be ${action} (${name}: ${first.error}).`
   }
 
   exportTracksZip(name: string, tracks: Track[]): Promise<void> {
@@ -1182,7 +1220,7 @@ export class Library {
       return null
     }
     return this.runDeviceJob(volumeId, 'import', async () => {
-      const result = await api.usbImport(volumeId, folder, policy)
+      const result = await api.usbImport(volumeId, folder, policy, this.artistSeparator)
       await this.refreshContents()
       return result
     })
@@ -1455,7 +1493,7 @@ export class Library {
       const chunk = paths.slice(index, index + batch)
       let rows: Track[]
       try {
-        rows = (await api.readFiles(chunk)).map((row, i) => looseTrack(chunk[i], row))
+        rows = (await api.readFiles(chunk, this.artistSeparator)).map((row, i) => looseTrack(chunk[i], row))
       } catch (e) {
         this.notify((e as Error).message, 'error')
         rows = chunk.map((path) => looseTrack(path))

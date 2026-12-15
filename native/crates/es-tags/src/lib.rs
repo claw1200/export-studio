@@ -23,11 +23,38 @@ pub enum Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// How several artists are joined in rekordbox, which stores them as one text.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ArtistSeparator {
+    /// What rekordbox's own import does.
+    #[default]
+    Space,
+    Semicolon,
+}
+
+impl ArtistSeparator {
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        match name {
+            "space" => Some(Self::Space),
+            "semicolon" => Some(Self::Semicolon),
+            _ => None,
+        }
+    }
+
+    fn text(self) -> &'static str {
+        match self {
+            Self::Space => " ",
+            Self::Semicolon => "; ",
+        }
+    }
+}
+
 /// The text and number fields a track has. Empty text and 0 mean not set.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Fields {
     pub title: String,
-    pub artist: String,
+    pub artists: Vec<String>,
     pub album: String,
     pub genre: String,
     pub label: String,
@@ -37,6 +64,13 @@ pub struct Fields {
     pub comment: String,
     pub year: u32,
     pub track_no: u32,
+}
+
+impl Fields {
+    #[must_use]
+    pub fn artist(&self, separator: ArtistSeparator) -> String {
+        self.artists.join(separator.text())
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -76,6 +110,10 @@ fn text(tag: &Tag, key: &ItemKey) -> String {
     tag.get_string(key).map(|s| s.trim().to_owned()).unwrap_or_default()
 }
 
+fn texts(tag: &Tag, key: &ItemKey) -> Vec<String> {
+    tag.get_strings(key).map(str::trim).filter(|text| !text.is_empty()).map(str::to_owned).collect()
+}
+
 const VORBIS_ORIGINAL_ARTIST: &str = "ORIGINALARTIST";
 const MP4_ORIGINAL_ARTIST: &str = "----:com.apple.iTunes:ORIGINAL ARTIST";
 
@@ -94,6 +132,17 @@ fn original_artist(tag: &Tag) -> String {
             }
             _ => None,
         })
+        .unwrap_or_default()
+}
+
+/// iTunes hides volume and gapless data in comments with descriptions such as `iTunNORM`.
+const ITUNES_DATA_PREFIX: &str = "iTun";
+
+fn comment(tag: &Tag) -> String {
+    tag.get_items(&ItemKey::Comment)
+        .filter(|item| !item.description().starts_with(ITUNES_DATA_PREFIX))
+        .find_map(|item| item.value().text())
+        .map(|text| text.trim().to_owned())
         .unwrap_or_default()
 }
 
@@ -168,6 +217,14 @@ fn set_text(tag: &mut Tag, key: ItemKey, unknown: &[&str], text: &str) {
     }
 }
 
+/// Vorbis comments hold each artist separately.
+fn set_vorbis_artists(tag: &mut Tag, artists: &str) {
+    tag.remove_key(&ItemKey::TrackArtist);
+    for artist in artists.split(';').map(str::trim).filter(|artist| !artist.is_empty()) {
+        tag.push(TagItem::new(ItemKey::TrackArtist, ItemValue::Text(artist.to_owned())));
+    }
+}
+
 /// Write the given fields into the audio file's own tags: ID3v2.3 for MP3, WAV and AIFF, Vorbis comments for
 /// FLAC and iTunes atoms for M4A.
 pub fn write(path: &Path, edit: &Edit) -> Result<()> {
@@ -190,9 +247,8 @@ pub fn write(path: &Path, edit: &Edit) -> Result<()> {
     let vorbis = kind == TagType::VorbisComments;
     let mp4 = kind == TagType::Mp4Ilst;
     let freeform = |name: &str| format!("----:com.apple.iTunes:{name}");
-    let fields: [(&Option<String>, ItemKey, Vec<String>); 9] = [
+    let fields: [(&Option<String>, ItemKey, Vec<String>); 8] = [
         (&edit.title, ItemKey::TrackTitle, vec![]),
-        (&edit.artist, ItemKey::TrackArtist, vec![]),
         (&edit.album, ItemKey::AlbumTitle, vec![]),
         (&edit.genre, ItemKey::Genre, vec![]),
         (&edit.composer, ItemKey::Composer, vec![]),
@@ -231,6 +287,13 @@ pub fn write(path: &Path, edit: &Edit) -> Result<()> {
             },
         ),
     ];
+    if let Some(artist) = &edit.artist {
+        if vorbis {
+            set_vorbis_artists(tag, artist);
+        } else {
+            set_text(tag, ItemKey::TrackArtist, &[], artist);
+        }
+    }
     for (value, key, unknown) in fields {
         if let Some(text) = value {
             let names: Vec<&str> = unknown.iter().map(String::as_str).collect();
@@ -283,14 +346,14 @@ pub fn read(path: &Path) -> Result<Info> {
     if let Some(tag) = pick(&file) {
         info.fields = Fields {
             title: text(tag, &ItemKey::TrackTitle),
-            artist: text(tag, &ItemKey::TrackArtist),
+            artists: texts(tag, &ItemKey::TrackArtist),
             album: text(tag, &ItemKey::AlbumTitle),
             genre: text(tag, &ItemKey::Genre),
             label: text(tag, &ItemKey::Label),
             remixer: text(tag, &ItemKey::Remixer),
             original_artist: original_artist(tag),
             composer: text(tag, &ItemKey::Composer),
-            comment: text(tag, &ItemKey::Comment),
+            comment: comment(tag),
             year: year(tag),
             track_no: tag.track().unwrap_or(0),
         };

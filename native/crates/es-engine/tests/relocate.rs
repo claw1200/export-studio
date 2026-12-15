@@ -33,7 +33,7 @@ fn a_moved_file_is_found_and_the_track_pointed_at_it() {
         &mut lib,
         &share,
         &[old.to_string_lossy().into_owned()],
-        &Options { artwork: false, playlist: None },
+        &Options { artwork: false, playlist: None, ..Options::default() },
     )
     .unwrap();
     let id = out.ids[0].clone();
@@ -66,7 +66,7 @@ fn relocating_to_a_missing_file_changes_nothing() {
         &mut lib,
         &share,
         &[file.to_string_lossy().into_owned()],
-        &Options { artwork: false, playlist: None },
+        &Options { artwork: false, playlist: None, ..Options::default() },
     )
     .unwrap()
     .ids[0]

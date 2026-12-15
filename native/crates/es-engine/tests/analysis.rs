@@ -34,7 +34,7 @@ fn scene() -> (tempfile::TempDir, Library, String) {
         &mut lib,
         &share,
         &[file.to_string_lossy().into_owned()],
-        &ImportOptions { artwork: false, playlist: None },
+        &ImportOptions { artwork: false, playlist: None, ..ImportOptions::default() },
     )
     .unwrap()
     .ids[0]

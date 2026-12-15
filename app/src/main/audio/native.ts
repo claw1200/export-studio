@@ -155,10 +155,11 @@ export interface NativeLibrary {
   backupSetSettings(auto: boolean | null, keep: number | null, interval: number | null): Promise<unknown>
   dailyBackup(): Promise<unknown>
   trackUpdate(ids: string[], fields: string, writeTags?: boolean): Promise<unknown>
-  trackImport(paths: string[], playlistId: string | null, artwork: boolean): Promise<unknown>
+  trackUpdateFromFiles(ids: string[], artistSeparator: string): Promise<unknown>
+  trackImport(paths: string[], playlistId: string | null, artwork: boolean, artistSeparator: string): Promise<unknown>
   setWritable(on: boolean): Promise<unknown>
   trackPreviews(ids: string[]): Promise<unknown>
-  filesRead(paths: string[]): Promise<unknown>
+  filesRead(paths: string[], artistSeparator: string): Promise<unknown>
   beatgridSet(id: string, body: string): Promise<unknown>
   trackConvert(ids: string[], preset: string, mode: string): Promise<unknown>
   trackApplyAnalysis(id: string, body: string): Promise<unknown>
@@ -179,7 +180,7 @@ export interface NativeLibrary {
   usbDetail(key: string): Promise<unknown>
   usbMedia(key: string): Promise<unknown>
   usbImportPreview(volume: string, folder: string | null, policy: string | null): Promise<unknown>
-  usbImport(volume: string, folder: string | null, policy: string | null): Promise<unknown>
+  usbImport(volume: string, folder: string | null, policy: string | null, artistSeparator: string): Promise<unknown>
   usbSyncReview(volume: string, playlistIds: string[], convert?: unknown): Promise<unknown>
   usbSync(volume: string, playlistIds: string[], review?: unknown, convert?: unknown): Promise<unknown>
   usbSyncCancel(): void

@@ -39,7 +39,7 @@ fn scene() -> (tempfile::TempDir, Library, String, std::path::PathBuf) {
         &mut lib,
         &share,
         &[file.to_string_lossy().into_owned()],
-        &Options { artwork: false, playlist: None },
+        &Options { artwork: false, playlist: None, ..Options::default() },
     )
     .unwrap()
     .ids[0]

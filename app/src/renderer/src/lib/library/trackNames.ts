@@ -82,6 +82,15 @@ export function artistNames(artist: string): string[] {
   return names.length ? [...new Set(names)] : [normalizeMatchText(artist)]
 }
 
+/** The same artists listed in another order give the same text. */
+export function artistInAnyOrder(artist: string): string {
+  return normalizeMatchText(artist)
+    .split(' ')
+    .filter((word) => word !== 'and')
+    .sort()
+    .join(' ')
+}
+
 const COMMON_ARTIST_WORDS = new Set('and dj feat featuring ft mc of the vs with x'.split(' '))
 
 /** Rekordbox can store several artists with only spaces between them, so names can't always be told apart. */

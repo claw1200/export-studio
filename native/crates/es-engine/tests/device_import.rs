@@ -89,7 +89,7 @@ fn synced_world() -> Option<World> {
 }
 
 fn options(world: &World, policy: PlaylistPolicy) -> Options {
-    Options { folder: None, music: Some(world.dir.path().join("Music")), policy }
+    Options { folder: None, music: Some(world.dir.path().join("Music")), policy, ..Options::default() }
 }
 
 fn run(w: &mut World, policy: PlaylistPolicy) -> es_engine::device_import::Outcome {

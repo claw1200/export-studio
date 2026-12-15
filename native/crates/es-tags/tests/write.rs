@@ -1,4 +1,4 @@
-use es_tags::{read, write, Edit};
+use es_tags::{read, write, ArtistSeparator, Edit};
 
 fn wav() -> Vec<u8> {
     let data = 16000u32;
@@ -56,4 +56,78 @@ fn missing_and_unsupported_files_are_refused() {
     let junk = dir.path().join("a.txt");
     std::fs::write(&junk, "hello").unwrap();
     assert!(write(&junk, &Edit::default()).is_err());
+}
+
+/// A FLAC header and padding, with no audio frames.
+fn flac() -> Vec<u8> {
+    let mut bytes = b"fLaC".to_vec();
+    bytes.extend([0, 0, 0, 34]);
+    bytes.extend([0x10, 0, 0x10, 0, 0, 0, 0, 0, 0, 0]);
+    bytes.extend([0x0a, 0xc4, 0x42, 0xf0, 0, 0, 0xac, 0x44]);
+    bytes.extend([0u8; 16]);
+    bytes.extend([0x81, 0, 0, 4, 0, 0, 0, 0]);
+    bytes
+}
+
+fn id3v24_frame(id: &[u8; 4], content: &[u8]) -> Vec<u8> {
+    let mut frame = id.to_vec();
+    frame.extend([0, 0, 0, u8::try_from(content.len()).unwrap(), 0, 0]);
+    frame.extend(content);
+    frame
+}
+
+fn wav_with_id3v24(frames: &[Vec<u8>]) -> Vec<u8> {
+    let mut body = frames.concat();
+    if body.len() % 2 == 1 {
+        body.push(0);
+    }
+    let mut tag = b"ID3\x04\0\0\0\0\0".to_vec();
+    tag.push(u8::try_from(body.len()).unwrap());
+    tag.extend(body);
+    let mut bytes = wav();
+    bytes.extend(b"ID3 ");
+    bytes.extend(u32::try_from(tag.len()).unwrap().to_le_bytes());
+    bytes.extend(tag);
+    let riff_size = u32::try_from(bytes.len() - 8).unwrap();
+    bytes[4..8].copy_from_slice(&riff_size.to_le_bytes());
+    bytes
+}
+
+#[test]
+fn a_flac_keeps_each_artist_as_its_own_value() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.flac");
+    std::fs::write(&path, flac()).unwrap();
+    write(&path, &Edit { artist: Some("Skream & Benga; Fred again..;AC/DC".into()), ..Edit::default() }).unwrap();
+
+    let fields = read(&path).unwrap().fields;
+    assert_eq!(fields.artists, ["Skream & Benga", "Fred again..", "AC/DC"]);
+    assert_eq!(fields.artist(ArtistSeparator::Space), "Skream & Benga Fred again.. AC/DC");
+    assert_eq!(fields.artist(ArtistSeparator::Semicolon), "Skream & Benga; Fred again..; AC/DC");
+
+    write(&path, &Edit { title: Some("T".into()), ..Edit::default() }).unwrap();
+    assert_eq!(read(&path).unwrap().fields.artists.len(), 3, "another edit must not join the artists");
+    write(&path, &Edit { artist: Some(String::new()), ..Edit::default() }).unwrap();
+    assert!(read(&path).unwrap().fields.artists.is_empty());
+}
+
+#[test]
+fn every_artist_in_an_id3v24_tag_is_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.wav");
+    std::fs::write(&path, wav_with_id3v24(&[id3v24_frame(b"TPE1", b"\x03A\0B")])).unwrap();
+    assert_eq!(read(&path).unwrap().fields.artists, ["A", "B"]);
+}
+
+#[test]
+fn itunes_data_is_not_read_as_the_comment() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.wav");
+    let hidden = id3v24_frame(b"COMM", b"\x03engiTunNORM\0 00000F35 00001335");
+    std::fs::write(&path, wav_with_id3v24(std::slice::from_ref(&hidden))).unwrap();
+    assert_eq!(read(&path).unwrap().fields.comment, "");
+
+    let written = id3v24_frame(b"COMM", b"\x03eng\0Peak time");
+    std::fs::write(&path, wav_with_id3v24(&[hidden, written])).unwrap();
+    assert_eq!(read(&path).unwrap().fields.comment, "Peak time");
 }

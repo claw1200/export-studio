@@ -42,7 +42,13 @@ fn library_with_a_mix(dir: &Path) -> Library {
         wav(&file, seconds);
         files.push(file.to_string_lossy().into_owned());
     }
-    let out = import_files(&mut lib, &share, &files, &Options { artwork: false, playlist: Some("10".into()) }).unwrap();
+    let out = import_files(
+        &mut lib,
+        &share,
+        &files,
+        &Options { artwork: false, playlist: Some("10".into()), ..Options::default() },
+    )
+    .unwrap();
     assert_eq!(out.added.len(), 2);
     lib
 }
@@ -145,7 +151,7 @@ fn a_converted_sync_leaves_the_library_alone_and_the_next_changes_nothing() {
         &mut lib,
         &share,
         &[file.to_string_lossy().into_owned()],
-        &Options { artwork: false, playlist: Some("10".into()) },
+        &Options { artwork: false, playlist: Some("10".into()), ..Options::default() },
     )
     .unwrap();
     let volume = dir.path().join("STICK");

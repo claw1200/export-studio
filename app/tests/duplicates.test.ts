@@ -156,6 +156,15 @@ describe('duplicateGroups', () => {
     assert.deepEqual(groupedIds(tracks, { ...titleOnly, title: 'off', artist: 'shared' }), [])
   })
 
+  it('matches the same artists in any order', () => {
+    const tracks = [
+      track({ id: 'a', title: 'Star (A & B Remix)', artist: 'Skream & Benga Fred again.. Amyl and The Sniffers' }),
+      track({ id: 'b', title: 'Star (A and B Remix)', artist: 'Fred again.. Amyl and The Sniffers Skream & Benga' })
+    ]
+    assert.deepEqual(groupedIds(tracks, presetRules('copies')), [['a', 'b']])
+    assert.deepEqual(groupedIds(tracks, { ...titleOnly, title: 'off', artist: 'shared' }), [['a', 'b']])
+  })
+
   it('groups an edit and an extended mix whose artists were run together', () => {
     const tracks = [
       track({ id: 'edit', title: 'Yosemite (Edit)', artist: 'Kettama; Interplanetary Criminal', bpm: 144 }),

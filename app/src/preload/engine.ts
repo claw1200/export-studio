@@ -97,6 +97,9 @@ export interface TrackEditFields {
   label?: string
 }
 
+/** How several artists in a file become rekordbox's one artist text. */
+export type ArtistSeparator = 'space' | 'semicolon'
+
 export interface EngineCommandParams {
   'library.open': { dbPath?: string } | undefined
   'library.reload': undefined
@@ -113,7 +116,7 @@ export interface EngineCommandParams {
   'track.cues': { ids: string[] }
   'media.resolve': { kind: string; id: string; size?: string }
   'track.previews': { ids: string[] }
-  'files.read': { paths: string[] }
+  'files.read': { paths: string[]; artistSeparator: ArtistSeparator }
   'track.findMissing': { ids: string[]; directory: string }
   'track.inspect': { tracks: { id: string; size?: number | string; mtime?: string | null }[] }
   'usb.list': undefined
@@ -136,7 +139,13 @@ export interface EngineCommandParams {
   'backup.setSettings': { auto?: boolean; keep?: number; interval?: number }
   'track.removeFromCollection': { ids: string[] }
   'track.update': { ids: string[]; fields: TrackEditFields; writeTags?: boolean }
-  'track.import': { paths: string[]; playlistId?: string | null; artwork?: boolean }
+  'track.updateFromFiles': { ids: string[]; artistSeparator: ArtistSeparator }
+  'track.import': {
+    paths: string[]
+    playlistId?: string | null
+    artwork?: boolean
+    artistSeparator: ArtistSeparator
+  }
   'cue.setHot': { id: string; kind: number; ms: number; endMs?: number | null }
   'cue.addMemory': { id: string; ms: number; endMs?: number | null }
   'cue.placeAuto': { id: string; hot: boolean; kinds: number[]; startsMs: number[] }
@@ -185,7 +194,12 @@ export interface EngineCommandParams {
   'usb.syncCancel': undefined
   'usb.recoveryStatus': { volumeId: string }
   'usb.recover': { volumeId: string }
-  'usb.import': { volumeId: string; folder?: string | null; policy?: PlaylistPolicy }
+  'usb.import': {
+    volumeId: string
+    folder?: string | null
+    policy?: PlaylistPolicy
+    artistSeparator: ArtistSeparator
+  }
 }
 
 export type EngineMethod = keyof EngineCommandParams

@@ -8,6 +8,7 @@ use std::time::Instant;
 
 use crate::usb::UsbOp;
 use es_engine::library::{LibraryService, ServiceEvent};
+use es_engine::ArtistSeparator;
 use napi::bindgen_prelude::AsyncTask;
 use napi::threadsafe_function::{ErrorStrategy, ThreadSafeCallContext, ThreadsafeFunction, ThreadsafeFunctionCallMode};
 use napi::{Env, JsFunction, Task};
@@ -102,6 +103,10 @@ fn whole(value: &serde_json::Value, label: &str, limit: i64) -> napi::Result<i64
     }
 }
 
+pub(crate) fn separator_named(name: &str) -> napi::Result<ArtistSeparator> {
+    ArtistSeparator::named(name).ok_or_else(|| failure(format!("Unknown artist separator: {name}")))
+}
+
 fn parse_edit(fields: &str) -> napi::Result<TrackEdit> {
     let map: serde_json::Map<String, serde_json::Value> = serde_json::from_str(fields).map_err(failure)?;
     let known = [
@@ -185,7 +190,7 @@ enum Op {
     TrackRelocate(String),
     TrackFindMissing(Vec<String>, String),
     TrackInspect(String),
-    FilesRead(Vec<String>),
+    FilesRead(Vec<String>, ArtistSeparator),
     BeatgridSet(String, String),
     Convert { ids: Vec<String>, preset: String, mode: String },
     ApplyAnalysis(String, String),
@@ -198,7 +203,8 @@ enum Op {
     CueDelete(String, String),
     CueSetColor(String, String, Option<i64>),
     TrackUpdate(Vec<String>, String, bool),
-    TrackImport { paths: Vec<String>, playlist: Option<String>, artwork: bool },
+    TrackUpdateFromFiles(Vec<String>, ArtistSeparator),
+    TrackImport { paths: Vec<String>, playlist: Option<String>, artwork: bool, separator: ArtistSeparator },
     BackupList,
     BackupCreate,
     BackupDelete(String),
@@ -320,8 +326,8 @@ impl Run {
             }
             _ => {}
         }
-        if let Op::FilesRead(paths) = &self.op {
-            return json_of(&es_engine::browse::file_rows(paths));
+        if let Op::FilesRead(paths, separator) = &self.op {
+            return json_of(&es_engine::browse::file_rows(paths, *separator));
         }
         if let Op::Usb(op) = &self.op {
             return crate::usb::perform(&self.core, service, op);
@@ -413,8 +419,11 @@ impl Run {
                 let change = parse_edit(fields)?;
                 return json_of(&service.track_update(ids, &change, *write_tags).map_err(failure)?);
             }
-            Op::TrackImport { paths, playlist, artwork } => {
-                return json_of(&service.track_import(paths, playlist.clone(), *artwork).map_err(failure)?);
+            Op::TrackUpdateFromFiles(ids, separator) => {
+                return json_of(&service.track_update_from_files(ids, *separator).map_err(failure)?);
+            }
+            Op::TrackImport { paths, playlist, artwork, separator } => {
+                return json_of(&service.track_import(paths, playlist.clone(), *artwork, *separator).map_err(failure)?);
             }
             Op::TrackRelocate(body) => {
                 let parsed: serde_json::Map<String, Value> = serde_json::from_str(body).map_err(failure)?;
@@ -677,8 +686,8 @@ impl RekordboxLibrary {
     }
 
     #[napi(ts_return_type = "Promise<unknown>")]
-    pub fn files_read(&self, paths: Vec<String>) -> AsyncTask<Run> {
-        self.run(Op::FilesRead(paths))
+    pub fn files_read(&self, paths: Vec<String>, artist_separator: String) -> napi::Result<AsyncTask<Run>> {
+        Ok(self.run(Op::FilesRead(paths, separator_named(&artist_separator)?)))
     }
 
     #[napi(ts_return_type = "Promise<unknown>")]
@@ -762,6 +771,11 @@ impl RekordboxLibrary {
         self.run(Op::TrackUpdate(ids, fields, write_tags.unwrap_or(false)))
     }
 
+    #[napi(ts_return_type = "Promise<unknown>")]
+    pub fn track_update_from_files(&self, ids: Vec<String>, artist_separator: String) -> napi::Result<AsyncTask<Run>> {
+        Ok(self.run(Op::TrackUpdateFromFiles(ids, separator_named(&artist_separator)?)))
+    }
+
     /// Where backup progress and library events go: `(event, json)`.
     #[napi]
     pub fn on_event(
@@ -817,8 +831,15 @@ impl RekordboxLibrary {
     }
 
     #[napi(ts_return_type = "Promise<unknown>")]
-    pub fn track_import(&self, paths: Vec<String>, playlist_id: Option<String>, artwork: bool) -> AsyncTask<Run> {
-        self.run(Op::TrackImport { paths, playlist: playlist_id, artwork })
+    pub fn track_import(
+        &self,
+        paths: Vec<String>,
+        playlist_id: Option<String>,
+        artwork: bool,
+        artist_separator: String,
+    ) -> napi::Result<AsyncTask<Run>> {
+        let separator = separator_named(&artist_separator)?;
+        Ok(self.run(Op::TrackImport { paths, playlist: playlist_id, artwork, separator }))
     }
 
     #[napi(ts_return_type = "Promise<unknown>")]
@@ -948,8 +969,15 @@ impl RekordboxLibrary {
     }
 
     #[napi(ts_return_type = "Promise<unknown>")]
-    pub fn usb_import(&self, volume: String, folder: Option<String>, policy: Option<String>) -> AsyncTask<Run> {
-        self.run(Op::Usb(UsbOp::Import { volume, folder, policy }))
+    pub fn usb_import(
+        &self,
+        volume: String,
+        folder: Option<String>,
+        policy: Option<String>,
+        artist_separator: String,
+    ) -> napi::Result<AsyncTask<Run>> {
+        let separator = separator_named(&artist_separator)?;
+        Ok(self.run(Op::Usb(UsbOp::Import { volume, folder, policy, separator })))
     }
 
     #[napi(ts_return_type = "Promise<unknown>")]

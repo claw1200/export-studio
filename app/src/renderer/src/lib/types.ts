@@ -66,6 +66,17 @@ export interface TrackUpdate {
   tagErrors: string[]
 }
 
+export interface FileFailure {
+  path: string
+  error: string
+}
+
+export interface TrackTagUpdate {
+  /** Only the tracks whose fields changed. */
+  tracks: Track[]
+  failed: FileFailure[]
+}
+
 export interface MissingScan {
   matches: { id: string; path: string | null }[]
   scanned: number
@@ -77,7 +88,7 @@ export interface ImportResult {
   /** Every imported or already present track, in the order given. */
   ids: string[]
   skipped: number
-  failed: { path: string; error: string }[]
+  failed: FileFailure[]
   /** The playlist's tracks after the import, when one was given. */
   playlist: string[] | null
 }

@@ -2,11 +2,12 @@
 
 use std::path::Path;
 
+use es_tags::ArtistSeparator;
 use serde_json::{json, Value};
 
 /// A row for one file: its own tags when they read, and its name when they don't.
 #[must_use]
-pub fn file_row(path: &Path) -> Value {
+pub fn file_row(path: &Path, separator: ArtistSeparator) -> Value {
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let mut suffix = path.extension().map(|e| e.to_string_lossy().to_uppercase()).unwrap_or_default();
     if suffix == "AIF" {
@@ -29,7 +30,7 @@ pub fn file_row(path: &Path) -> Value {
         set(&mut row, "title", json!(f.title));
     }
     for (key, value) in [
-        ("artist", &f.artist),
+        ("artist", &f.artist(separator)),
         ("album", &f.album),
         ("genre", &f.genre),
         ("label", &f.label),
@@ -53,6 +54,6 @@ pub fn file_row(path: &Path) -> Value {
 
 /// Rows for up to 80 files.
 #[must_use]
-pub fn file_rows(paths: &[String]) -> Vec<Value> {
-    paths.iter().take(80).map(|p| file_row(Path::new(p))).collect()
+pub fn file_rows(paths: &[String], separator: ArtistSeparator) -> Vec<Value> {
+    paths.iter().take(80).map(|p| file_row(Path::new(p), separator)).collect()
 }

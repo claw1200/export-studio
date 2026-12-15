@@ -1,6 +1,13 @@
 import { keyMatch, withinCutoff } from '../mix/harmonic'
 import type { DuplicateRules, Track } from '../types'
-import { artistNames, artistWords, normalizeMatchText, titleWithoutRemixer, titleWithoutVersion } from './trackNames'
+import {
+  artistInAnyOrder,
+  artistNames,
+  artistWords,
+  normalizeMatchText,
+  titleWithoutRemixer,
+  titleWithoutVersion
+} from './trackNames'
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
@@ -56,9 +63,10 @@ const TITLE_TEXT = {
 
 function artistTexts(artist: string, rules: DuplicateRules): string[] {
   if (rules.artist === 'off') return ['']
-  if (rules.artist === 'exact') return [normalizeMatchText(artist)]
+  if (rules.artist === 'exact') return [artistInAnyOrder(artist)]
   const onlyArtistIdentifiesSong = rules.title === 'off' && !rules.fileSize
-  return onlyArtistIdentifiesSong ? artistNames(artist) : artistWords(artist)
+  if (!onlyArtistIdentifiesSong) return artistWords(artist)
+  return [...new Set([...artistNames(artist), artistInAnyOrder(artist)])]
 }
 
 /** One for each artist name or word that could be shared. Empty when a field in use is unknown. */

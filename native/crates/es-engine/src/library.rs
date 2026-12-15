@@ -157,6 +157,13 @@ pub struct TrackUpdateResult {
 }
 
 #[derive(Debug, Serialize)]
+pub struct TrackTagUpdateResult {
+    /// Only the tracks whose fields changed.
+    pub tracks: Vec<es_index::TrackRow>,
+    pub failed: Vec<TrackImportFailure>,
+}
+
+#[derive(Debug, Serialize)]
 pub struct TrackImportFailure {
     pub path: String,
     pub error: String,
@@ -601,15 +608,37 @@ impl LibraryService {
         Ok(TrackUpdateResult { tracks: self.tracks_by_id(&unique)?, tag_errors })
     }
 
+    /// Replace track fields with the ones in their audio files. A field the file leaves out stays as it is.
+    pub fn track_update_from_files(
+        &mut self,
+        ids: &[String],
+        separator: es_tags::ArtistSeparator,
+    ) -> Result<TrackTagUpdateResult> {
+        let before = self.tracks_by_id(ids)?;
+        let mut edits = Vec::new();
+        let mut failed = Vec::new();
+        for track in before.iter().filter(|track| !track.streaming) {
+            match es_tags::read(Path::new(&track.path)) {
+                Ok(info) => edits.push((track.id.clone(), crate::import::edit_from_tags(&info, separator))),
+                Err(error) => failed.push(TrackImportFailure { path: track.path.clone(), error: error.to_string() }),
+            }
+        }
+        self.edit(|tx| edits.iter().try_for_each(|(id, edit)| tx.update_tracks(std::slice::from_ref(id), edit)))?;
+        let mut tracks = self.tracks_by_id(ids)?;
+        tracks.retain(|track| !before.contains(track));
+        Ok(TrackTagUpdateResult { tracks, failed })
+    }
+
     pub fn track_import(
         &mut self,
         paths: &[String],
         playlist: Option<String>,
         artwork: bool,
+        artist_separator: es_tags::ArtistSeparator,
     ) -> Result<TrackImportResult> {
         let session = self.session.as_ref().ok_or_else(|| crate::Error::Other("Library not open".into()))?;
         let share = session.database().share_dir();
-        let options = crate::import::Options { artwork, playlist: playlist.clone() };
+        let options = crate::import::Options { artwork, playlist: playlist.clone(), artist_separator };
         let outcome = self
             .session
             .as_mut()
@@ -1061,6 +1090,61 @@ mod tests {
         assert_eq!(playlists[0].name, "Test playlist");
         assert_eq!(info.db_path, path.to_string_lossy());
         assert!(!info.writable);
+    }
+
+    /// A FLAC header and padding, with no audio frames.
+    fn flac_with(path: &Path, tags: &es_tags::Edit) -> String {
+        let mut bytes = b"fLaC\0\0\0\x22\x10\0\x10\0\0\0\0\0\0\0\x0a\xc4\x42\xf0\0\0\xac\x44".to_vec();
+        bytes.extend([0u8; 16]);
+        bytes.extend([0x81, 0, 0, 4, 0, 0, 0, 0]);
+        std::fs::write(path, bytes).unwrap();
+        es_tags::write(path, tags).unwrap();
+        path.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn every_artist_is_imported_and_joined_with_the_chosen_separator() {
+        use es_tags::ArtistSeparator::{Semicolon, Space};
+        let directory = tempfile::tempdir().unwrap();
+        let path = fixture::build(directory.path(), 1).unwrap();
+        let mut service = writable_fixture_service(directory.path(), &path);
+        let tags = es_tags::Edit { artist: Some("A; B".into()), ..es_tags::Edit::default() };
+        for (name, separator, expected) in [("a.flac", Space, "A B"), ("b.flac", Semicolon, "A; B")] {
+            let file = flac_with(&directory.path().join(name), &tags);
+            let imported = service.track_import(&[file], None, false, separator).unwrap();
+            assert_eq!(imported.tracks[0].artist, expected);
+        }
+    }
+
+    #[test]
+    fn updating_from_files_replaces_only_the_fields_they_have() {
+        use es_tags::ArtistSeparator::Semicolon;
+        let directory = tempfile::tempdir().unwrap();
+        let path = fixture::build(directory.path(), 1).unwrap();
+        let mut service = writable_fixture_service(directory.path(), &path);
+        let tags = es_tags::Edit { artist: Some("A; B".into()), ..es_tags::Edit::default() };
+        let tagged = flac_with(&directory.path().join("tagged.flac"), &tags);
+        let removed = flac_with(&directory.path().join("removed.flac"), &tags);
+        let ids = service.track_import(&[tagged, removed.clone()], None, false, Semicolon).unwrap().ids;
+        let edited = TrackEdit {
+            title: Some("Mine".into()),
+            artist: Some("A".into()),
+            genre: Some("House".into()),
+            rating: Some(4),
+            color: Some(2),
+            ..TrackEdit::default()
+        };
+        service.track_update(&ids, &edited, false).unwrap();
+        std::fs::remove_file(&removed).unwrap();
+
+        let updated = service.track_update_from_files(&ids, Semicolon).unwrap();
+
+        assert_eq!(updated.tracks.len(), 1);
+        let track = &updated.tracks[0];
+        assert_eq!((track.title.as_str(), track.artist.as_str(), track.genre.as_str()), ("Mine", "A; B", "House"));
+        assert_eq!((track.rating, track.color), (4, 2));
+        assert_eq!(updated.failed.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), [removed]);
+        assert!(service.track_update_from_files(&ids, Semicolon).unwrap().tracks.is_empty());
     }
 
     #[test]
