@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { RotateCcw, X } from '@lucide/svelte'
+  import { RotateCcw } from '@lucide/svelte'
   import type { Resettable } from './resettable'
+  import ModalCloseButton from '../ModalCloseButton.svelte'
 
   let {
     title,
@@ -22,13 +23,7 @@
   <header class="flex h-12 shrink-0 items-center gap-3 border-b border-line-soft px-5">
     <h2 class="mr-auto text-[13px] font-semibold">{title}</h2>
     {@render headerTools?.()}
-    <button
-      class="grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
-      onclick={(e) => e.currentTarget.closest('dialog')?.close()}
-      aria-label="Close settings"
-    >
-      <X class="size-4" />
-    </button>
+    <ModalCloseButton />
   </header>
 
   <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">

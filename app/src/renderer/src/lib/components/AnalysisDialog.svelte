@@ -1,12 +1,13 @@
 <script lang="ts">
   import { MAX_ANALYSIS_CONCURRENCY } from '../../../../shared/analysis'
-  import { AudioWaveform, X } from '@lucide/svelte'
+  import { AudioWaveform } from '@lucide/svelte'
   import { BPM_RANGES, type AnalysisSettings } from '$lib/analysis.svelte'
   import { getApp } from '$lib/context'
-  import { suspendModal } from '$lib/modal'
   import type { Track } from '$lib/types'
   import type { GridMode } from '../../../../preload/analysis'
   import SettingToggle from './settings/SettingToggle.svelte'
+  import Modal from './Modal.svelte'
+  import ModalCloseButton from './ModalCloseButton.svelte'
 
   let {
     tracks,
@@ -18,7 +19,7 @@
     onclose: () => void
   } = $props()
 
-  const { analysis, keybinds } = getApp()
+  const { analysis } = getApp()
   let draft = $state<AnalysisSettings>({ ...analysis.settings })
 
   const GRID_MODES: { id: GridMode; label: string }[] = [
@@ -40,15 +41,7 @@
   }
 </script>
 
-<dialog
-  {@attach suspendModal(keybinds)}
-  class="no-drag m-auto max-h-[calc(100vh-48px)] w-[560px] max-w-[calc(100vw-48px)] overflow-hidden rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl shadow-black/60 backdrop:bg-black/60"
-  aria-label="Analysis options"
-  onclose={() => onclose()}
-  onclick={(e) => {
-    if (e.target === e.currentTarget) e.currentTarget.close()
-  }}
->
+<Modal label="Analysis options" class="w-[560px] overflow-hidden" {onclose}>
   <div class="flex max-h-[calc(100vh-48px)] flex-col">
     <header class="flex shrink-0 items-center gap-3 border-b border-line-soft px-5 py-3.5">
       <div class="grid size-8 shrink-0 place-items-center rounded-md bg-raised text-accent">
@@ -58,14 +51,7 @@
         <h2 class="text-[13.5px] font-semibold">Analysis options</h2>
         <p class="text-[11.5px] text-faint">{tracks.length} {tracks.length === 1 ? 'track' : 'tracks'}</p>
       </div>
-      <button
-        type="button"
-        class="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
-        onclick={(e) => e.currentTarget.closest('dialog')?.close()}
-        aria-label="Close analysis options"
-      >
-        <X class="size-4" />
-      </button>
+      <ModalCloseButton />
     </header>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
@@ -189,4 +175,4 @@
       </button>
     </footer>
   </div>
-</dialog>
+</Modal>

@@ -3,18 +3,16 @@
   import { getApp } from '$lib/context'
   import {
     DEFAULT_FALL_BLOCKS_PER_QUALITY,
-    DEFAULT_PLAYHEAD_MOVEMENT,
     DEFAULT_PLAYHEAD_PLACEMENT,
     DEFAULT_QUALITIES,
     FALL_BLOCKS_PER_QUALITY_STEP,
     MAX_FALL_BLOCKS_PER_QUALITY,
     MAX_QUALITY,
-    PLAYHEAD_MOVEMENT,
     PLAYHEAD_PLACEMENT,
     THREE_BAND_SMOOTHING,
-    WAVEFORM_QUALITIES,
-    type PlayheadPlacement
+    WAVEFORM_QUALITIES
   } from '$lib/deck/display.svelte'
+  import { ROLLING_WAVEFORM } from '$lib/experiments/rollingWaveform'
   import { PLAYERS } from '$lib/hardware/players'
   import {
     BROWSER_ROW_HEIGHT,
@@ -27,6 +25,7 @@
   } from '$lib/library.svelte'
   import type { WaveformMode } from '$lib/waveform/data'
   import type { Choice } from './choice'
+  import { PLAYHEAD_PLACEMENTS } from './playheadPlaces'
   import { allOf, setting } from './resettable'
   import SettingChoice from './SettingChoice.svelte'
   import SettingMenu from './SettingMenu.svelte'
@@ -44,11 +43,6 @@
   const TRACK_STYLES: Choice<BrowserTrackStyle>[] = [
     { id: 'standard', label: 'Standard' },
     { id: 'alternative', label: 'Alternative' }
-  ]
-  const PLAYHEAD_PLACEMENTS: Choice<PlayheadPlacement>[] = [
-    { id: 'centre', label: 'Centre' },
-    { id: 'leftThird', label: 'Left third' },
-    { id: 'leftEdge', label: 'Left edge' }
   ]
 
   const defaults = allOf(
@@ -91,11 +85,6 @@
       () => waveform.fallBlocksPerQuality,
       DEFAULT_FALL_BLOCKS_PER_QUALITY,
       (blocks) => waveform.setFallBlocksPerQuality(blocks)
-    ),
-    setting(
-      () => waveform.playheadMovement,
-      DEFAULT_PLAYHEAD_MOVEMENT,
-      (movement) => waveform.setPlayheadMovement(movement)
     ),
     setting(
       () => waveform.playheadPlacement,
@@ -149,23 +138,15 @@
   </SettingsGroup>
 
   <SettingsGroup title="Waveforms">
-    <SettingSlider
-      label={PLAYHEAD_MOVEMENT.label}
-      description={PLAYHEAD_MOVEMENT.description}
-      min={0}
-      max={100}
-      step={5}
-      value={waveform.playheadMovement}
-      valueText="{waveform.playheadMovement}%"
-      onchange={(movement) => waveform.setPlayheadMovement(movement)}
-    />
-    <SettingChoice
-      label={PLAYHEAD_PLACEMENT.label}
-      description={PLAYHEAD_PLACEMENT.description}
-      options={PLAYHEAD_PLACEMENTS}
-      current={waveform.playheadPlacement}
-      onpick={(placement) => waveform.setPlayheadPlacement(placement)}
-    />
+    {#if !ROLLING_WAVEFORM.value}
+      <SettingChoice
+        label={PLAYHEAD_PLACEMENT.label}
+        description={PLAYHEAD_PLACEMENT.description}
+        options={PLAYHEAD_PLACEMENTS}
+        current={waveform.playheadPlacement}
+        onpick={(placement) => waveform.setPlayheadPlacement(placement)}
+      />
+    {/if}
     {@render qualitySlider('rgb')}
     {@render qualitySlider('3band')}
     <SettingSlider

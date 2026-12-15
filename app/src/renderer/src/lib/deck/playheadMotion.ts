@@ -3,6 +3,12 @@ import type { Seconds } from './clock'
 
 export const PLAYHEAD_RETURNS_AT: WidthFraction = 0.9
 
+export const PLAYHEAD_PLACES = { centre: 1 / 2, leftThird: 1 / 3, leftEdge: 1 / 10 } satisfies Record<
+  string,
+  WidthFraction
+>
+export type PlayheadPlace = keyof typeof PLAYHEAD_PLACES
+
 export interface PlayheadMotion {
   restingAt: WidthFraction
   playheadShare: number

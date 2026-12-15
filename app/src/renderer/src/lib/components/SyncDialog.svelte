@@ -10,8 +10,7 @@
     LoaderCircle,
     RefreshCw,
     Search,
-    Sparkles,
-    X
+    Sparkles
   } from '@lucide/svelte'
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
@@ -19,7 +18,6 @@
   import { getApp } from '$lib/context'
   import { loadPresets } from '$lib/convertPresetStore'
   import { FORMAT_NAMES, presetKey, presetLabel } from '$lib/convertPresets'
-  import { suspendModal } from '$lib/modal'
   import { buildTree, type TreeNode } from '$lib/library/tree'
   import { syncFraction } from '$lib/syncProgress'
   import { automaticResolutions, needsChoice } from '$lib/syncReview'
@@ -27,6 +25,8 @@
   import SyncChanges from './SyncChanges.svelte'
   import type { DeviceLibraryView, Volume } from '$lib/types'
   import type { SyncInspection, SyncPlan, SyncResolution } from '../../../../preload/engine'
+  import Modal from './Modal.svelte'
+  import ModalCloseButton from './ModalCloseButton.svelte'
 
   const COLLECTION_ID = 'collection'
 
@@ -36,7 +36,7 @@
     onclose
   }: { playlistId?: string; volumeId?: string; onclose: () => void } = $props()
 
-  const { library, keybinds } = getApp()
+  const { library } = getApp()
 
   const tree = $derived(library.playlistTree)
   const collectionRoot = $derived<TreeNode>({
@@ -566,15 +566,7 @@
   {/each}
 {/snippet}
 
-<dialog
-  {@attach suspendModal(keybinds)}
-  class="no-drag m-auto w-[820px] max-w-[calc(100vw-48px)] rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl shadow-black/60 backdrop:bg-black/60"
-  aria-label="Sync to USB"
-  onclose={() => onclose()}
-  onclick={(e) => {
-    if (e.target === e.currentTarget) e.currentTarget.close()
-  }}
->
+<Modal label="Sync to USB" class="w-[820px]" {onclose}>
   <form
     method="dialog"
     {@attach loadSelection(volumeId, refreshToken)}
@@ -587,14 +579,7 @@
   >
     <header class="flex h-12 shrink-0 items-center gap-3 border-b border-line-soft px-5">
       <h2 class="min-w-0 flex-1 text-[13px] font-semibold">Sync to USB</h2>
-      <button
-        type="button"
-        class="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg disabled:opacity-40"
-        aria-label="Close"
-        onclick={(e) => e.currentTarget.closest('dialog')?.close()}
-      >
-        <X class="size-4" />
-      </button>
+      <ModalCloseButton />
     </header>
 
     <div class="grid min-h-0 flex-1 grid-cols-2 divide-x divide-line-soft">
@@ -896,4 +881,4 @@
       {/if}
     </footer>
   </form>
-</dialog>
+</Modal>

@@ -12,6 +12,7 @@ export const SETTINGS_TABS = [
   'convert',
   'database',
   'keyboard',
+  'experiments',
   'developer'
 ] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]

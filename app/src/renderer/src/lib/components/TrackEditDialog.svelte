@@ -3,15 +3,16 @@
   import { SvelteSet } from 'svelte/reactivity'
   import { Music, X } from '@lucide/svelte'
   import { getApp } from '$lib/context'
-  import { suspendModal } from '$lib/modal'
   import { artworkUrl } from '$lib/api'
   import { TRACK_COLORS } from '$lib/format'
   import RatingStars from './RatingStars.svelte'
   import type { EditableField, Track, TrackEdit } from '$lib/types'
+  import Modal from './Modal.svelte'
+  import ModalCloseButton from './ModalCloseButton.svelte'
 
   let { tracks, onclose }: { tracks: Track[]; onclose: () => void } = $props()
 
-  const { library, keybinds } = getApp()
+  const { library } = getApp()
 
   type TextField = Exclude<EditableField, 'year' | 'trackNo' | 'rating' | 'color'>
   type Suggestions = 'artists' | 'albums' | 'genres' | 'labels'
@@ -157,15 +158,7 @@
     'h-7 w-full rounded-md border border-line bg-bg px-2 text-[12.5px] text-fg placeholder:text-faint select-text focus:border-accent/60 disabled:opacity-50'
 </script>
 
-<dialog
-  {@attach suspendModal(keybinds)}
-  class="no-drag m-auto max-h-[calc(100vh-48px)] w-[560px] max-w-[calc(100vw-48px)] overflow-hidden rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl shadow-black/60 backdrop:bg-black/60"
-  aria-label="Edit track info"
-  onclose={() => onclose()}
-  onclick={(e) => {
-    if (e.target === e.currentTarget && !saving) e.currentTarget.close()
-  }}
->
+<Modal label="Edit track info" class="w-[560px] overflow-hidden" locked={saving} {onclose}>
   <form
     class="flex max-h-[calc(100vh-48px)] flex-col"
     onsubmit={(e) => {
@@ -190,14 +183,7 @@
           {single ? single.path : 'Only the fields you change are saved to every selected track.'}
         </p>
       </div>
-      <button
-        type="button"
-        class="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
-        onclick={(e) => e.currentTarget.closest('dialog')?.close()}
-        aria-label="Close"
-      >
-        <X class="size-4" />
-      </button>
+      <ModalCloseButton />
     </header>
 
     <div class="grid min-h-0 grid-cols-2 gap-x-3 gap-y-2.5 overflow-y-auto px-5 py-4">
@@ -336,4 +322,4 @@
       {/each}
     </datalist>
   {/each}
-</dialog>
+</Modal>

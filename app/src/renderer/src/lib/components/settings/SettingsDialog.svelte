@@ -1,11 +1,11 @@
 <script lang="ts">
   import { getApp } from '$lib/context'
-  import { suspendModal } from '$lib/modal'
   import { ABOUT, SECTIONS, type SectionInfo, type SettingsSection } from './sections'
+  import Modal from '../Modal.svelte'
 
   let { initialSection = 'general', onclose }: { initialSection?: SettingsSection; onclose: () => void } = $props()
 
-  const { keybinds, backups } = getApp()
+  const { backups } = getApp()
 
   // svelte-ignore state_referenced_locally
   let section = $state<SettingsSection>(initialSection)
@@ -14,15 +14,7 @@
   void backups.refresh()
 </script>
 
-<dialog
-  {@attach suspendModal(keybinds)}
-  class="no-drag m-auto h-[600px] max-h-[calc(100vh-48px)] w-[780px] max-w-[calc(100vw-48px)] overflow-hidden rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl shadow-black/60 backdrop:bg-black/60"
-  aria-label="Settings"
-  onclose={() => onclose()}
-  onclick={(e) => {
-    if (e.target === e.currentTarget) e.currentTarget.close()
-  }}
->
+<Modal label="Settings" class="h-[600px] w-[780px] overflow-hidden" {onclose}>
   <div class="flex h-full">
     <nav class="flex w-48 shrink-0 flex-col gap-0.5 border-r border-line-soft bg-bg/50 p-3">
       <div class="px-2 pt-1 pb-3 text-[13px] font-semibold">Settings</div>
@@ -36,7 +28,7 @@
 
     <current.page title={current.label} />
   </div>
-</dialog>
+</Modal>
 
 {#snippet navItem(s: SectionInfo)}
   <button
