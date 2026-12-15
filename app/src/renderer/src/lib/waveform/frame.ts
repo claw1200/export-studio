@@ -1,3 +1,4 @@
+import type { Seconds } from '../deck/clock'
 import type { PhraseSection } from '../deck/sections'
 import type { Beatgrid, Cue } from '../types'
 import type { Waveform } from './data'
@@ -10,9 +11,10 @@ export interface TempoFlagMark {
 
 export type WidthFraction = number
 
-/** What the scrolling detail waveform shows around the playhead. */
+/** What the detail waveform shows around the playhead. */
 export interface DetailView {
-  position: number
+  position: Seconds
+  windowStart: Seconds
   playheadAt: WidthFraction
   zoom: number
   cues: Cue[]

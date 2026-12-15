@@ -5,7 +5,9 @@ import type { Waveform, WaveformMode } from '../waveform/data'
 import type { WidthFraction } from '../waveform/frame'
 import { gradientColors, pendingColors } from '../waveform/gradientColors'
 import { rgbGradient } from '../waveform/rgbGradient.svelte'
+import type { PlayheadMotion } from './playheadMotion'
 import type { Percent } from './stored'
+import { WaveformWindow } from './waveformWindow.svelte'
 import { WaveLoader, type WaveSamples } from './waves.svelte'
 
 /** What changed in the waveform preferences, so each deck can decide whether to fetch again. */
@@ -64,16 +66,25 @@ export const CUSTOM_RGB_COLORS = defineSetting('waveform.customRgbColors', {
 
 export type WaveformView = 'detail' | 'overview'
 
-export type PlayheadPlacement = 'centre' | 'leftThird'
+export type PlayheadPlacement = 'centre' | 'leftThird' | 'leftEdge'
 export const DEFAULT_PLAYHEAD_PLACEMENT: PlayheadPlacement = 'centre'
-const PLAYHEAD_AT: Record<PlayheadPlacement, WidthFraction> = { centre: 1 / 2, leftThird: 1 / 3 }
+const PLAYHEAD_AT: Record<PlayheadPlacement, WidthFraction> = { centre: 1 / 2, leftThird: 1 / 3, leftEdge: 1 / 10 }
 export const PLAYHEAD_PLACEMENT = defineSetting<PlayheadPlacement>('waveform.playheadPlacement', {
   tab: 'display',
   label: 'Playhead position',
-  description: 'Left third shows more of what is coming up.',
-  parse: oneOf(['centre', 'leftThird']),
+  description: 'Where the playhead starts from. Further left shows more of what is coming up.',
+  parse: oneOf(['centre', 'leftThird', 'leftEdge']),
   default: DEFAULT_PLAYHEAD_PLACEMENT,
   formerKeys: ['playheadPlacement']
+})
+
+export const DEFAULT_PLAYHEAD_MOVEMENT: Percent = 0
+export const PLAYHEAD_MOVEMENT = defineSetting<Percent>('waveform.playheadMovement', {
+  tab: 'display',
+  label: 'Playhead movement',
+  description: 'At 0% only the waveform moves. At 100% only the playhead does.',
+  parse: wholeNumberIn(0, 100),
+  default: DEFAULT_PLAYHEAD_MOVEMENT
 })
 
 export const MIN_HEIGHT_SCALE = 0.5
@@ -157,6 +168,10 @@ export class WaveformPrefs {
     return PLAYHEAD_PLACEMENT.value
   }
 
+  get playheadMovement(): Percent {
+    return PLAYHEAD_MOVEMENT.value
+  }
+
   subscribe(listener: (change: WaveformChange) => void): () => void {
     return this.changed.add(listener)
   }
@@ -228,8 +243,12 @@ export class WaveformPrefs {
     PLAYHEAD_PLACEMENT.set(placement)
   }
 
-  get playheadAt(): WidthFraction {
-    return PLAYHEAD_AT[this.playheadPlacement]
+  setPlayheadMovement(movement: Percent): void {
+    PLAYHEAD_MOVEMENT.set(movement)
+  }
+
+  get playheadMotion(): PlayheadMotion {
+    return { restingAt: PLAYHEAD_AT[this.playheadPlacement], playheadShare: this.playheadMovement / 100 }
   }
 
   setZoom(zoom: number): void {
@@ -244,6 +263,7 @@ export class WaveformPrefs {
 
 /** One deck's waveform samples, drawn as the shared preferences say. */
 export class WaveformDisplay {
+  readonly window: WaveformWindow
   private readonly waves = new WaveLoader()
   private readonly trackId: () => string | null
   private readonly isLoose: () => boolean
@@ -256,6 +276,7 @@ export class WaveformDisplay {
   ) {
     this.trackId = trackId
     this.isLoose = isLoose
+    this.window = new WaveformWindow(prefs)
     prefs.subscribe((change) => {
       if (change.kind === 'mode' || change.kind === 'rgbColorSource') this.reload()
       else if (change.mode !== prefs.mode) return
@@ -277,10 +298,6 @@ export class WaveformDisplay {
 
   get zoom(): number {
     return this.prefs.zoom
-  }
-
-  get playheadAt(): WidthFraction {
-    return this.prefs.playheadAt
   }
 
   get heightScales(): Record<WaveformView, number> {

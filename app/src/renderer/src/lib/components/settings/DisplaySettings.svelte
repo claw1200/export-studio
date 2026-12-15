@@ -3,11 +3,13 @@
   import { getApp } from '$lib/context'
   import {
     DEFAULT_FALL_BLOCKS_PER_QUALITY,
+    DEFAULT_PLAYHEAD_MOVEMENT,
     DEFAULT_PLAYHEAD_PLACEMENT,
     DEFAULT_QUALITIES,
     FALL_BLOCKS_PER_QUALITY_STEP,
     MAX_FALL_BLOCKS_PER_QUALITY,
     MAX_QUALITY,
+    PLAYHEAD_MOVEMENT,
     PLAYHEAD_PLACEMENT,
     THREE_BAND_SMOOTHING,
     WAVEFORM_QUALITIES,
@@ -45,7 +47,8 @@
   ]
   const PLAYHEAD_PLACEMENTS: Choice<PlayheadPlacement>[] = [
     { id: 'centre', label: 'Centre' },
-    { id: 'leftThird', label: 'Left third' }
+    { id: 'leftThird', label: 'Left third' },
+    { id: 'leftEdge', label: 'Left edge' }
   ]
 
   const defaults = allOf(
@@ -88,6 +91,11 @@
       () => waveform.fallBlocksPerQuality,
       DEFAULT_FALL_BLOCKS_PER_QUALITY,
       (blocks) => waveform.setFallBlocksPerQuality(blocks)
+    ),
+    setting(
+      () => waveform.playheadMovement,
+      DEFAULT_PLAYHEAD_MOVEMENT,
+      (movement) => waveform.setPlayheadMovement(movement)
     ),
     setting(
       () => waveform.playheadPlacement,
@@ -141,6 +149,16 @@
   </SettingsGroup>
 
   <SettingsGroup title="Waveforms">
+    <SettingSlider
+      label={PLAYHEAD_MOVEMENT.label}
+      description={PLAYHEAD_MOVEMENT.description}
+      min={0}
+      max={100}
+      step={5}
+      value={waveform.playheadMovement}
+      valueText="{waveform.playheadMovement}%"
+      onchange={(movement) => waveform.setPlayheadMovement(movement)}
+    />
     <SettingChoice
       label={PLAYHEAD_PLACEMENT.label}
       description={PLAYHEAD_PLACEMENT.description}

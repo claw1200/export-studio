@@ -1,10 +1,11 @@
 /** What the detail view draws over the waveform: loops, the beatgrid, cues and the playhead. */
 import { barBeatAt, countdownTo, firstIndexAtOrAfter } from '../beat'
 import { cueColor, hotCueLetter } from '../format'
+import type { Seconds } from '../deck/clock'
 import type { Beatgrid, Cue } from '../types'
 import { CUE_POINT_COLOR, LOOP_ACTIVE_COLOR, phraseColor, TEMPO_FLAG_COLOR } from './colors'
 import type { Waveform } from './data'
-import type { Frame, WidthFraction } from './frame'
+import type { Frame } from './frame'
 
 /** Beat handles, in CSS pixels. A vertical pill centered on each grid line, with a slightly larger hit box. */
 const HANDLE_W = 6
@@ -149,9 +150,8 @@ function paintSectionBounds(frame: Frame): void {
 
 export function gridHandleIndex(
   wf: Waveform,
-  position: number,
+  windowStart: Seconds,
   zoom: number,
-  playheadAt: WidthFraction,
   grid: Beatgrid | null,
   cssWidth: number,
   cssHeight: number,
@@ -161,13 +161,12 @@ export function gridHandleIndex(
   if (!grid?.times.length || !(cssWidth > 0) || !(cssHeight > 0) || !(zoom > 0) || !(wf.rate > 0)) return -1
   if (Math.abs(y - cssHeight / 2) > HANDLE_HIT_Y) return -1
   const pxPerSecond = wf.rate * zoom
-  const playheadX = cssWidth * playheadAt
-  const startMs = (position - playheadX / pxPerSecond) * 1000
-  const endMs = (position + (cssWidth - playheadX) / pxPerSecond) * 1000
+  const startMs = windowStart * 1000
+  const endMs = (windowStart + cssWidth / pxPerSecond) * 1000
   let best = -1
   let bestDx = Infinity
   eachVisibleBeat(grid.times, startMs, endMs, (i) => {
-    const dx = Math.abs(x - (playheadX + (grid.times[i] / 1000 - position) * pxPerSecond))
+    const dx = Math.abs(x - (grid.times[i] / 1000 - windowStart) * pxPerSecond)
     if (dx <= HANDLE_HIT_X && dx < bestDx) {
       bestDx = dx
       best = i
@@ -280,14 +279,15 @@ function nextCue(cues: Cue[], seconds: number): Cue | null {
 }
 
 function paintPill(frame: Frame, y: number, text: string, cue: Cue | null): void {
-  const { ctx, dpr, playheadX } = frame
+  const { ctx, pw, dpr, playheadX } = frame
   const height = Math.round(15 * dpr)
   const pad = Math.round(5 * dpr)
   const chip = cue ? Math.round(9 * dpr) : 0
   const gap = cue ? Math.round(4 * dpr) : 0
   const textWidth = Math.ceil(ctx.measureText(text).width)
   const width = pad * 2 + chip + gap + textWidth
-  const left = Math.round(playheadX - width / 2)
+  const centredLeft = Math.round(playheadX - width / 2)
+  const left = Math.max(0, Math.min(pw - width, centredLeft))
   const mid = y + height / 2
 
   ctx.fillStyle = 'rgba(10,11,14,0.82)'

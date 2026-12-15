@@ -151,6 +151,10 @@ export class Player {
     return this.deck.playing
   }
 
+  get scrubbing(): boolean {
+    return this.deck.scrubbing
+  }
+
   get position(): Seconds {
     return this.deck.position
   }
@@ -227,7 +231,7 @@ export class Player {
     return {
       position: this.position,
       playing: this.playing,
-      scrubbing: this.deck.scrubbing,
+      scrubbing: this.scrubbing,
       cuePoint: this.cuePoint
     }
   }
@@ -351,7 +355,7 @@ export class Player {
   seek(seconds: Seconds): void {
     const at = this.insideFile(seconds)
     this.leaveLoopOutside(at)
-    if (this.deck.scrubbing) {
+    if (this.scrubbing) {
       this.deck.scrubTo(at)
       this.deck.scrubEnd()
     } else this.deck.seek(at)
@@ -363,7 +367,7 @@ export class Player {
   }
 
   endScrub(): void {
-    if (!this.deck.scrubbing) return
+    if (!this.scrubbing) return
     this.leaveLoopOutside(this.position)
     this.deck.scrubEnd()
   }
@@ -494,7 +498,7 @@ export class Player {
     if (!this.playable) return
     const here = this.quantisedPlayhead()
     this.cuePoint = here
-    if (!this.playing && !this.deck.scrubbing) this.seek(here)
+    if (!this.playing && !this.scrubbing) this.seek(here)
   }
 
   setLoopOut(): void {

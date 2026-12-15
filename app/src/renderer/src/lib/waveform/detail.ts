@@ -1,4 +1,4 @@
-/** The scrolling waveform around the playhead, with everything drawn over it. */
+/** The waveform around the playhead, with everything drawn over it. */
 import type { WaveSamples } from '../deck/waves.svelte'
 import { drawAnalysisBands, drawRgbDetail } from './analysis'
 import { drawAtHeightScale } from './canvas'
@@ -18,9 +18,8 @@ import {
 import { drawSampleWave, waveStride } from './samples'
 
 function visibleRange(wf: Waveform, view: DetailView, cssWidth: number): [number, number] {
-  const playheadEntry = view.position * wf.rate
-  const entriesInView = cssWidth / view.zoom
-  return [playheadEntry - entriesInView * view.playheadAt, playheadEntry + entriesInView * (1 - view.playheadAt)]
+  const firstEntry = view.windowStart * wf.rate
+  return [firstEntry, firstEntry + cssWidth / view.zoom]
 }
 
 function paintWave(
