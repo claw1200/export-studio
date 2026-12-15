@@ -20,6 +20,7 @@
 >
   {#each options as o (o.id)}
     <button
+      type="button"
       class={[
         'rounded px-2 py-1',
         fillWidth && 'flex-1',

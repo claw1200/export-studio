@@ -252,7 +252,7 @@ export class Library {
     if (view?.type !== 'duplicates') return null
     const groups = new Map<string, number>()
     const tracks: Track[] = []
-    duplicateGroups(this.tracks, view.match, view.durationSlack).forEach((group, index) => {
+    duplicateGroups(this.tracks, view.rules).forEach((group, index) => {
       for (const track of rankCopies(group, this.playlistMembers)) {
         groups.set(track.id, index + 1)
         tracks.push(track)
@@ -872,7 +872,7 @@ export class Library {
   private async viewZipSources(view: View): Promise<ZipSource[]> {
     if (view.type === 'tracks') return this.zipSources(this.tracksMatching(view.filters), [])
     if (view.type === 'duplicates') {
-      return this.zipSources(duplicateGroups(this.tracks, view.match, view.durationSlack).flat(), [])
+      return this.zipSources(duplicateGroups(this.tracks, view.rules).flat(), [])
     }
     const paths = await window.api.expandPaths([view.directory])
     const collected = this.tracksByPath()

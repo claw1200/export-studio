@@ -1,7 +1,6 @@
 import { formatDuration } from '$lib/format'
-import { isDurationSlack } from '$lib/library/duplicates'
 import { getState, setState } from '$lib/settings'
-import type { DuplicateMatch, PlaylistMembership, Track, TrackViewFilters, View } from '$lib/types'
+import type { DuplicateRules, PlaylistMembership, Track, TrackViewFilters, View } from '$lib/types'
 import { introduceViews } from './defaults'
 import { looseFileId } from '../trackIds'
 
@@ -152,15 +151,50 @@ function isFilters(value: unknown): value is TrackViewFilters {
   )
 }
 
-function isDuplicateMatch(value: unknown): value is DuplicateMatch {
+function isTolerance(value: unknown): value is number | null {
+  return value === null || (typeof value === 'number' && value >= 0)
+}
+
+function isDuplicateRules(value: unknown): value is DuplicateRules {
   if (!value || typeof value !== 'object') return false
-  const match = value as DuplicateMatch
+  const rules = value as DuplicateRules
   return (
-    typeof match.title === 'boolean' &&
-    typeof match.artist === 'boolean' &&
-    typeof match.duration === 'boolean' &&
-    typeof match.fileSize === 'boolean'
+    ['off', 'exact', 'anyVersion', 'anyRemix'].includes(rules.title) &&
+    ['off', 'exact', 'shared'].includes(rules.artist) &&
+    [null, 'same', 'relative', 'adjacent'].includes(rules.key) &&
+    isTolerance(rules.bpmTolerance) &&
+    typeof rules.halfAndDoubleTime === 'boolean' &&
+    isTolerance(rules.durationTolerance) &&
+    typeof rules.fileSize === 'boolean'
   )
+}
+
+interface OnOffDuplicateView {
+  type: 'duplicates'
+  match: { title: boolean; artist: boolean; duration: boolean; fileSize: boolean }
+  durationSlack: number
+}
+
+function isOnOffDuplicateView(value: unknown): value is OnOffDuplicateView {
+  if (!value || typeof value !== 'object') return false
+  const view = value as OnOffDuplicateView
+  return view.type === 'duplicates' && !!view.match && typeof view.match === 'object'
+}
+
+/** Views saved before duplicates had more than on and off for each field. */
+function upgradeView(stored: unknown): unknown {
+  if (!isOnOffDuplicateView(stored)) return stored
+  const { match, durationSlack, ...view } = stored
+  const rules: DuplicateRules = {
+    title: match.title ? 'exact' : 'off',
+    artist: match.artist ? 'exact' : 'off',
+    key: null,
+    bpmTolerance: null,
+    halfAndDoubleTime: false,
+    durationTolerance: match.duration ? durationSlack : null,
+    fileSize: match.fileSize
+  }
+  return { ...view, rules }
 }
 
 function isView(value: unknown): value is View {
@@ -169,13 +203,13 @@ function isView(value: unknown): value is View {
   if (typeof view.id !== 'string' || !view.id || typeof view.name !== 'string') return false
   if (view.type === 'tracks') return isFilters(view.filters)
   if (view.type === 'files') return typeof view.directory === 'string' && typeof view.showInCollection === 'boolean'
-  if (view.type === 'duplicates') return isDuplicateMatch(view.match) && isDurationSlack(view.durationSlack)
+  if (view.type === 'duplicates') return isDuplicateRules(view.rules)
   return false
 }
 
 /** Drops views this build no longer understands, including a saved Damaged tracks view. */
 export function keepViews(value: unknown): View[] {
-  return Array.isArray(value) ? value.filter(isView) : []
+  return Array.isArray(value) ? value.map(upgradeView).filter(isView) : []
 }
 
 function readStoredViews(): View[] {

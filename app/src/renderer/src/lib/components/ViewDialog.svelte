@@ -2,9 +2,10 @@
   import { untrack } from 'svelte'
   import { getApp } from '$lib/context'
   import { api } from '$lib/api'
-  import { emptyDuplicateMatch } from '$lib/library/duplicates'
+  import { defaultDuplicateRules, identifiesSong } from '$lib/library/duplicates'
   import { emptyFilters, formatDurationInput, parseDurationInput } from '$lib/library/views'
-  import type { DuplicateMatch, DurationSlack, PlaylistMembership, TrackViewFilters, View } from '$lib/types'
+  import type { DuplicateRules, PlaylistMembership, TrackViewFilters, View } from '$lib/types'
+  import DuplicateRulesFields from './DuplicateRulesFields.svelte'
   import Modal from './Modal.svelte'
 
   let { view = null, onclose }: { view?: View | null; onclose: () => void } = $props()
@@ -13,14 +14,12 @@
 
   const opened = untrack(() => view)
   const initial = opened?.type === 'tracks' ? opened.filters : emptyFilters()
-  const initialMatch = opened?.type === 'duplicates' ? opened.match : emptyDuplicateMatch()
   let name = $state(opened?.name ?? '')
   let kind = $state<'tracks' | 'files' | 'duplicates'>(
     opened?.type === 'tracks' || opened?.type === 'files' || opened?.type === 'duplicates' ? opened.type : 'tracks'
   )
   let filters = $state<TrackViewFilters>({ ...initial, keys: [...initial.keys] })
-  let match = $state<DuplicateMatch>({ ...initialMatch })
-  let durationSlack = $state<DurationSlack>(opened?.type === 'duplicates' ? opened.durationSlack : 2)
+  let rules = $state<DuplicateRules>(opened?.type === 'duplicates' ? { ...opened.rules } : defaultDuplicateRules())
   let directory = $state(opened?.type === 'files' ? opened.directory : '')
   let showInCollection = $state(opened?.type === 'files' ? opened.showInCollection : true)
   let bpmMin = $state(initial.bpmMin == null ? '' : String(initial.bpmMin))
@@ -43,13 +42,6 @@
     { id: 'any', label: 'Any' },
     { id: 'in', label: 'In a playlist' },
     { id: 'out', label: 'Not in a playlist' }
-  ]
-
-  const slacks: { value: DurationSlack; label: string }[] = [
-    { value: 0, label: 'Exact' },
-    { value: 1, label: '1s' },
-    { value: 2, label: '2s' },
-    { value: 5, label: '5s' }
   ]
 
   const blurbs = {
@@ -104,22 +96,11 @@
       return true
     }
     if (kind === 'duplicates') {
-      if (!match.title && !match.artist && !match.duration && !match.fileSize) {
-        error = 'Turn on at least one field'
+      if (!identifiesSong(rules)) {
+        error = 'Turn on title, artist or file size'
         return false
       }
-      library.saveView({
-        id,
-        name: trimmed,
-        type: 'duplicates',
-        match: {
-          title: match.title,
-          artist: match.artist,
-          duration: match.duration,
-          fileSize: match.fileSize
-        },
-        durationSlack
-      })
+      library.saveView({ id, name: trimmed, type: 'duplicates', rules: { ...rules } })
       return true
     }
     const low = parseBpm(bpmMin)
@@ -339,63 +320,7 @@
           Show files already in the collection
         </label>
       {:else if kind === 'duplicates'}
-        <div class="mt-4 grid grid-cols-2 gap-2">
-          <label class="flex items-center gap-2 text-[12.5px] text-muted">
-            <input type="checkbox" class="accent-accent" bind:checked={match.title} />
-            Same title
-          </label>
-          <label class="flex items-center gap-2 text-[12.5px] text-muted">
-            <input type="checkbox" class="accent-accent" bind:checked={match.artist} />
-            Same artist
-          </label>
-          <label class="flex items-center gap-2 text-[12.5px] text-muted">
-            <input type="checkbox" class="accent-accent" bind:checked={match.duration} />
-            Duration
-          </label>
-          <label class="flex items-center gap-2 text-[12.5px] text-muted">
-            <input type="checkbox" class="accent-accent" bind:checked={match.fileSize} />
-            Same file size
-          </label>
-        </div>
-        <p class="mt-3 text-[11.5px] leading-snug text-faint">
-          Filter tracks that are suspected to be duplicates of each other.
-        </p>
-        {#if match.title || match.fileSize}
-          <p class="mt-1.5 text-[11.5px] leading-snug text-faint">
-            {[
-              match.title ? 'Tracks with no title are left out.' : '',
-              match.fileSize ? 'Tracks with an unknown size are left out.' : ''
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          </p>
-        {/if}
-        {#if match.duration && !match.title && !match.artist && !match.fileSize}
-          <p class="mt-1.5 text-[11.5px] leading-snug text-faint">
-            Duration alone groups every track of a similar length. Turn on title, artist, or file size to narrow it.
-          </p>
-        {/if}
-        {#if match.duration}
-          <div class="mt-4">
-            <span class="mb-1.5 block text-[11px] font-medium text-faint">Duration tolerance</span>
-            <div class="flex rounded-md bg-bg p-0.5" role="radiogroup" aria-label="Duration tolerance">
-              {#each slacks as slack (slack.value)}
-                <button
-                  type="button"
-                  class={[
-                    'h-7 flex-1 rounded-[5px] text-[12px]',
-                    durationSlack === slack.value ? 'bg-raised font-medium text-fg' : 'text-muted hover:text-fg'
-                  ]}
-                  role="radio"
-                  aria-checked={durationSlack === slack.value}
-                  onclick={() => (durationSlack = slack.value)}
-                >
-                  {slack.label}
-                </button>
-              {/each}
-            </div>
-          </div>
-        {/if}
+        <DuplicateRulesFields bind:rules />
       {/if}
 
       {#if error}

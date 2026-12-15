@@ -297,18 +297,18 @@ export interface RestoreResult {
 /** Whether a track-list view keeps tracks that sit in a normal playlist. */
 export type PlaylistMembership = 'any' | 'in' | 'out'
 
-/** Fields that must agree before two tracks count as the same recording. */
-export interface DuplicateMatch {
-  title: boolean
-  artist: boolean
-  /** Whole seconds, compared within the view's duration tolerance. */
-  duration: boolean
-  /** Exact byte size. Tracks with an unknown size are left out. */
+/** What must agree before two tracks are grouped. Null turns a field off. */
+export interface DuplicateRules {
+  title: 'off' | 'exact' | 'anyVersion' | 'anyRemix'
+  artist: 'off' | 'exact' | 'shared'
+  /** The loosest key match accepted. */
+  key: 'same' | 'relative' | 'adjacent' | null
+  bpmTolerance: number | null
+  halfAndDoubleTime: boolean
+  /** Seconds. */
+  durationTolerance: number | null
   fileSize: boolean
 }
-
-/** Whole seconds of duration tolerance. 0 means the durations must be equal. */
-export type DurationSlack = 0 | 1 | 2 | 5
 
 /** Measurements from a container header. Null fields are absent when the cached probe still applies. */
 export interface AudioProbe {
@@ -351,7 +351,7 @@ export interface TrackViewFilters {
 export type View =
   | { id: string; name: string; type: 'tracks'; filters: TrackViewFilters }
   | { id: string; name: string; type: 'files'; directory: string; showInCollection: boolean }
-  | { id: string; name: string; type: 'duplicates'; match: DuplicateMatch; durationSlack: DurationSlack }
+  | { id: string; name: string; type: 'duplicates'; rules: DuplicateRules }
 
 export type Source =
   | { type: 'collection' }
