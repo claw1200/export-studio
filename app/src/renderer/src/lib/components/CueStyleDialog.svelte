@@ -2,12 +2,12 @@
   import { getApp } from '$lib/context'
   import { memorySummary, padRules, type MemorySummary, type PadRule } from '$lib/cueStyle'
   import { ipcErrorMessage } from '$lib/ipcError'
-  import { suspendModal } from '$lib/modal'
   import type { CueSort, CueStyle } from '../../../../preload/autoCue'
+  import Modal from './Modal.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
 
-  const { keybinds, library } = getApp()
+  const { library } = getApp()
   const paletteIds = library.cuePalette.ids
   const learn = (sort: CueSort): Promise<CueStyle> =>
     window.api.learnCueStyle(paletteIds, sort).then((json) => JSON.parse(json) as CueStyle)
@@ -17,15 +17,7 @@
   ]
 </script>
 
-<dialog
-  {@attach suspendModal(keybinds)}
-  class="no-drag m-auto w-[460px] max-w-[calc(100vw-48px)] rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl shadow-black/60 backdrop:bg-black/60"
-  aria-label="What the cue palette teaches"
-  onclose={() => onclose()}
-  onclick={(e) => {
-    if (e.target === e.currentTarget) e.currentTarget.close()
-  }}
->
+<Modal label="What the cue palette teaches" class="w-[460px]" {onclose}>
   <form method="dialog" class="p-5">
     <h2 class="text-[13.5px] font-semibold">What the cue palette teaches</h2>
     <p class="mt-1 text-[12px] text-muted">
@@ -50,7 +42,7 @@
       <button value="close" class="h-7 primary-button px-3 text-[12.5px]"> Done </button>
     </div>
   </form>
-</dialog>
+</Modal>
 
 {#snippet nothingLearnt()}
   <p class="text-[12px] text-faint">No habit shows up often enough to learn.</p>

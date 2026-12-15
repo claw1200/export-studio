@@ -13,6 +13,7 @@
     WAVEFORM_QUALITIES,
     type PlayheadPlacement
   } from '$lib/deck/display.svelte'
+  import { ROLLING_WAVEFORM } from '$lib/experiments/rollingWaveform'
   import { PLAYERS } from '$lib/hardware/players'
   import {
     BROWSER_ROW_HEIGHT,
@@ -141,13 +142,15 @@
   </SettingsGroup>
 
   <SettingsGroup title="Waveforms">
-    <SettingChoice
-      label={PLAYHEAD_PLACEMENT.label}
-      description={PLAYHEAD_PLACEMENT.description}
-      options={PLAYHEAD_PLACEMENTS}
-      current={waveform.playheadPlacement}
-      onpick={(placement) => waveform.setPlayheadPlacement(placement)}
-    />
+    {#if !ROLLING_WAVEFORM.value}
+      <SettingChoice
+        label={PLAYHEAD_PLACEMENT.label}
+        description={PLAYHEAD_PLACEMENT.description}
+        options={PLAYHEAD_PLACEMENTS}
+        current={waveform.playheadPlacement}
+        onpick={(placement) => waveform.setPlayheadPlacement(placement)}
+      />
+    {/if}
     {@render qualitySlider('rgb')}
     {@render qualitySlider('3band')}
     <SettingSlider

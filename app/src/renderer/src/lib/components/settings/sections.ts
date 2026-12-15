@@ -6,6 +6,7 @@ import {
   Database,
   FileJson,
   FileAudio,
+  FlaskConical,
   Info,
   Keyboard,
   Monitor,
@@ -22,6 +23,7 @@ import ConvertSettings from './ConvertSettings.svelte'
 import DatabaseSettings from './DatabaseSettings.svelte'
 import DeveloperSettings from './DeveloperSettings.svelte'
 import DisplaySettings from './DisplaySettings.svelte'
+import ExperimentsSettings from './ExperimentsSettings.svelte'
 import GeneralSettings from './GeneralSettings.svelte'
 import KeyboardSettings from './KeyboardSettings.svelte'
 import MixSettings from './MixSettings.svelte'
@@ -46,6 +48,7 @@ export const SECTIONS: SectionInfo[] = [
   { id: 'convert', label: 'Convert formats', icon: FileAudio, page: ConvertSettings },
   { id: 'database', label: 'Database & files', icon: Database, page: DatabaseSettings },
   { id: 'keyboard', label: 'Keyboard shortcuts', icon: Keyboard, page: KeyboardSettings },
+  { id: 'experiments', label: 'Experiments', icon: FlaskConical, page: ExperimentsSettings },
   { id: 'developer', label: 'Developer options', icon: Wrench, page: DeveloperSettings },
   { id: 'configFile', label: 'Config file', icon: FileJson, page: ConfigFileSettings }
 ]

@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { getApp } from '$lib/context'
-  import { suspendModal } from '$lib/modal'
+  import Modal from './Modal.svelte'
 
   let {
     title,
@@ -20,19 +19,9 @@
     onclose: () => void
     children?: Snippet
   } = $props()
-
-  const { keybinds } = getApp()
 </script>
 
-<dialog
-  {@attach suspendModal(keybinds)}
-  class="no-drag m-auto w-[380px] max-w-[calc(100vw-48px)] rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl shadow-black/60 backdrop:bg-black/60"
-  aria-label={title}
-  onclose={() => onclose()}
-  onclick={(e) => {
-    if (e.target === e.currentTarget) e.currentTarget.close()
-  }}
->
+<Modal label={title} class="w-[380px]" {onclose}>
   <form
     method="dialog"
     class="p-5"
@@ -58,4 +47,4 @@
       </button>
     </div>
   </form>
-</dialog>
+</Modal>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { BEATS_PER_BAR, nearestBeatIndex } from '$lib/beat'
+  import type { Seconds } from '$lib/deck/clock'
   import { getPlayer } from '$lib/deck/context'
   import { formatBeatLength, formatBpm, formatClock } from '$lib/format'
   import {
@@ -37,9 +38,9 @@
   let flagShapes: FlagShape[] = []
 
   const pxPerSecond = (): number => (player.waveform?.rate ?? 0) * player.display.zoom
-  const playheadX = (): number => width * player.display.playheadAt
-  const xOf = (ms: number): number => playheadX() + (ms / 1000 - player.position) * pxPerSecond()
-  const msAt = (x: number): number => (player.position + (x - playheadX()) / Math.max(pxPerSecond(), 1e-6)) * 1000
+  const windowStart = (): Seconds => player.display.window.start
+  const xOf = (ms: number): number => (ms / 1000 - windowStart()) * pxPerSecond()
+  const msAt = (x: number): number => (windowStart() + x / Math.max(pxPerSecond(), 1e-6)) * 1000
   const localX = (e: MouseEvent): number => e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left
   const nearest = (values: number[], target: number): number =>
     values.reduce((best, value) => (Math.abs(value - target) < Math.abs(best - target) ? value : best))

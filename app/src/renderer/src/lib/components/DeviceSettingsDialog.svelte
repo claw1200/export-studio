@@ -1,13 +1,14 @@
 <script lang="ts">
-  import { ArrowDown, ArrowUp, LoaderCircle, RefreshCw, X } from '@lucide/svelte'
+  import { ArrowDown, ArrowUp, LoaderCircle, RefreshCw } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api } from '$lib/api'
   import { getApp } from '$lib/context'
-  import { suspendModal } from '$lib/modal'
   import type { DeviceMenuSlot, DeviceSettings } from '../../../../preload/engine'
+  import Modal from './Modal.svelte'
+  import ModalCloseButton from './ModalCloseButton.svelte'
 
   let { volumeId, onclose }: { volumeId: string; onclose: () => void } = $props()
-  const { library, keybinds } = getApp()
+  const { library } = getApp()
   const volume = $derived(library.devices.find((item) => item.id === volumeId))
   let settings = $state<DeviceSettings | null>(null)
   let initial = $state('')
@@ -148,20 +149,9 @@
   </section>
 {/snippet}
 
-<dialog
-  {@attach suspendModal(keybinds)}
-  class="no-drag m-auto w-[660px] max-w-[calc(100vw-32px)] overflow-hidden rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl shadow-black/60 backdrop:bg-black/60"
-  aria-label="Device settings"
-  {onclose}
-  oncancel={(event) => {
-    if (saving) event.preventDefault()
-  }}
-  onclick={(event) => {
-    if (!saving && event.target === event.currentTarget) event.currentTarget.close()
-  }}
->
+<Modal label="Device settings" class="w-[660px] overflow-hidden" locked={saving} {onclose}>
   <form
-    class="flex max-h-[calc(100dvh-32px)] flex-col"
+    class="flex max-h-[calc(100vh-48px)] flex-col"
     onsubmit={(event) => {
       event.preventDefault()
       void save()
@@ -181,16 +171,7 @@
       >
         <RefreshCw class="size-3.5" />
       </button>
-      <button
-        type="button"
-        class="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-hover disabled:opacity-40"
-        aria-label="Close"
-        title="Close"
-        disabled={saving}
-        onclick={(event) => event.currentTarget.closest('dialog')?.close()}
-      >
-        <X class="size-4" />
-      </button>
+      <ModalCloseButton />
     </header>
     <nav class="flex shrink-0 gap-4 border-b border-line-soft px-5" aria-label="Settings sections">
       {#each ['display', 'browse', 'colors'] as item (item)}
@@ -325,4 +306,4 @@
       </button>
     </footer>
   </form>
-</dialog>
+</Modal>

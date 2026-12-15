@@ -3,12 +3,12 @@
   import { FolderOpen, LoaderCircle } from '@lucide/svelte'
   import { api } from '$lib/api'
   import { getApp } from '$lib/context'
-  import { suspendModal } from '$lib/modal'
   import type { MissingScan, Track } from '$lib/types'
+  import Modal from './Modal.svelte'
 
   let { tracks, onclose }: { tracks: Track[]; onclose: () => void } = $props()
 
-  const { library, keybinds } = getApp()
+  const { library } = getApp()
 
   let everything = $state(false)
   let folder = $state<string | null>(null)
@@ -77,16 +77,7 @@
   }
 </script>
 
-<dialog
-  {@attach suspendModal(keybinds)}
-  class="no-drag m-auto w-[520px] max-w-[calc(100vw-48px)] rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl shadow-black/60 backdrop:bg-black/60"
-  aria-label="Auto-relocate missing tracks"
-  onclose={() => onclose()}
-  onclick={(e) => {
-    if (applying) return
-    if (e.target === e.currentTarget) e.currentTarget.close()
-  }}
->
+<Modal label="Auto-relocate missing tracks" class="w-[520px]" locked={applying} {onclose}>
   <form
     method="dialog"
     class="p-5"
@@ -200,4 +191,4 @@
       </button>
     </div>
   </form>
-</dialog>
+</Modal>

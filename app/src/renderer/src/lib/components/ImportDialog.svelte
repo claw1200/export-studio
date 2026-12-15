@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { Folder, FolderOpen, History, ListMusic, LoaderCircle, X } from '@lucide/svelte'
+  import { Folder, FolderOpen, History, ListMusic, LoaderCircle } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api } from '$lib/api'
   import { getApp } from '$lib/context'
-  import { suspendModal } from '$lib/modal'
   import { syncPhaseLabel } from '$lib/syncProgress'
   import type { PlaylistPolicy, UsbImportPreview, UsbImportResult } from '$lib/types'
+  import Modal from './Modal.svelte'
+  import ModalCloseButton from './ModalCloseButton.svelte'
 
   const POLICIES: { value: PlaylistPolicy; label: string; hint: string }[] = [
     {
@@ -27,7 +28,7 @@
 
   let { volumeId, onclose }: { volumeId: string; onclose: () => void } = $props()
 
-  const { library, keybinds } = getApp()
+  const { library } = getApp()
 
   const volume = $derived(library.devices.find((item) => item.id === volumeId) ?? null)
 
@@ -95,19 +96,7 @@
   const STATUS_LABEL = { reuse: 'In library', copy: 'New', missing: 'File missing' } as const
 </script>
 
-<dialog
-  {@attach suspendModal(keybinds)}
-  class="no-drag m-auto w-[720px] max-w-[calc(100vw-48px)] rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl shadow-black/60 backdrop:bg-black/60"
-  aria-label="Import from device"
-  onclose={() => onclose()}
-  onclick={(e) => {
-    if (locked) return
-    if (e.target === e.currentTarget) e.currentTarget.close()
-  }}
-  oncancel={(e) => {
-    if (locked) e.preventDefault()
-  }}
->
+<Modal label="Import from device" class="w-[720px]" {locked} {onclose}>
   <form
     method="dialog"
     class="flex max-h-[calc(100vh-48px)] flex-col"
@@ -119,15 +108,7 @@
   >
     <header class="flex h-12 shrink-0 items-center gap-3 border-b border-line-soft px-5">
       <h2 class="min-w-0 flex-1 truncate text-[13px] font-semibold">Import from {volume?.name ?? 'device'}</h2>
-      <button
-        type="button"
-        class="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg disabled:opacity-40"
-        aria-label="Close"
-        disabled={locked}
-        onclick={(e) => e.currentTarget.closest('dialog')?.close()}
-      >
-        <X class="size-4" />
-      </button>
+      <ModalCloseButton />
     </header>
 
     <div class="min-h-0 flex-1 overflow-y-auto p-5">
@@ -321,4 +302,4 @@
       {/if}
     </footer>
   </form>
-</dialog>
+</Modal>

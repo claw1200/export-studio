@@ -1,15 +1,15 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { getApp } from '$lib/context'
-  import { suspendModal } from '$lib/modal'
   import { api } from '$lib/api'
   import { emptyDuplicateMatch } from '$lib/library/duplicates'
   import { emptyFilters, formatDurationInput, parseDurationInput } from '$lib/library/views'
   import type { DuplicateMatch, DurationSlack, PlaylistMembership, TrackViewFilters, View } from '$lib/types'
+  import Modal from './Modal.svelte'
 
   let { view = null, onclose }: { view?: View | null; onclose: () => void } = $props()
 
-  const { library, keybinds } = getApp()
+  const { library } = getApp()
 
   const opened = untrack(() => view)
   const initial = opened?.type === 'tracks' ? opened.filters : emptyFilters()
@@ -159,15 +159,7 @@
   }
 </script>
 
-<dialog
-  {@attach suspendModal(keybinds)}
-  class="no-drag m-auto max-h-[calc(100vh-48px)] w-[520px] max-w-[calc(100vw-48px)] overflow-hidden rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl shadow-black/60 backdrop:bg-black/60"
-  aria-label={creating ? 'New view' : 'Edit view'}
-  onclose={() => onclose()}
-  onclick={(e) => {
-    if (e.target === e.currentTarget) e.currentTarget.close()
-  }}
->
+<Modal label={creating ? 'New view' : 'Edit view'} class="w-[520px] overflow-hidden" {onclose}>
   <form
     method="dialog"
     class="flex max-h-[calc(100vh-48px)] flex-col"
@@ -420,4 +412,4 @@
       </button>
     </div>
   </form>
-</dialog>
+</Modal>

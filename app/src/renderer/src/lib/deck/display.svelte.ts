@@ -1,3 +1,4 @@
+import { ROLLING_WAVEFORM, rollingPlayheadMotion } from '../experiments/rollingWaveform'
 import { Listeners } from '../listeners'
 import { whenSettingChanges } from '../settingChanges.svelte'
 import { defineSetting, flag, getState, numberIn, oneOf, type Setting, setState, wholeNumberIn } from '../settings'
@@ -5,7 +6,9 @@ import type { Waveform, WaveformMode } from '../waveform/data'
 import type { WidthFraction } from '../waveform/frame'
 import { gradientColors, pendingColors } from '../waveform/gradientColors'
 import { rgbGradient } from '../waveform/rgbGradient.svelte'
+import type { PlayheadMotion } from './playheadMotion'
 import type { Percent } from './stored'
+import { WaveformWindow } from './waveformWindow.svelte'
 import { WaveLoader, type WaveSamples } from './waves.svelte'
 
 /** What changed in the waveform preferences, so each deck can decide whether to fetch again. */
@@ -228,8 +231,9 @@ export class WaveformPrefs {
     PLAYHEAD_PLACEMENT.set(placement)
   }
 
-  get playheadAt(): WidthFraction {
-    return PLAYHEAD_AT[this.playheadPlacement]
+  get playheadMotion(): PlayheadMotion {
+    if (ROLLING_WAVEFORM.value) return rollingPlayheadMotion()
+    return { restingAt: PLAYHEAD_AT[this.playheadPlacement], slidesBackAt: 1, playheadShare: 0 }
   }
 
   setZoom(zoom: number): void {
@@ -244,6 +248,7 @@ export class WaveformPrefs {
 
 /** One deck's waveform samples, drawn as the shared preferences say. */
 export class WaveformDisplay {
+  readonly window: WaveformWindow
   private readonly waves = new WaveLoader()
   private readonly trackId: () => string | null
   private readonly isLoose: () => boolean
@@ -256,6 +261,7 @@ export class WaveformDisplay {
   ) {
     this.trackId = trackId
     this.isLoose = isLoose
+    this.window = new WaveformWindow(prefs)
     prefs.subscribe((change) => {
       if (change.kind === 'mode' || change.kind === 'rgbColorSource') this.reload()
       else if (change.mode !== prefs.mode) return
@@ -277,10 +283,6 @@ export class WaveformDisplay {
 
   get zoom(): number {
     return this.prefs.zoom
-  }
-
-  get playheadAt(): WidthFraction {
-    return this.prefs.playheadAt
   }
 
   get heightScales(): Record<WaveformView, number> {

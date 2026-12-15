@@ -24,6 +24,14 @@
 
   const secondsPerPixel = (): number => (player.waveform ? 1 / (player.waveform.rate * player.display.zoom) : 0)
 
+  $effect.pre(() => {
+    player.display.window.follow({
+      position: player.position,
+      visibleSpan: width * secondsPerPixel(),
+      scrubbing: player.scrubbing
+    })
+  })
+
   function pointOf(e: PointerEvent): { x: number; y: number } | null {
     if (!(e.currentTarget instanceof HTMLElement)) return null
     const rect = e.currentTarget.getBoundingClientRect()
@@ -35,9 +43,8 @@
     if (!player.grid.editing || !wf || !point || !width || !height) return -1
     return gridHandleIndex(
       wf,
-      player.position,
+      player.display.window.start,
       player.display.zoom,
-      player.display.playheadAt,
       player.displayGrid,
       width,
       height,
@@ -62,7 +69,8 @@
       player.display.mode,
       {
         position: player.position,
-        playheadAt: player.display.playheadAt,
+        windowStart: player.display.window.start,
+        playheadAt: player.display.window.playheadAt,
         zoom: player.display.zoom,
         cues: player.displayCues,
         beatgrid: player.displayGrid,
