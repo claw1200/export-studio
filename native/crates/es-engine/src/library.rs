@@ -1153,7 +1153,9 @@ mod tests {
         let tags = es_tags::Edit { artist: Some("A; B".into()), ..es_tags::Edit::default() };
         let tagged = flac_with(&directory.path().join("tagged.flac"), &tags);
         let removed = flac_with(&directory.path().join("removed.flac"), &tags);
-        let ids = service.track_import(&[tagged, removed.clone()], None, false, Semicolon).unwrap().ids;
+        let imported = service.track_import(&[tagged, removed.clone()], None, false, Semicolon).unwrap();
+        let removed_in_collection = imported.tracks.iter().find(|t| t.path.ends_with("removed.flac")).unwrap();
+        let ids = &imported.ids;
         let edited = TrackEdit {
             title: Some("Mine".into()),
             artist: Some("A".into()),
@@ -1162,17 +1164,17 @@ mod tests {
             color: Some(2),
             ..TrackEdit::default()
         };
-        service.track_update(&ids, &edited, false).unwrap();
+        service.track_update(ids, &edited, false).unwrap();
         std::fs::remove_file(&removed).unwrap();
 
-        let updated = service.track_update_from_files(&ids, Semicolon).unwrap();
+        let updated = service.track_update_from_files(ids, Semicolon).unwrap();
 
         assert_eq!(updated.tracks.len(), 1);
         let track = &updated.tracks[0];
         assert_eq!((track.title.as_str(), track.artist.as_str(), track.genre.as_str()), ("Mine", "A; B", "House"));
         assert_eq!((track.rating, track.color), (4, 2));
-        assert_eq!(updated.failed.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), [removed]);
-        assert!(service.track_update_from_files(&ids, Semicolon).unwrap().tracks.is_empty());
+        assert_eq!(updated.failed.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), [&removed_in_collection.path]);
+        assert!(service.track_update_from_files(ids, Semicolon).unwrap().tracks.is_empty());
     }
 
     #[test]
