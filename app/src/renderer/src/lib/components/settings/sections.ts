@@ -1,4 +1,3 @@
-import type { Component } from 'svelte'
 import type { SettingsTab } from '$lib/settings'
 import {
   AudioWaveform,
@@ -23,6 +22,7 @@ import ConvertSettings from './ConvertSettings.svelte'
 import DatabaseSettings from './DatabaseSettings.svelte'
 import DeveloperSettings from './DeveloperSettings.svelte'
 import DisplaySettings from './DisplaySettings.svelte'
+import type { SettingsPageComponent } from './experiments'
 import ExperimentsSettings from './ExperimentsSettings.svelte'
 import GeneralSettings from './GeneralSettings.svelte'
 import KeyboardSettings from './KeyboardSettings.svelte'
@@ -35,7 +35,7 @@ export type SectionInfo = {
   id: SettingsSection
   label: string
   icon: typeof Keyboard
-  page: Component<{ title: string }>
+  page: SettingsPageComponent
 }
 
 export const SECTIONS: SectionInfo[] = [
