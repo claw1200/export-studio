@@ -15,6 +15,7 @@ import {
   Palette,
   Pencil,
   Plus,
+  RefreshCw,
   ScanSearch,
   Star,
   Tag,
@@ -130,7 +131,7 @@ export function trackMenu(library: Library, decks: Decks, tracks: Track[], actio
   const rating = shared(tracks, 'rating')
   const missing = tracks.filter((t) => t.missing && !isDeviceTrack(t.id))
   const device = tracks.some((t) => isDeviceTrack(t.id))
-  const analysable = tracks.filter((t) => !t.missing && !t.streaming)
+  const onDisk = tracks.filter((t) => !t.missing && !t.streaming)
   const presets = loadPresets()
   return tidy([
     tracks.length > 1 && { kind: 'header', label: `${tracks.length} tracks` },
@@ -140,6 +141,12 @@ export function trackMenu(library: Library, decks: Decks, tracks: Track[], actio
       shortcut: actions.shortcut('library.editInfo'),
       disabled: locked,
       onselect: () => actions.edit(tracks)
+    },
+    !device && {
+      label: 'Update metadata',
+      icon: RefreshCw,
+      disabled: locked || !onDisk.length,
+      onselect: () => void library.updateFromFiles(onDisk)
     },
     !device && SEPARATOR,
     !device && {
@@ -216,12 +223,12 @@ export function trackMenu(library: Library, decks: Decks, tracks: Track[], actio
     !device && SEPARATOR,
     !device && {
       label:
-        (analysable.length && analysable.every((t) => t.analysed) ? 'Re-analyse' : 'Analyse') +
-        (analysable.length > 1 ? ` ${analysable.length} tracks` : ''),
+        (onDisk.length && onDisk.every((t) => t.analysed) ? 'Re-analyse' : 'Analyse') +
+        (onDisk.length > 1 ? ` ${onDisk.length} tracks` : ''),
       icon: AudioWaveform,
       shortcut: actions.shortcut('library.analyse'),
-      disabled: locked || !analysable.length,
-      onselect: () => actions.analyse(analysable)
+      disabled: locked || !onDisk.length,
+      onselect: () => actions.analyse(onDisk)
     },
     !device &&
       cuesEntry(locked, library.cuePalette, ids, {
@@ -231,12 +238,12 @@ export function trackMenu(library: Library, decks: Decks, tracks: Track[], actio
     !device && {
       label: 'Convert file type',
       icon: FileAudio,
-      disabled: locked || !analysable.length,
+      disabled: locked || !onDisk.length,
       items: presets.length
         ? presets.map((preset) => ({
             label: presetLabel(preset),
-            disabled: analysable.length === 1 && matchesPreset(analysable[0], preset),
-            onselect: () => actions.convert(analysable, preset)
+            disabled: onDisk.length === 1 && matchesPreset(onDisk[0], preset),
+            onselect: () => actions.convert(onDisk, preset)
           }))
         : [{ kind: 'header', label: 'Add formats in Settings' }]
     },

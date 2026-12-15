@@ -40,6 +40,7 @@ pub struct Options {
     /// The music folder for rekordbox's own import location; the user's `Music` when `None`.
     pub music: Option<PathBuf>,
     pub policy: PlaylistPolicy,
+    pub artist_separator: es_tags::ArtistSeparator,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -610,7 +611,7 @@ pub fn import_device(
             lib,
             share,
             &[placed.to_string_lossy().into_owned()],
-            &FileOptions { artwork: true, playlist: None },
+            &FileOptions { artwork: true, playlist: None, artist_separator: options.artist_separator },
         );
         let done = match imported {
             Ok(done) if done.failed.is_empty() && !done.ids.is_empty() => done,

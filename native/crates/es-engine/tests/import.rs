@@ -49,7 +49,13 @@ fn file(s: &Scene, name: &str) -> String {
 
 fn run(s: &mut Scene, paths: &[String], playlist: Option<&str>) -> es_engine::import::Outcome {
     let share = s.dir.path().join("share");
-    import_files(&mut s.lib, &share, paths, &Options { artwork: true, playlist: playlist.map(str::to_owned) }).unwrap()
+    import_files(
+        &mut s.lib,
+        &share,
+        paths,
+        &Options { artwork: true, playlist: playlist.map(str::to_owned), ..Options::default() },
+    )
+    .unwrap()
 }
 
 #[test]
@@ -111,7 +117,12 @@ fn a_bad_playlist_rolls_the_whole_import_back() {
     let mut s = scene();
     let path = file(&s, "c.wav");
     let share = s.dir.path().join("share");
-    let result = import_files(&mut s.lib, &share, &[path], &Options { artwork: false, playlist: Some("nope".into()) });
+    let result = import_files(
+        &mut s.lib,
+        &share,
+        &[path],
+        &Options { artwork: false, playlist: Some("nope".into()), ..Options::default() },
+    );
     assert!(result.is_err());
     assert!(s.lib.tracks(None).unwrap().is_empty());
 }

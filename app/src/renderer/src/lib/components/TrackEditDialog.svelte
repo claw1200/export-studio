@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
-  import { Music, X } from '@lucide/svelte'
+  import { FileDown, FileUp, Music, X } from '@lucide/svelte'
   import { getApp } from '$lib/context'
   import { artworkUrl } from '$lib/api'
   import { TRACK_COLORS } from '$lib/format'
@@ -14,6 +14,7 @@
 
   const { library } = getApp()
 
+  type FileField = Exclude<EditableField, 'rating' | 'color'>
   type TextField = Exclude<EditableField, 'year' | 'trackNo' | 'rating' | 'color'>
   type Suggestions = 'artists' | 'albums' | 'genres' | 'labels'
   type TextSpec = { id: TextField; label: string; list?: Suggestions; wide?: boolean; single?: boolean }
@@ -33,6 +34,7 @@
     { id: 'trackNo', label: 'Track no.', single: true }
   ]
   const MAX_NUMBER = 9999
+  const SAVE_FAILED = 'Couldn’t save the changes'
 
   const ids = $derived(tracks.map((t) => t.id))
   const single = $derived(tracks.length === 1 ? tracks[0] : null)
@@ -60,7 +62,7 @@
         comment: text('comment'),
         year: text('year'),
         trackNo: text('trackNo')
-      } satisfies Record<Exclude<EditableField, 'rating' | 'color'>, string>,
+      } satisfies Record<FileField, string>,
       rating: shared(tracks, 'rating') ?? null,
       color: shared(tracks, 'color') ?? null,
       mixed: new Set(
@@ -77,6 +79,9 @@
   const dirty = new SvelteSet<EditableField>()
   let saving = $state(false)
   let error = $state<string | null>(null)
+  let notice = $state<string | null>(null)
+
+  const onDisk = $derived(tracks.filter((track) => !track.missing && !track.streaming))
 
   const suggestions = $derived.by(() => {
     const sets: Record<Suggestions, Set<string>> = {
@@ -104,10 +109,11 @@
     return start.mixed.has(key) && !dirty.has(key) ? 'Mixed' : ''
   }
 
-  function setText(key: Exclude<EditableField, 'rating' | 'color'>, value: string): void {
+  function setText(key: FileField, value: string): void {
     values[key] = value
     dirty.add(key)
     error = null
+    notice = null
   }
 
   function setRating(n: number): void {
@@ -131,29 +137,65 @@
     return n
   }
 
-  async function save(dialog: HTMLDialogElement): Promise<void> {
+  function editedFields(): TrackEdit | null {
     const fields: TrackEdit = {}
     for (const key of dirty) {
       if (key === 'rating') fields.rating = rating ?? 0
       else if (key === 'color') fields.color = color ?? 0
       else if (key === 'year' || key === 'trackNo') {
         const n = parseNumber(key, NUMBER_FIELDS.find((f) => f.id === key)?.label ?? key)
-        if (n === null) return
+        if (n === null) return null
         fields[key] = n
       } else fields[key] = values[key].trim()
     }
     if (single && 'title' in fields && !fields.title) {
       error = 'A track needs a title'
-      return
+      return null
     }
+    return fields
+  }
+
+  async function save(dialog: HTMLDialogElement): Promise<void> {
+    const fields = editedFields()
+    if (!fields) return
     saving = true
     error = null
     const ok = await library.updateTracks(ids, fields)
     saving = false
     if (ok) dialog.close()
-    else error = library.editError ?? 'Couldn’t save the changes'
+    else error = library.editError ?? SAVE_FAILED
   }
 
+  async function importFromFile(track: Track): Promise<void> {
+    error = null
+    notice = null
+    try {
+      const metadata = await library.fileMetadata(track)
+      const different = (Object.keys(metadata) as FileField[]).filter((key) => String(metadata[key]) !== values[key])
+      for (const key of different) setText(key, String(metadata[key]))
+      notice = different.length ? 'Imported. Save to keep the changes.' : 'Already matches the file.'
+    } catch (e) {
+      error = (e as Error).message
+    }
+  }
+
+  async function saveAndWriteToFiles(): Promise<void> {
+    const fields = editedFields()
+    if (!fields) return
+    saving = true
+    error = null
+    notice = null
+    const saved = await library.updateTracks(ids, fields, true)
+    if (saved) {
+      dirty.clear()
+      error = await library.writeToFiles(onDisk)
+      if (!error) notice = onDisk.length === 1 ? 'Written to the file.' : `Written to ${onDisk.length} files.`
+    } else error = library.editError ?? SAVE_FAILED
+    saving = false
+  }
+
+  const fileButtonClass =
+    'flex h-7 items-center gap-1.5 rounded-md bg-raised px-2.5 text-[12px] text-fg hover:bg-hover disabled:pointer-events-none disabled:opacity-40'
   const inputClass =
     'h-7 w-full rounded-md border border-line bg-bg px-2 text-[12.5px] text-fg placeholder:text-faint select-text focus:border-accent/60 disabled:opacity-50'
 </script>
@@ -185,6 +227,31 @@
       </div>
       <ModalCloseButton />
     </header>
+
+    <div class="flex shrink-0 gap-2 border-b border-line-soft px-5 py-2.5">
+      {#if single}
+        <button
+          type="button"
+          class={fileButtonClass}
+          title="Fill in these fields from the file"
+          disabled={saving || !onDisk.length}
+          onclick={() => void importFromFile(single)}
+        >
+          <FileDown class="size-3.5" />
+          Import from file
+        </button>
+      {/if}
+      <button
+        type="button"
+        class={fileButtonClass}
+        title="Save, then write these fields to the {tracks.length === 1 ? 'file' : 'files'}"
+        disabled={saving || !onDisk.length || !library.writable}
+        onclick={() => void saveAndWriteToFiles()}
+      >
+        <FileUp class="size-3.5" />
+        {tracks.length === 1 ? 'Write to file' : 'Write to files'}
+      </button>
+    </div>
 
     <div class="grid min-h-0 grid-cols-2 gap-x-3 gap-y-2.5 overflow-y-auto px-5 py-4">
       {#each TEXT_FIELDS as field (field.id)}
@@ -293,6 +360,8 @@
         <span class="min-w-0 flex-1 truncate text-danger" title={error}>{error}</span>
       {:else if !library.writable}
         <span class="min-w-0 flex-1 truncate text-warn">Editing is locked. Unlock it to save changes.</span>
+      {:else if notice}
+        <span class="min-w-0 flex-1 truncate text-muted" role="status">{notice}</span>
       {:else if library.writeFileTags}
         <span class="min-w-0 flex-1 truncate text-faint">Text fields are also written to the files’ tags.</span>
       {:else}

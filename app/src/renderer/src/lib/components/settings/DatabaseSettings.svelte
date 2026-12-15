@@ -2,8 +2,9 @@
   import { DatabaseBackup, FolderOpen, LoaderCircle } from '@lucide/svelte'
   import { INTERVAL_CHOICES, KEEP_CHOICES } from '$lib/backups.svelte'
   import { getApp } from '$lib/context'
-  import { DEFAULT_LIBRARY_PREFS, WRITE_FILE_TAGS } from '$lib/library.svelte'
+  import { ARTIST_SEPARATOR, DEFAULT_LIBRARY_PREFS, WRITE_FILE_TAGS } from '$lib/library.svelte'
   import type { BackupProgress } from '$lib/types'
+  import type { ArtistSeparator } from '../../../../../preload/engine'
   import ProgressBar from '../ProgressBar.svelte'
   import type { Choice } from './choice'
   import { allOf, setting } from './resettable'
@@ -18,6 +19,10 @@
   const { library, backups } = getApp()
 
   const KEEP: Choice[] = KEEP_CHOICES.map((n) => ({ id: String(n), label: String(n) }))
+  const ARTIST_SEPARATORS: Choice<ArtistSeparator>[] = [
+    { id: 'semicolon', label: 'Semicolon' },
+    { id: 'space', label: 'Space' }
+  ]
   const INTERVAL: Choice[] = INTERVAL_CHOICES.map((c) => ({ id: String(c.hours), label: c.label }))
 
   const defaults = allOf(
@@ -25,6 +30,11 @@
       () => library.writeFileTags,
       DEFAULT_LIBRARY_PREFS.writeFileTags,
       (on) => library.setWriteFileTags(on)
+    ),
+    setting(
+      () => library.artistSeparator,
+      DEFAULT_LIBRARY_PREFS.artistSeparator,
+      (separator) => library.setArtistSeparator(separator)
     ),
     { isDefault: () => backups.settingsAreDefault, reset: () => void backups.resetSettings() }
   )
@@ -44,6 +54,13 @@
       description={WRITE_FILE_TAGS.description}
       on={library.writeFileTags}
       onflip={() => library.setWriteFileTags(!library.writeFileTags)}
+    />
+    <SettingChoice
+      label={ARTIST_SEPARATOR.label}
+      description={ARTIST_SEPARATOR.description}
+      options={ARTIST_SEPARATORS}
+      current={library.artistSeparator}
+      onpick={(separator) => library.setArtistSeparator(separator)}
     />
   </SettingsGroup>
 

@@ -32,7 +32,8 @@ const READS: CommandHandlers = {
   },
   'track.cues': (lib, p) => lib.trackCues(list(p?.ids)),
   'track.previews': (lib, p) => lib.trackPreviews(list(p?.ids)),
-  'files.read': (lib, p) => lib.filesRead(list(p?.paths)),
+  'files.metadata': (lib, p) => lib.fileMetadata(text(p?.path), text(p?.artistSeparator)),
+  'files.read': (lib, p) => lib.filesRead(list(p?.paths), text(p?.artistSeparator)),
   'track.findMissing': (lib, p) => lib.trackFindMissing(list(p?.ids), text(p?.directory)),
   'track.inspect': (lib, p) => lib.trackInspect(JSON.stringify(p?.tracks ?? [])),
   'usb.list': (lib) => lib.usbList(),
@@ -67,8 +68,15 @@ const WRITES: CommandHandlers = {
     ),
   'track.removeFromCollection': (lib, p) => lib.removeTracks(list(p?.ids)),
   'track.update': (lib, p) => lib.trackUpdate(list(p?.ids), JSON.stringify(p?.fields ?? {}), Boolean(p?.writeTags)),
+  'track.updateFromFiles': (lib, p) => lib.trackUpdateFromFiles(list(p?.ids), text(p?.artistSeparator)),
+  'track.writeToFiles': (lib, p) => lib.trackWriteToFiles(list(p?.ids)),
   'track.import': (lib, p) =>
-    lib.trackImport(list(p?.paths), p?.playlistId == null ? null : text(p.playlistId), p?.artwork !== false),
+    lib.trackImport(
+      list(p?.paths),
+      p?.playlistId == null ? null : text(p.playlistId),
+      p?.artwork !== false,
+      text(p?.artistSeparator)
+    ),
   'cue.setHot': (lib, p) =>
     lib.cueSetHot(text(p?.id), Number(p?.kind), Number(p?.ms), p?.endMs == null ? null : Number(p.endMs)),
   'cue.addMemory': (lib, p) => lib.cueAddMemory(text(p?.id), Number(p?.ms), p?.endMs == null ? null : Number(p.endMs)),
@@ -118,7 +126,8 @@ const WRITES: CommandHandlers = {
     lib.usbImport(
       text(p?.volumeId),
       p?.folder == null ? null : text(p.folder),
-      p?.policy == null ? null : text(p.policy)
+      p?.policy == null ? null : text(p.policy),
+      text(p?.artistSeparator)
     )
 }
 

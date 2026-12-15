@@ -7,6 +7,7 @@ use std::time::SystemTime;
 
 use es_engine::device_import::{self, PlaylistPolicy, TrackStatus};
 use es_engine::sync::SyncCancel;
+use es_engine::ArtistSeparator;
 use rb_device::{paths::pioneer_dir, volumes, Device, LibraryKind, Volume};
 use serde_json::{json, Value};
 
@@ -36,6 +37,7 @@ pub(crate) enum UsbOp {
         volume: String,
         folder: Option<String>,
         policy: Option<String>,
+        separator: ArtistSeparator,
     },
     SyncReview {
         volume: String,
@@ -156,6 +158,7 @@ fn import_options(folder: &Option<String>, policy_name: &Option<String>) -> napi
         folder: folder.as_deref().filter(|f| !f.is_empty()).map(PathBuf::from),
         music: None,
         policy: policy(policy_name.as_deref())?,
+        ..device_import::Options::default()
     })
 }
 
@@ -364,10 +367,10 @@ pub(crate) fn perform(core: &Core, service: &mut LibraryService, op: &UsbOp) -> 
                 },
             }))
         }
-        UsbOp::Import { volume, folder, policy } => {
+        UsbOp::Import { volume, folder, policy, separator } => {
             let volume = listed(volume)?;
             let device = require(core.devices.load(&volume)?)?;
-            let options = import_options(folder, policy)?;
+            let options = device_import::Options { artist_separator: *separator, ..import_options(folder, policy)? };
             let emit = |event| core.emit_service_event(event);
             let outcome = service.device_import(&volume, &device, &options, &emit).map_err(failure)?;
             core.emit("usb.progress", &json!({ "phase": "done" }));

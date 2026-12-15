@@ -7,6 +7,7 @@ register(new URL('./resolve-ts.mjs', import.meta.url).href)
 const { assess, verdictForTrack } = await import('../src/renderer/src/lib/hardware/compatibility.ts')
 const { DEFAULT_GREEN, PLAYERS } = await import('../src/renderer/src/lib/hardware/players.ts')
 const { introduceViews } = await import('../src/renderer/src/lib/library/defaults.ts')
+const { defaultDuplicateRules } = await import('../src/renderer/src/lib/library/duplicates.ts')
 const { keepViews } = await import('../src/renderer/src/lib/library/views.ts')
 import type { AudioFacts } from '../src/renderer/src/lib/hardware/compatibility.ts'
 import type { View } from '../src/renderer/src/lib/types.ts'
@@ -173,8 +174,7 @@ describe('damaged tracks removal', () => {
     id: 'default:duplicates',
     name: 'Suspected duplicates',
     type: 'duplicates',
-    match: { title: true, artist: true, duration: true, fileSize: false },
-    durationSlack: 2
+    rules: defaultDuplicateRules()
   }
 
   it('does not seed Damaged tracks', () => {

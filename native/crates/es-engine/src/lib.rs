@@ -12,6 +12,7 @@ pub mod relocate;
 pub mod sync;
 
 pub use es_convert::inspect;
+pub use es_tags::ArtistSeparator;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

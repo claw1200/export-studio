@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use es_tags::ArtistSeparator;
 use rb_library::{FileFacts, Library, NewTrack, Stream, TrackEdit};
 use uuid::Uuid;
 
@@ -15,6 +16,7 @@ pub struct Options {
     pub artwork: bool,
     /// A normal playlist to put every imported track in.
     pub playlist: Option<String>,
+    pub artist_separator: ArtistSeparator,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,16 +70,17 @@ fn stream_of(info: &es_tags::Info) -> Stream {
     }
 }
 
-fn edit_of(info: &es_tags::Info, stem: &str) -> TrackEdit {
+/// Only the fields the file has a value for.
+pub(crate) fn edit_from_tags(info: &es_tags::Info, separator: ArtistSeparator) -> TrackEdit {
     let f = &info.fields;
     let some = |s: &str| (!s.is_empty()).then(|| s.to_owned());
     let bounded = |n: u32| (1..=9999).contains(&n).then_some(i64::from(n));
     TrackEdit {
-        title: Some(some(&f.title).unwrap_or_else(|| stem.to_owned())),
+        title: some(&f.title),
         comment: some(&f.comment),
         year: bounded(f.year),
         track_no: bounded(f.track_no),
-        artist: some(&f.artist),
+        artist: some(&f.artist(separator)),
         remixer: some(&f.remixer),
         original_artist: some(&f.original_artist),
         composer: some(&f.composer),
@@ -165,6 +168,7 @@ pub fn import_files(lib: &mut Library, share: &Path, paths: &[String], options: 
             }
             let stem =
                 Path::new(&item.facts.name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            let tags = edit_from_tags(&item.info, options.artist_separator);
             let id = if let Some((id, _)) = rows.first() {
                 tx.revive_track(id, &item.facts, &stream_of(&item.info))?;
                 id.clone()
@@ -176,7 +180,7 @@ pub fn import_files(lib: &mut Library, share: &Path, paths: &[String], options: 
                     file_size: item.facts.size,
                     file_type: item.facts.file_type,
                     stream: stream_of(&item.info),
-                    edit: edit_of(&item.info, &stem),
+                    edit: TrackEdit { title: tags.title.clone().or(Some(stem)), ..tags },
                     image_path: item.image_path.clone(),
                 })?
             };

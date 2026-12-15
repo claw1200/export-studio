@@ -19,6 +19,7 @@ import type {
   TrackDetail,
   TrackPreview,
   TrackEdit,
+  TrackFileSync,
   TrackUpdate,
   DeviceLibraryView,
   TreeItem,
@@ -30,7 +31,7 @@ import type {
 } from './types'
 import type { SectionStart } from '../../../preload/analysis'
 import type { CueSort } from '../../../preload/autoCue'
-import type { DeviceSettings, SyncDecisions, SyncInspection } from '../../../preload/engine'
+import type { ArtistSeparator, DeviceSettings, SyncDecisions, SyncInspection } from '../../../preload/engine'
 
 const call = window.api.call
 
@@ -44,7 +45,8 @@ export const api = {
   histories: () => call<TreeItem[]>('library.histories'),
   myTags: () => call<TreeItem[]>('library.myTags'),
   playlistMembers: () => call<string[]>('library.playlistMembers'),
-  readFiles: (paths: string[]) => call<Partial<Track>[]>('files.read', { paths }),
+  readFiles: (paths: string[], artistSeparator: ArtistSeparator) =>
+    call<Partial<Track>[]>('files.read', { paths, artistSeparator }),
   playlistTracks: (id: string) => call<string[]>('playlist.tracks', { id }),
   historyTracks: (id: string) => call<string[]>('history.tracks', { id }),
   trackDetail: (id: string) => call<TrackDetail>('track.detail', { id }),
@@ -68,8 +70,13 @@ export const api = {
   findMissing: (ids: string[], directory: string) => call<MissingScan>('track.findMissing', { ids, directory }),
   inspectTracks: (tracks: { id: string; size?: number; mtime?: string | null }[]) =>
     call<TrackInspection[]>('track.inspect', { tracks }),
-  importTracks: (paths: string[], playlistId: string | null, artwork: boolean) =>
-    call<ImportResult>('track.import', { paths, playlistId, artwork }),
+  updateFromFiles: (ids: string[], artistSeparator: ArtistSeparator) =>
+    call<TrackFileSync>('track.updateFromFiles', { ids, artistSeparator }),
+  writeToFiles: (ids: string[]) => call<TrackFileSync>('track.writeToFiles', { ids }),
+  fileMetadata: (path: string, artistSeparator: ArtistSeparator) =>
+    call<TrackEdit>('files.metadata', { path, artistSeparator }),
+  importTracks: (paths: string[], playlistId: string | null, artwork: boolean, artistSeparator: ArtistSeparator) =>
+    call<ImportResult>('track.import', { paths, playlistId, artwork, artistSeparator }),
   removeFromCollection: (ids: string[]) => call<RemoveResult>('track.removeFromCollection', { ids }),
   convertTracks: (ids: string[], preset: ConvertPreset, mode: ConvertMode) =>
     call<ConvertResult>('track.convert', { ids, preset, mode }),
@@ -115,10 +122,11 @@ export const api = {
       folder,
       ...(policy === 'skipExisting' ? {} : { policy })
     }),
-  usbImport: (volumeId: string, folder: string | null = null, policy: PlaylistPolicy = 'skipExisting') =>
+  usbImport: (volumeId: string, folder: string | null, policy: PlaylistPolicy, artistSeparator: ArtistSeparator) =>
     call<UsbImportResult>('usb.import', {
       volumeId,
       folder,
+      artistSeparator,
       ...(policy === 'skipExisting' ? {} : { policy })
     }),
   usbFormat: (volumeId: string) => call<void>('usb.format', { volumeId }),

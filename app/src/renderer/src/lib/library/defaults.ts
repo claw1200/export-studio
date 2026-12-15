@@ -1,4 +1,4 @@
-import { emptyDuplicateMatch } from './duplicates'
+import { defaultDuplicateRules } from './duplicates'
 import type { TrackViewFilters, View } from '../types'
 
 /** Built-in views. A deleted copy of one of these stays deleted. */
@@ -45,8 +45,7 @@ function defaultViews(musicDirectory: string): View[] {
     id: 'default:duplicates',
     name: 'Suspected duplicates',
     type: 'duplicates',
-    match: emptyDuplicateMatch(),
-    durationSlack: 2
+    rules: defaultDuplicateRules()
   })
   return views
 }
