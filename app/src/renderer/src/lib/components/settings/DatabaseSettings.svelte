@@ -2,7 +2,7 @@
   import { DatabaseBackup, FolderOpen, LoaderCircle } from '@lucide/svelte'
   import { INTERVAL_CHOICES, KEEP_CHOICES } from '$lib/backups.svelte'
   import { getApp } from '$lib/context'
-  import { ARTIST_SEPARATOR, DEFAULT_LIBRARY_PREFS, WRITE_FILE_TAGS } from '$lib/library.svelte'
+  import { ARTIST_SEPARATOR, DEFAULT_LIBRARY_PREFS, IMPORT_ARTWORK, WRITE_FILE_TAGS } from '$lib/library.svelte'
   import type { BackupProgress } from '$lib/types'
   import type { ArtistSeparator } from '../../../../../preload/engine'
   import ProgressBar from '../ProgressBar.svelte'
@@ -27,6 +27,11 @@
 
   const defaults = allOf(
     setting(
+      () => library.importArtwork,
+      DEFAULT_LIBRARY_PREFS.importArtwork,
+      (on) => library.setImportArtwork(on)
+    ),
+    setting(
       () => library.writeFileTags,
       DEFAULT_LIBRARY_PREFS.writeFileTags,
       (on) => library.setWriteFileTags(on)
@@ -49,6 +54,12 @@
 
 <SettingsPage {title} {defaults}>
   <SettingsGroup title="Files">
+    <SettingToggle
+      label={IMPORT_ARTWORK.label}
+      description={IMPORT_ARTWORK.description}
+      on={library.importArtwork}
+      onflip={() => library.setImportArtwork(!library.importArtwork)}
+    />
     <SettingToggle
       label={WRITE_FILE_TAGS.label}
       description={WRITE_FILE_TAGS.description}

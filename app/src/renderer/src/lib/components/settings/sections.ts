@@ -44,7 +44,7 @@ export const SECTIONS: SectionInfo[] = [
   { id: 'display', label: 'Display', icon: Monitor, page: DisplaySettings },
   { id: 'theme', label: 'Theme & colors', icon: Palette, page: ThemeSettings },
   { id: 'mix', label: 'Mix', icon: Blend, page: MixSettings },
-  { id: 'analysis', label: 'Import & analysis', icon: AudioWaveform, page: AnalysisSettings },
+  { id: 'analysis', label: 'Analysis', icon: AudioWaveform, page: AnalysisSettings },
   { id: 'convert', label: 'Convert formats', icon: FileAudio, page: ConvertSettings },
   { id: 'database', label: 'Database & files', icon: Database, page: DatabaseSettings },
   { id: 'keyboard', label: 'Keyboard shortcuts', icon: Keyboard, page: KeyboardSettings },

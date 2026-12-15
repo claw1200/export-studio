@@ -73,6 +73,14 @@ export const DEFAULT_LIBRARY_PREFS = {
   hardwareGreen: DEFAULT_GREEN
 }
 
+export const IMPORT_ARTWORK = defineSetting('library.importArtwork', {
+  tab: 'database',
+  label: 'Import artwork',
+  description: 'Copy embedded cover art into rekordbox.',
+  parse: flag,
+  default: DEFAULT_LIBRARY_PREFS.importArtwork,
+  formerKeys: ['analysis.importArtwork', 'importArtwork']
+})
 export const WRITE_FILE_TAGS = defineSetting('library.writeFileTags', {
   tab: 'database',
   label: 'Write track info to file tags',
@@ -87,14 +95,6 @@ export const ARTIST_SEPARATOR = defineSetting<ArtistSeparator>('library.artistSe
   description: 'Used by Import and Update metadata. Rekordbox uses a space.',
   parse: oneOf(['space', 'semicolon']),
   default: DEFAULT_LIBRARY_PREFS.artistSeparator
-})
-export const IMPORT_ARTWORK = defineSetting('analysis.importArtwork', {
-  tab: 'analysis',
-  label: 'Import artwork',
-  description: 'Copy embedded cover art into rekordbox.',
-  parse: flag,
-  default: DEFAULT_LIBRARY_PREFS.importArtwork,
-  formerKeys: ['importArtwork']
 })
 export const DOUBLE_CLICK_TO_LOAD = defineSetting('browser.doubleClickToLoad', {
   tab: 'general',
