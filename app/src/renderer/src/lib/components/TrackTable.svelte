@@ -54,7 +54,7 @@
     onconvert: (tracks: Track[], preset: ConvertPreset) => void
   } = $props()
 
-  const { library, decks, keybinds, analysis, autoCue } = getApp()
+  const { library, decks, keybinds, autoCue } = getApp()
   /** Tracks loaded on a deck in the current mode, and whether any deck holding each is playing it. */
   const onDeck = $derived.by(() => {
     const tracks: Record<string, boolean> = {}
@@ -459,11 +459,6 @@
               loose,
               {
                 importFiles: (paths, playlistId) => void library.importFiles(paths, playlistId),
-                importAndAnalyse: (paths) => {
-                  void library.importFiles(paths).then((result) => {
-                    if (result?.tracks.length) analysis.analyse(result.tracks)
-                  })
-                },
                 deleteFiles: (files) => (deletingFiles = files),
                 exportZip: owned.length ? undefined : exportZip
               },

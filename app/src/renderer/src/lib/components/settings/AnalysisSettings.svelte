@@ -1,7 +1,6 @@
 <script lang="ts">
   import { MAX_ANALYSIS_CONCURRENCY } from '../../../../../shared/analysis'
   import {
-    AUTO_ANALYSE,
     BPM_RANGE,
     BPM_RANGES,
     ANALYSIS_CONCURRENCY,
@@ -59,12 +58,6 @@
 
 <SettingsPage {title} {defaults}>
   <SettingsGroup title="Import">
-    <SettingToggle
-      label={AUTO_ANALYSE.label}
-      description={AUTO_ANALYSE.description}
-      on={s.auto}
-      onflip={() => analysis.set('auto', !s.auto)}
-    />
     <SettingToggle
       label={IMPORT_ARTWORK.label}
       description={IMPORT_ARTWORK.description}
