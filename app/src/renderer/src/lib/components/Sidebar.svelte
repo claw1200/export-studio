@@ -32,6 +32,7 @@
   import { PLAYLIST_TREE_DRAG_TYPE } from '$lib/library.svelte'
   import { buildTree, type TreeNode } from '$lib/library/tree'
   import { menuAt, SEPARATOR, tidy, type MenuEntry, type MenuRequest } from '$lib/menu'
+  import { enabledPlugins } from '$lib/plugins/registry'
   import { exportZipEntry, membershipIcon, unlockEntry } from '$lib/trackMenu'
   import type { Source, View, Volume } from '$lib/types'
   import ConfirmDialog from './ConfirmDialog.svelte'
@@ -751,6 +752,23 @@
       <p class="px-2 py-1 text-[12px] text-faint">No views yet</p>
     {/each}
   </SidebarSection>
+
+  {#each enabledPlugins() as plugin (plugin.id)}
+    {#each plugin.sidebar ?? [] as { id, title, items } (id)}
+      {@const sectionKey = `plugin:${plugin.id}:${id}`}
+      <SidebarSection {title} open={sectionOpen(sectionKey)} ontoggle={() => toggleSection(sectionKey)}>
+        {#each items as item (item.id)}
+          {@const source: Source = { type: 'plugin', pluginId: plugin.id, itemId: item.id }}
+          <SidebarRow
+            icon={item.icon}
+            label={item.title}
+            active={library.isSource(source)}
+            onclick={() => setSource(source)}
+          />
+        {/each}
+      </SidebarSection>
+    {/each}
+  {/each}
 
   {@render section('playlists', 'Playlists', library.playlistTree, 'playlist')}
   {@render section('tags', 'My Tag', library.tagTree, 'tag')}

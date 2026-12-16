@@ -28,6 +28,7 @@ import type {
   FileFailure,
   ImportResult,
   LibraryInfo,
+  PluginSource,
   Source,
   SyncProgress,
   AudioProbe,
@@ -338,6 +339,7 @@ export class Library {
     return out
   }
 
+  listsTracks = $derived(this.source.type !== 'plugin')
   sourceTracks = $derived(this.allSourceTracks.filter((track) => this.shown(track)))
 
   visible = $derived.by(() => {
@@ -391,13 +393,14 @@ export class Library {
       )
     }
     if (src.type === 'view') return this.viewById.get(src.id)?.name ?? 'View'
+    if (src.type === 'plugin') return this.pluginItemTitle(src)
     const list = src.type === 'playlist' ? this.playlists : src.type === 'history' ? this.histories : this.myTags
     return list.find((i) => i.id === src.id)?.name ?? ''
   })
 
   private sourceToken = 0
 
-  constructor() {
+  constructor(private readonly pluginItemTitle: (source: PluginSource) => string) {
     api.onEvent((event, data) => {
       if (event === 'library.changed') this.changed = true
       if (event === 'usb.volumes') void this.refreshDevices()
@@ -1277,6 +1280,12 @@ export class Library {
     if (this.selectedId && ids.has(this.selectedId)) this.selectedId = null
   }
 
+  private clearSelection(): void {
+    this.selectedId = null
+    this.selection = new Set()
+    this.anchorId = null
+  }
+
   private resetForNewSource(): void {
     this.query = ''
     this.sort = null
@@ -1287,7 +1296,13 @@ export class Library {
     const token = ++this.sourceToken
     if (!this.isSource(source)) this.resetForNewSource()
     this.source = source
-    if (source.type === 'collection' || source.type === 'tag' || source.type === 'cuePalette') {
+    if (source.type === 'plugin') this.clearSelection()
+    if (
+      source.type === 'collection' ||
+      source.type === 'tag' ||
+      source.type === 'cuePalette' ||
+      source.type === 'plugin'
+    ) {
       this.sourceIds = null
       this.deviceTracks = []
       this.fileEntries = []
@@ -1542,6 +1557,9 @@ export class Library {
         cur.playlistId === source.playlistId &&
         (cur.historyId ?? null) === (source.historyId ?? null)
       )
+    }
+    if (cur.type === 'plugin' && source.type === 'plugin') {
+      return cur.pluginId === source.pluginId && cur.itemId === source.itemId
     }
     return 'id' in source && 'id' in cur && cur.id === source.id
   }

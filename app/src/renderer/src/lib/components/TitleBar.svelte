@@ -192,9 +192,10 @@
       bind:this={searchInput}
       bind:value={library.query}
       type="search"
-      placeholder="Search {library.sourceTitle}"
+      placeholder={library.listsTracks ? `Search ${library.sourceTitle}` : 'Search'}
+      disabled={!library.listsTracks}
       spellcheck="false"
-      class="h-7 w-full rounded-md border border-line bg-surface pr-7 pl-8 text-[12.5px] text-fg placeholder:text-faint focus:border-accent/60 [&::-webkit-search-cancel-button]:hidden"
+      class="h-7 w-full rounded-md border border-line bg-surface pr-7 pl-8 text-[12.5px] text-fg placeholder:text-faint focus:border-accent/60 disabled:opacity-50 [&::-webkit-search-cancel-button]:hidden"
       onkeydown={(e) => {
         if (e.key === 'Escape') {
           library.query = ''
