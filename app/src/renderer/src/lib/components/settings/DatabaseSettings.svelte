@@ -1,8 +1,8 @@
 <script lang="ts">
   import { DatabaseBackup, FolderOpen, LoaderCircle } from '@lucide/svelte'
-  import { INTERVAL_CHOICES, KEEP_CHOICES } from '$lib/backups.svelte'
+  import { AUTO_BACKUP, BACKUP_INTERVAL, BACKUPS_KEPT, INTERVAL_CHOICES, KEEP_CHOICES } from '$lib/backups.svelte'
   import { getApp } from '$lib/context'
-  import { ARTIST_SEPARATOR, DEFAULT_LIBRARY_PREFS, WRITE_FILE_TAGS } from '$lib/library.svelte'
+  import { ARTIST_SEPARATOR, DEFAULT_LIBRARY_PREFS, IMPORT_ARTWORK, WRITE_FILE_TAGS } from '$lib/library.svelte'
   import type { BackupProgress } from '$lib/types'
   import type { ArtistSeparator } from '../../../../../preload/engine'
   import ProgressBar from '../ProgressBar.svelte'
@@ -27,6 +27,11 @@
 
   const defaults = allOf(
     setting(
+      () => library.importArtwork,
+      DEFAULT_LIBRARY_PREFS.importArtwork,
+      (on) => library.setImportArtwork(on)
+    ),
+    setting(
       () => library.writeFileTags,
       DEFAULT_LIBRARY_PREFS.writeFileTags,
       (on) => library.setWriteFileTags(on)
@@ -36,7 +41,7 @@
       DEFAULT_LIBRARY_PREFS.artistSeparator,
       (separator) => library.setArtistSeparator(separator)
     ),
-    { isDefault: () => backups.settingsAreDefault, reset: () => void backups.resetSettings() }
+    { isDefault: () => backups.settingsAreDefault, reset: () => backups.resetSettings() }
   )
 
   function progressLabel(p: BackupProgress): string {
@@ -49,6 +54,12 @@
 
 <SettingsPage {title} {defaults}>
   <SettingsGroup title="Files">
+    <SettingToggle
+      label={IMPORT_ARTWORK.label}
+      description={IMPORT_ARTWORK.description}
+      on={library.importArtwork}
+      onflip={() => library.setImportArtwork(!library.importArtwork)}
+    />
     <SettingToggle
       label={WRITE_FILE_TAGS.label}
       description={WRITE_FILE_TAGS.description}
@@ -66,24 +77,24 @@
 
   <SettingsGroup title="Backups">
     <SettingToggle
-      label="Automatic backups"
-      description="Back up when you unlock editing, and periodically, if anything changed."
+      label={AUTO_BACKUP.label}
+      description={AUTO_BACKUP.description}
       on={backups.settings.auto}
-      onflip={() => void backups.setSettings({ auto: !backups.settings.auto })}
+      onflip={() => backups.setSettings({ auto: !backups.settings.auto })}
     />
     <SettingChoice
-      label="Minimum time between backups"
-      description="Skip a backup if a newer one exists."
+      label={BACKUP_INTERVAL.label}
+      description={BACKUP_INTERVAL.description}
       options={INTERVAL}
       current={String(backups.settings.interval)}
-      onpick={(id) => void backups.setSettings({ interval: Number(id) })}
+      onpick={(id) => backups.setSettings({ interval: Number(id) })}
     />
     <SettingChoice
-      label="Keep"
-      description="Automatic backups to keep. Manual backups stay."
+      label={BACKUPS_KEPT.label}
+      description={BACKUPS_KEPT.description}
       options={KEEP}
       current={String(backups.settings.keep)}
-      onpick={(id) => void backups.setSettings({ keep: Number(id) })}
+      onpick={(id) => backups.setSettings({ keep: Number(id) })}
     />
     <p class="px-2 pt-1 text-[11px] leading-snug text-faint">
       Backups hold the rekordbox database, playlists, cues, beatgrids, waveforms and artwork. Audio files are not backed

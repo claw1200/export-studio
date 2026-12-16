@@ -1,7 +1,6 @@
 <script lang="ts">
   import { MAX_ANALYSIS_CONCURRENCY } from '../../../../../shared/analysis'
   import {
-    AUTO_ANALYSE,
     BPM_RANGE,
     BPM_RANGES,
     ANALYSIS_CONCURRENCY,
@@ -13,7 +12,6 @@
     ROUND_BPM
   } from '$lib/analysis.svelte'
   import { getApp } from '$lib/context'
-  import { DEFAULT_LIBRARY_PREFS, IMPORT_ARTWORK } from '$lib/library.svelte'
   import type { GridMode } from '../../../../../preload/analysis'
   import type { Choice } from './choice'
   import { allOf, setting } from './resettable'
@@ -24,7 +22,7 @@
 
   let { title }: { title: string } = $props()
 
-  const { library, analysis } = getApp()
+  const { analysis } = getApp()
   const s = $derived(analysis.settings)
 
   const GRID_MODES: Choice<GridMode>[] = [
@@ -40,11 +38,6 @@
   const defaults = allOf(
     { isDefault: () => analysis.settingsAreDefault, reset: () => analysis.resetSettings() },
     setting(
-      () => library.importArtwork,
-      DEFAULT_LIBRARY_PREFS.importArtwork,
-      (on) => library.setImportArtwork(on)
-    ),
-    setting(
       () => analysis.raisePriority,
       ANALYSIS_RAISE_PRIORITY.default,
       (on) => analysis.setRaisePriority(on)
@@ -58,21 +51,6 @@
 </script>
 
 <SettingsPage {title} {defaults}>
-  <SettingsGroup title="Import">
-    <SettingToggle
-      label={AUTO_ANALYSE.label}
-      description={AUTO_ANALYSE.description}
-      on={s.auto}
-      onflip={() => analysis.set('auto', !s.auto)}
-    />
-    <SettingToggle
-      label={IMPORT_ARTWORK.label}
-      description={IMPORT_ARTWORK.description}
-      on={library.importArtwork}
-      onflip={() => library.setImportArtwork(!library.importArtwork)}
-    />
-  </SettingsGroup>
-
   <SettingsGroup title="Beatgrid">
     <SettingChoice
       label={GRID_MODE.label}

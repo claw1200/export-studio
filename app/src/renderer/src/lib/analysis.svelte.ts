@@ -26,8 +26,6 @@ export const BPM_RANGES: readonly (readonly [number, number])[] = [
 ]
 
 export interface AnalysisSettings {
-  /** Analyse tracks as soon as they are imported. */
-  auto: boolean
   gridMode: GridMode
   minBpm: number
   maxBpm: number
@@ -39,7 +37,6 @@ export interface AnalysisSettings {
 }
 
 export const DEFAULT_ANALYSIS_SETTINGS: Readonly<AnalysisSettings> = {
-  auto: true,
   gridMode: 'normal',
   minBpm: 88,
   maxBpm: 175,
@@ -72,11 +69,6 @@ function analysisSetting<K extends keyof AnalysisSettings>(
   })
 }
 
-export const AUTO_ANALYSE = analysisSetting('auto', {
-  label: 'Analyse imported tracks',
-  description: 'Analyse new tracks on import.',
-  parse: flag
-})
 export const GRID_MODE = analysisSetting('gridMode', {
   label: 'Grid',
   description: 'Normal uses one tempo. Dynamic follows tempo changes, for live recordings.',
@@ -133,7 +125,6 @@ export const ANALYSIS_RAISE_PRIORITY = defineSetting('analysis.raisePriority', {
 function storedSettings(): AnalysisSettings {
   const [minBpm, maxBpm] = BPM_RANGE.value
   return {
-    auto: AUTO_ANALYSE.value,
     gridMode: GRID_MODE.value,
     minBpm,
     maxBpm,
@@ -195,7 +186,6 @@ export class Analysis {
   }
 
   private save(s: AnalysisSettings): void {
-    AUTO_ANALYSE.set(s.auto)
     GRID_MODE.set(s.gridMode)
     BPM_RANGE.set([s.minBpm, s.maxBpm])
     HIGH_PRECISION.set(s.highPrecision)
@@ -245,9 +235,8 @@ export class Analysis {
     )
   }
 
-  /** Analyse freshly imported tracks that have no analysis yet, when that is switched on. */
-  afterImport(tracks: Track[]): void {
-    if (this.settings.auto) this.analyse(tracks.filter((t) => !t.analysed))
+  analyseUnanalysed(tracks: Track[]): void {
+    this.analyse(tracks.filter((t) => !t.analysed))
   }
 
   cancel(): void {

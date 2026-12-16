@@ -267,7 +267,6 @@ export function fileMenu(
   tracks: Track[],
   actions: {
     importFiles: (paths: string[], playlistId: string | null) => void
-    importAndAnalyse: (paths: string[]) => void
     deleteFiles: (tracks: Track[]) => void
     /** Left out when the files share a menu with collection tracks, whose menu already offers it. */
     exportZip?: () => void
@@ -285,12 +284,6 @@ export function fileMenu(
       icon: FilePlus,
       disabled: locked || !paths.length,
       onselect: () => actions.importFiles(paths, null)
-    },
-    {
-      label: count === 1 ? 'Import and analyse' : `Import and analyse ${count} files`,
-      icon: AudioWaveform,
-      disabled: locked || !paths.length,
-      onselect: () => actions.importAndAnalyse(paths)
     },
     {
       label: 'Add to playlist',

@@ -48,7 +48,7 @@
 
   library.onImported((tracks) => {
     decks.adoptImported(tracks)
-    analysis.afterImport(tracks)
+    analysis.analyseUnanalysed(tracks)
   })
   library.onRemoved((ids) => {
     decks.ejectWhere((id) => ids.includes(id))

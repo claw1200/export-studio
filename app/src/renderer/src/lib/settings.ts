@@ -50,7 +50,7 @@ export const flag: Parse<boolean> = Object.assign((raw: unknown) => (typeof raw 
   choices: [true, false]
 })
 
-export function oneOf<T extends string>(ids: readonly T[]): Parse<T> {
+export function oneOf<T extends string | number>(ids: readonly T[]): Parse<T> {
   return Object.assign((raw: unknown) => ids.find((id) => id === raw), { choices: ids })
 }
 
