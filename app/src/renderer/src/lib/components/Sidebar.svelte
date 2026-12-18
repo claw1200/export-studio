@@ -32,6 +32,7 @@
   import { PLAYLIST_TREE_DRAG_TYPE } from '$lib/library.svelte'
   import { buildTree, type TreeNode } from '$lib/library/tree'
   import { menuAt, SEPARATOR, tidy, type MenuEntry, type MenuRequest } from '$lib/menu'
+  import { enabledPlugins } from '$lib/plugins/registry'
   import { exportZipEntry, membershipIcon, unlockEntry } from '$lib/trackMenu'
   import type { Source, View, Volume } from '$lib/types'
   import ConfirmDialog from './ConfirmDialog.svelte'
@@ -39,6 +40,8 @@
   import CueStyleDialog from './CueStyleDialog.svelte'
   import DeviceSettingsDialog from './DeviceSettingsDialog.svelte'
   import ImportDialog from './ImportDialog.svelte'
+  import SidebarRow from './SidebarRow.svelte'
+  import SidebarSection from './SidebarSection.svelte'
   import SyncDialog from './SyncDialog.svelte'
   import ViewDialog from './ViewDialog.svelte'
 
@@ -309,6 +312,11 @@
   let importing = $state<string | null>(null)
   let viewDialog = $state<View | 'new' | null>(null)
   let deletingView = $state<View | null>(null)
+
+  const VIEW_ICONS = { tracks: ListFilter, files: FolderSearch, duplicates: Copy } satisfies Record<
+    View['type'],
+    typeof ListFilter
+  >
 
   function viewsMenu(e: MouseEvent): void {
     e.preventDefault()
@@ -594,220 +602,173 @@
 {#snippet section(id: string, title: string, nodes: TreeNode[], type: SourceType)}
   {#if nodes.length || type === 'playlist'}
     {@const sectionKey = `section:${id}`}
-    <div class="mt-4">
-      <div
-        class="group/section flex items-center pr-1"
-        role="presentation"
-        oncontextmenu={type === 'playlist' ? sectionMenu : undefined}
-      >
-        <button
-          class="flex flex-1 items-center gap-1 px-2 pb-1 text-[10.5px] font-semibold tracking-wider text-faint uppercase hover:text-muted"
-          onclick={() => toggleSection(id)}
-          ondragover={(e) => {
-            if ((library.dragging || isFileDrag(e)) && collapsedSections.has(id)) {
-              expandSoon(sectionKey, () => collapsedSections.delete(id))
-            }
-          }}
-          ondragleave={(e) => dragLeave(e, sectionKey)}
-        >
-          <ChevronRight class={['size-3 transition-transform', sectionOpen(id) && 'rotate-90']} />
-          {title}
-        </button>
-        {#if type === 'playlist'}
-          <button
-            class="-mt-1 grid size-5 place-items-center rounded text-faint opacity-0 group-hover/section:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100"
-            aria-label="New playlist or folder"
-            title="New playlist or folder"
-            onclick={sectionMenu}
-          >
-            <Plus class="size-3.5" />
-          </button>
-        {/if}
-      </div>
-      {#if sectionOpen(id)}
-        {@render tree(nodes, type, 0)}
-        {#if !nodes.length}
-          <p class="px-2 py-1 text-[12px] text-faint">No playlists yet</p>
-        {/if}
+    <SidebarSection
+      {title}
+      open={sectionOpen(id)}
+      ontoggle={() => toggleSection(id)}
+      add={type === 'playlist' ? { label: 'New playlist or folder', onclick: sectionMenu } : undefined}
+      onheadercontextmenu={type === 'playlist' ? sectionMenu : undefined}
+      onheaderdragover={(e) => {
+        if ((library.dragging || isFileDrag(e)) && collapsedSections.has(id)) {
+          expandSoon(sectionKey, () => collapsedSections.delete(id))
+        }
+      }}
+      onheaderdragleave={(e) => dragLeave(e, sectionKey)}
+    >
+      {@render tree(nodes, type, 0)}
+      {#if !nodes.length}
+        <p class="px-2 py-1 text-[12px] text-faint">No playlists yet</p>
       {/if}
-    </div>
+    </SidebarSection>
   {/if}
 {/snippet}
 
 <nav class="flex h-full w-full flex-col overflow-y-auto border-r border-line-soft bg-bg px-2 py-3">
-  <button
-    class={[
-      'flex h-7 w-full shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-[12.5px]',
-      dropKey === 'collection'
-        ? 'bg-accent-soft text-fg ring-1 ring-accent/70 ring-inset'
-        : library.source.type === 'collection'
-          ? 'selected-row'
-          : 'text-muted hover:bg-hover hover:text-fg'
-    ]}
+  <SidebarRow
+    icon={LibraryIcon}
+    accentIcon
+    label="Collection"
+    count={library.collectionSize}
+    active={library.source.type === 'collection'}
+    dropTarget={dropKey === 'collection'}
     onclick={() => setSource({ type: 'collection' })}
     oncontextmenu={collectionMenu}
     ondragover={collectionDragOver}
     ondragleave={(e) => dragLeave(e, 'collection')}
     ondrop={collectionDrop}
-  >
-    <LibraryIcon class="size-3.5 shrink-0 text-accent" />
-    <span class="flex-1">Collection</span>
-    <span class="tabular text-[11px] text-faint">{library.collectionSize}</span>
-  </button>
-  <button
-    class={[
-      'flex h-7 w-full shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-[12.5px]',
-      dropKey === 'cuePalette'
-        ? 'bg-accent-soft text-fg ring-1 ring-accent/70 ring-inset'
-        : library.source.type === 'cuePalette'
-          ? 'selected-row'
-          : 'text-muted hover:bg-hover hover:text-fg'
-    ]}
+  />
+  <SidebarRow
+    icon={Bookmark}
+    accentIcon
+    label="Cue Palette"
     title="The tracks auto cue learns your cue style from"
+    count={library.cuePalette.ids.length}
+    active={library.source.type === 'cuePalette'}
+    dropTarget={dropKey === 'cuePalette'}
     onclick={() => setSource({ type: 'cuePalette' })}
     oncontextmenu={cuePaletteMenu}
     ondragover={cuePaletteDragOver}
     ondragleave={(e) => dragLeave(e, 'cuePalette')}
     ondrop={cuePaletteDrop}
-  >
-    <Bookmark class="size-3.5 shrink-0 text-accent" />
-    <span class="flex-1">Cue Palette</span>
-    <span class="tabular text-[11px] text-faint">{library.cuePalette.ids.length}</span>
-  </button>
+  />
 
-  <div class="mt-4">
-    <button
-      class="flex w-full items-center gap-1 px-2 pb-1 text-[10.5px] font-semibold tracking-wider text-faint uppercase hover:text-muted"
-      onclick={() => toggleSection('devices')}
-    >
-      <ChevronRight class={['size-3 transition-transform', sectionOpen('devices') && 'rotate-90']} />
-      Devices
-    </button>
-    {#if sectionOpen('devices')}
-      {#each library.devices as volume (volume.id)}
-        {@const key = `device:${volume.id}`}
-        {@const open = expanded.has(key)}
-        {@const active = library.isSource({ type: 'device', volumeId: volume.id, playlistId: null })}
-        <div
-          class="flex h-7 items-center gap-1 rounded-md pr-2"
-          class:selected-row={active && volume.hasLibrary}
-          role="presentation"
-          oncontextmenu={(e) => deviceMenu(e, volume)}
+  <SidebarSection title="Devices" open={sectionOpen('devices')} ontoggle={() => toggleSection('devices')}>
+    {#each library.devices as volume (volume.id)}
+      {@const key = `device:${volume.id}`}
+      {@const open = expanded.has(key)}
+      {@const active = library.isSource({ type: 'device', volumeId: volume.id, playlistId: null })}
+      <div
+        class="flex h-7 items-center gap-1 rounded-md pr-2"
+        class:selected-row={active && volume.hasLibrary}
+        role="presentation"
+        oncontextmenu={(e) => deviceMenu(e, volume)}
+      >
+        <button
+          class="grid size-7 place-items-center text-faint hover:text-fg"
+          aria-label={open ? `Collapse ${volume.name}` : `Expand ${volume.name}`}
+          onclick={() => void toggleDevice(volume.id, volume.hasLibrary)}
         >
-          <button
-            class="grid size-7 place-items-center text-faint hover:text-fg"
-            aria-label={open ? `Collapse ${volume.name}` : `Expand ${volume.name}`}
-            onclick={() => void toggleDevice(volume.id, volume.hasLibrary)}
-          >
-            <ChevronRight class={['size-3 transition-transform', open && 'rotate-90']} />
-          </button>
-          <button
-            class={[
-              'flex h-7 min-w-0 flex-1 items-center gap-1.5 text-left text-[12.5px]',
-              active && volume.hasLibrary ? 'text-fg' : 'text-muted hover:text-fg'
-            ]}
-            disabled={!volume.hasLibrary}
-            onclick={() => volume.hasLibrary && setSource({ type: 'device', volumeId: volume.id, playlistId: null })}
-          >
-            <HardDrive class="size-3.5 shrink-0 text-faint" />
-            <span class="min-w-0 flex-1 truncate">{volume.name}</span>
-            {#if !volume.hasLibrary}
-              <span class="text-[11px] text-faint">Empty</span>
-            {/if}
-          </button>
-          <button
-            class="grid size-6 shrink-0 place-items-center rounded text-faint hover:bg-hover hover:text-fg disabled:opacity-40"
-            aria-label="Sync {volume.name}"
-            title={library.syncing ? 'Wait for the sync to finish' : `Sync ${volume.name}`}
-            disabled={library.syncing}
-            onclick={() => openSync('', volume.id)}
-          >
-            <FolderSync class="size-3.5" />
-          </button>
-          {#if volume.ejectable}
-            <button
-              class="grid size-6 shrink-0 place-items-center rounded text-faint hover:bg-hover hover:text-fg disabled:opacity-40"
-              aria-label="Eject {volume.name}"
-              title={library.syncing ? 'Wait for the sync to finish' : `Eject ${volume.name}`}
-              disabled={library.syncing || ejectingId === volume.id}
-              onclick={() => void ejectVolume(volume)}
-            >
-              {#if ejectingId === volume.id}
-                <LoaderCircle class="size-3.5 animate-spin" />
-              {:else}
-                <Eject class="size-3.5" />
-              {/if}
-            </button>
-          {/if}
-        </div>
-        {#if open && volume.hasLibrary}
-          {@const histories = library.deviceHistories[volume.id] ?? []}
-          {@const historiesKey = `device-histories:${volume.id}`}
-          {@const historiesOpen = expanded.has(historiesKey)}
-          {@render deviceTree(buildTree(library.devicePlaylists[volume.id] ?? []), volume.id, 1, false)}
-          {#if histories.length}
-            <button
-              class="flex h-7 w-full items-center gap-1.5 rounded-md pr-2 pl-[22px] text-left text-[12.5px] text-muted hover:bg-hover hover:text-fg"
-              onclick={() => toggle(historiesKey)}
-            >
-              <ChevronRight class={['size-3 shrink-0 text-faint transition-transform', historiesOpen && 'rotate-90']} />
-              <History class="size-3.5 shrink-0 text-faint" />
-              <span class="min-w-0 flex-1 truncate">Histories</span>
-            </button>
-            {#if historiesOpen}
-              {@render deviceTree(buildTree(histories), volume.id, 2, true)}
-            {/if}
-          {/if}
-        {/if}
-      {:else}
-        <p class="px-2 py-1 text-[12px] text-faint">No devices</p>
-      {/each}
-    {/if}
-  </div>
-
-  <div class="mt-4">
-    <div class="group/section flex items-center pr-1" role="presentation" oncontextmenu={viewsMenu}>
-      <button
-        class="flex flex-1 items-center gap-1 px-2 pb-1 text-[10.5px] font-semibold tracking-wider text-faint uppercase hover:text-muted"
-        onclick={() => toggleSection('views')}
-      >
-        <ChevronRight class={['size-3 transition-transform', sectionOpen('views') && 'rotate-90']} />
-        Views
-      </button>
-      <button
-        class="-mt-1 grid size-5 place-items-center rounded text-faint opacity-0 group-hover/section:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100"
-        aria-label="New view"
-        title="New view"
-        onclick={() => (viewDialog = 'new')}
-      >
-        <Plus class="size-3.5" />
-      </button>
-    </div>
-    {#if sectionOpen('views')}
-      {#each library.views as view (view.id)}
-        {@const active = library.isSource({ type: 'view', id: view.id })}
+          <ChevronRight class={['size-3 transition-transform', open && 'rotate-90']} />
+        </button>
         <button
           class={[
-            'flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-left text-[12.5px]',
-            active ? 'selected-row' : 'text-muted hover:bg-hover hover:text-fg'
+            'flex h-7 min-w-0 flex-1 items-center gap-1.5 text-left text-[12.5px]',
+            active && volume.hasLibrary ? 'text-fg' : 'text-muted hover:text-fg'
           ]}
-          onclick={() => setSource({ type: 'view', id: view.id })}
-          oncontextmenu={(e) => viewMenu(e, view)}
+          disabled={!volume.hasLibrary}
+          onclick={() => volume.hasLibrary && setSource({ type: 'device', volumeId: volume.id, playlistId: null })}
         >
-          {#if view.type === 'files'}
-            <FolderSearch class="size-3.5 shrink-0 text-faint" />
-          {:else if view.type === 'duplicates'}
-            <Copy class="size-3.5 shrink-0 text-faint" />
-          {:else}
-            <ListFilter class="size-3.5 shrink-0 text-faint" />
+          <HardDrive class="size-3.5 shrink-0 text-faint" />
+          <span class="min-w-0 flex-1 truncate">{volume.name}</span>
+          {#if !volume.hasLibrary}
+            <span class="text-[11px] text-faint">Empty</span>
           {/if}
-          <span class="min-w-0 flex-1 truncate">{view.name || 'Untitled'}</span>
         </button>
-      {:else}
-        <p class="px-2 py-1 text-[12px] text-faint">No views yet</p>
-      {/each}
-    {/if}
-  </div>
+        <button
+          class="grid size-6 shrink-0 place-items-center rounded text-faint hover:bg-hover hover:text-fg disabled:opacity-40"
+          aria-label="Sync {volume.name}"
+          title={library.syncing ? 'Wait for the sync to finish' : `Sync ${volume.name}`}
+          disabled={library.syncing}
+          onclick={() => openSync('', volume.id)}
+        >
+          <FolderSync class="size-3.5" />
+        </button>
+        {#if volume.ejectable}
+          <button
+            class="grid size-6 shrink-0 place-items-center rounded text-faint hover:bg-hover hover:text-fg disabled:opacity-40"
+            aria-label="Eject {volume.name}"
+            title={library.syncing ? 'Wait for the sync to finish' : `Eject ${volume.name}`}
+            disabled={library.syncing || ejectingId === volume.id}
+            onclick={() => void ejectVolume(volume)}
+          >
+            {#if ejectingId === volume.id}
+              <LoaderCircle class="size-3.5 animate-spin" />
+            {:else}
+              <Eject class="size-3.5" />
+            {/if}
+          </button>
+        {/if}
+      </div>
+      {#if open && volume.hasLibrary}
+        {@const histories = library.deviceHistories[volume.id] ?? []}
+        {@const historiesKey = `device-histories:${volume.id}`}
+        {@const historiesOpen = expanded.has(historiesKey)}
+        {@render deviceTree(buildTree(library.devicePlaylists[volume.id] ?? []), volume.id, 1, false)}
+        {#if histories.length}
+          <button
+            class="flex h-7 w-full items-center gap-1.5 rounded-md pr-2 pl-[22px] text-left text-[12.5px] text-muted hover:bg-hover hover:text-fg"
+            onclick={() => toggle(historiesKey)}
+          >
+            <ChevronRight class={['size-3 shrink-0 text-faint transition-transform', historiesOpen && 'rotate-90']} />
+            <History class="size-3.5 shrink-0 text-faint" />
+            <span class="min-w-0 flex-1 truncate">Histories</span>
+          </button>
+          {#if historiesOpen}
+            {@render deviceTree(buildTree(histories), volume.id, 2, true)}
+          {/if}
+        {/if}
+      {/if}
+    {:else}
+      <p class="px-2 py-1 text-[12px] text-faint">No devices</p>
+    {/each}
+  </SidebarSection>
+
+  <SidebarSection
+    title="Views"
+    open={sectionOpen('views')}
+    ontoggle={() => toggleSection('views')}
+    add={{ label: 'New view', onclick: () => (viewDialog = 'new') }}
+    onheadercontextmenu={viewsMenu}
+  >
+    {#each library.views as view (view.id)}
+      <SidebarRow
+        icon={VIEW_ICONS[view.type]}
+        label={view.name || 'Untitled'}
+        active={library.isSource({ type: 'view', id: view.id })}
+        onclick={() => setSource({ type: 'view', id: view.id })}
+        oncontextmenu={(e) => viewMenu(e, view)}
+      />
+    {:else}
+      <p class="px-2 py-1 text-[12px] text-faint">No views yet</p>
+    {/each}
+  </SidebarSection>
+
+  {#each enabledPlugins() as plugin (plugin.id)}
+    {#each plugin.sidebar ?? [] as { id, title, items } (id)}
+      {@const sectionKey = `plugin:${plugin.id}:${id}`}
+      <SidebarSection {title} open={sectionOpen(sectionKey)} ontoggle={() => toggleSection(sectionKey)}>
+        {#each items as item (item.id)}
+          {@const source: Source = { type: 'plugin', pluginId: plugin.id, itemId: item.id }}
+          <SidebarRow
+            icon={item.icon}
+            label={item.title}
+            active={library.isSource(source)}
+            onclick={() => setSource(source)}
+          />
+        {/each}
+      </SidebarSection>
+    {/each}
+  {/each}
 
   {@render section('playlists', 'Playlists', library.playlistTree, 'playlist')}
   {@render section('tags', 'My Tag', library.tagTree, 'tag')}

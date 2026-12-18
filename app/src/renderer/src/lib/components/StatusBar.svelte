@@ -106,12 +106,14 @@
   class="tabular relative flex h-7 shrink-0 items-center gap-4 border-t border-line-soft bg-bg px-3 text-[11px] text-faint"
 >
   <span class="font-medium text-muted">{library.sourceTitle}</span>
-  <span>
-    {library.visible.length.toLocaleString()}
-    {library.query ? `of ${library.sourceTracks.length.toLocaleString()} ` : ''}tracks
-  </span>
-  <span>{formatTotal(totals.duration)}</span>
-  <span>{formatSize(totals.size)}</span>
+  {#if library.listsTracks}
+    <span>
+      {library.visible.length.toLocaleString()}
+      {library.query ? `of ${library.sourceTracks.length.toLocaleString()} ` : ''}tracks
+    </span>
+    <span>{formatTotal(totals.duration)}</span>
+    <span>{formatSize(totals.size)}</span>
+  {/if}
   {#if library.sourceLoading}
     <span class="text-accent">Loading…</span>
   {/if}

@@ -1,8 +1,6 @@
 <script lang="ts">
   import {
     RefreshCw,
-    Search,
-    X,
     PanelRight,
     Lock,
     LockOpen,
@@ -26,6 +24,7 @@
   import HeaderToggle from './HeaderToggle.svelte'
   import QuickSetting from './QuickSetting.svelte'
   import RangeSlider from './RangeSlider.svelte'
+  import SearchField from './SearchField.svelte'
   import ChoicePicker from './settings/ChoicePicker.svelte'
   import SettingsDialog from './settings/SettingsDialog.svelte'
   import type { SettingsSection } from './settings/sections'
@@ -186,31 +185,13 @@
     </div>
   {/if}
 
-  <div class="no-drag relative ml-4 w-full max-w-md">
-    <Search class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-faint" />
-    <input
-      bind:this={searchInput}
-      bind:value={library.query}
-      type="search"
-      placeholder="Search {library.sourceTitle}"
-      spellcheck="false"
-      class="h-7 w-full rounded-md border border-line bg-surface pr-7 pl-8 text-[12.5px] text-fg placeholder:text-faint focus:border-accent/60 [&::-webkit-search-cancel-button]:hidden"
-      onkeydown={(e) => {
-        if (e.key === 'Escape') {
-          library.query = ''
-          e.currentTarget.blur()
-        }
-      }}
+  <div class="no-drag ml-4 w-full max-w-md">
+    <SearchField
+      bind:text={library.query}
+      bind:input={searchInput}
+      placeholder={library.listsTracks ? `Search ${library.sourceTitle}` : 'Search'}
+      disabled={!library.listsTracks}
     />
-    {#if library.query}
-      <button
-        class="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-faint hover:bg-hover hover:text-fg"
-        onclick={() => (library.query = '')}
-        aria-label="Clear search"
-      >
-        <X class="size-3" />
-      </button>
-    {/if}
   </div>
 
   <div class="ml-auto flex items-center gap-2">

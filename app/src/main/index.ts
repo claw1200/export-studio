@@ -9,9 +9,11 @@ import { AudioBridge } from './audio/bridge'
 import { buildMenu, registerFiles } from './files'
 import { handleMediaProtocol, registerMediaScheme } from './media'
 import { ffmpegBinary, Library, usbExport } from './library'
+import { registerPlugins } from './plugins'
 import { flushSettings, loadSettings, registerSettings } from './settings'
 import { registerUpdates } from './updates'
 import { rememberWindowBounds, restoredWindowBounds } from './windowBounds'
+import { callResultOf } from '../shared/callResult'
 import type { EngineCallArgs } from '../preload/engine'
 
 const AUDIO_EXTENSIONS = ['mp3', 'm4a', 'aac', 'mp4', 'flac', 'wav', 'aif', 'aiff', 'ogg', 'alac']
@@ -89,16 +91,11 @@ app.whenReady().then(() => {
   loadSettings()
   registerSettings()
   registerUpdates()
+  registerPlugins()
 
-  ipcMain.handle('engine:call', async (_e, ...args: EngineCallArgs) => {
-    try {
-      const [method, params] = args
-      return { ok: true, result: await library.call(method, params) }
-    } catch (err) {
-      const e = err as Error & { type?: string }
-      return { ok: false, error: { message: e.message, type: e.type ?? 'Error' } }
-    }
-  })
+  ipcMain.handle('engine:call', (_e, ...[method, params]: EngineCallArgs) =>
+    callResultOf(() => library.call(method, params))
+  )
   ipcMain.handle('shell:showItem', (_e, path: string) => shell.showItemInFolder(path))
   ipcMain.on('app:version', (event) => {
     event.returnValue = app.getVersion()
