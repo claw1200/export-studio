@@ -1,3 +1,4 @@
+import { allSelected, extendedTo, type RowSelection, selectedOnly, withToggled } from './library/selection'
 import { api } from './api'
 import {
   clampRowHeight,
@@ -498,39 +499,33 @@ export class Library {
   }
 
   selectOnly(id: string): void {
-    this.selectedId = id
-    this.selection = new Set([id])
-    this.anchorId = id
+    this.rowSelection = selectedOnly(id)
   }
 
   toggleSelected(id: string): void {
-    const next = new Set(this.selection)
-    if (next.has(id) && next.size > 1) {
-      next.delete(id)
-      if (this.selectedId === id) this.selectedId = [...next].at(-1) ?? null
-    } else {
-      next.add(id)
-      this.selectedId = id
-    }
-    this.selection = next
-    this.anchorId = id
+    this.rowSelection = withToggled(this.rowSelection, id)
   }
 
   selectRange(id: string): void {
-    const list = this.visible
-    const from = list.findIndex((t) => t.id === (this.anchorId ?? this.selectedId))
-    const to = list.findIndex((t) => t.id === id)
-    if (from < 0 || to < 0) return this.selectOnly(id)
-    const [lo, hi] = from < to ? [from, to] : [to, from]
-    this.selection = new Set(list.slice(lo, hi + 1).map((t) => t.id))
-    this.selectedId = id
+    this.rowSelection = extendedTo(this.rowSelection, this.visibleIds(), id)
   }
 
   selectAll(): void {
-    const list = this.visible
-    if (!list.length) return
-    this.selection = new Set(list.map((t) => t.id))
-    if (!this.selectedId || !this.selection.has(this.selectedId)) this.selectedId = list[0].id
+    this.rowSelection = allSelected(this.rowSelection, this.visibleIds())
+  }
+
+  private visibleIds(): string[] {
+    return this.visible.map((t) => t.id)
+  }
+
+  private get rowSelection(): RowSelection {
+    return { ids: this.selection, focused: this.selectedId, anchor: this.anchorId }
+  }
+
+  private set rowSelection({ ids, focused, anchor }: RowSelection) {
+    this.selection = ids
+    this.selectedId = focused
+    this.anchorId = anchor
   }
 
   get writeFileTags(): boolean {

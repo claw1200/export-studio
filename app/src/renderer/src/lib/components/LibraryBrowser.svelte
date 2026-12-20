@@ -177,19 +177,10 @@
   <main class="min-w-0 flex-1 bg-bg">
     {#if pluginItem}
       {#key pluginItem}
-        <pluginItem.view itemId={pluginItem.id} onactivate={(track) => onactivate?.(track)} />
+        <pluginItem.view itemId={pluginItem.id} {actions} onactivate={(track) => onactivate?.(track)} />
       {/key}
     {:else}
-      <TrackTable
-        bind:this={table}
-        onselect={select}
-        onactivate={activate}
-        onedit={actions.edit}
-        onautorelocate={actions.autoRelocate}
-        onremove={actions.remove}
-        onanalyse={actions.analyse}
-        onconvert={actions.convert}
-      />
+      <TrackTable bind:this={table} onselect={select} onactivate={activate} {actions} />
     {/if}
   </main>
   {#if inspectorOpen}

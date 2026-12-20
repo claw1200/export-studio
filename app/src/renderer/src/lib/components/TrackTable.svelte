@@ -3,12 +3,13 @@
   import { rowFontSize, stackedRowHeight, trackColumns, type Column } from '$lib/browserColumns'
   import { trackColumnLayout } from '$lib/columnLayout.svelte'
   import { getApp } from '$lib/context'
-  import { api, artworkUrl } from '$lib/api'
+  import { artworkUrl } from '$lib/api'
   import { verdictForTrack, type Verdict } from '$lib/hardware/compatibility'
   import { formatBpm, formatDuration, keyColor, TRACK_COLORS } from '$lib/format'
   import { heardKey, keyMatch, keyMatchColor, withinCutoff, type KeyMatch } from '$lib/mix/harmonic'
   import { TRACK_DRAG_TYPE } from '$lib/library.svelte'
   import { droppedPaths, isFileDrag } from '$lib/library/drop'
+  import { clickIntent } from '$lib/library/selection'
   import type { SortKey } from '$lib/library/sort'
   import type { TrackActions } from '$lib/modes/types'
   import type { Track } from '$lib/types'
@@ -32,7 +33,7 @@
     actions: TrackActions
   } = $props()
 
-  const { library, decks, keybinds, autoCue } = getApp()
+  const { library, decks } = getApp()
   const masterHeardKey = $derived.by(() => {
     const master = decks.mixMaster
     return master?.track?.key && decks.mixPrefs.keyCutoff ? heardKey(master.track.key, master.tempo) : ''
@@ -123,9 +124,11 @@
   function rowMousedown(e: MouseEvent, track: Track): void {
     if (e.button !== 0) return
     pendingCollapse = null
-    if (e.shiftKey) library.selectRange(track.id)
-    else if (isMac ? e.metaKey : e.ctrlKey) library.toggleSelected(track.id)
-    else if (library.selection.has(track.id) && library.selection.size > 1) pendingCollapse = track.id
+    const insideSeveral = library.selection.has(track.id) && library.selection.size > 1
+    const intent = clickIntent(e, isMac, insideSeveral)
+    if (intent === 'extend') library.selectRange(track.id)
+    else if (intent === 'toggle') library.toggleSelected(track.id)
+    else if (intent === 'selectOnRelease') pendingCollapse = track.id
     else onselect(track)
   }
 
