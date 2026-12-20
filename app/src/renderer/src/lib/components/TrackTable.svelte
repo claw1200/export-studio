@@ -1,66 +1,38 @@
 <script lang="ts">
-  import { flushSync } from 'svelte'
   import { browserPreviews } from '$lib/browserPreview.svelte'
-  import { cueSortsName } from '$lib/cueMenu'
-  import { ipcErrorMessage } from '$lib/ipcError'
-  import {
-    BROWSER_COLUMNS_KEY,
-    COLUMNS,
-    rowFontSize,
-    SHOWN_BY_DEFAULT,
-    stackedRowHeight,
-    trackColumns,
-    type Column
-  } from '$lib/browserColumns'
-  import { ColumnLayout } from '$lib/columnLayout.svelte'
+  import { rowFontSize, stackedRowHeight, trackColumns, type Column } from '$lib/browserColumns'
+  import { trackColumnLayout } from '$lib/columnLayout.svelte'
   import { getApp } from '$lib/context'
   import { api, artworkUrl } from '$lib/api'
   import { verdictForTrack, type Verdict } from '$lib/hardware/compatibility'
   import { formatBpm, formatDuration, keyColor, TRACK_COLORS } from '$lib/format'
   import { heardKey, keyMatch, keyMatchColor, withinCutoff, type KeyMatch } from '$lib/mix/harmonic'
-  import { chordLabel } from '$lib/keymap'
   import { TRACK_DRAG_TYPE } from '$lib/library.svelte'
   import { droppedPaths, isFileDrag } from '$lib/library/drop'
   import type { SortKey } from '$lib/library/sort'
-  import { menuAt, tidy, type MenuRequest } from '$lib/menu'
-  import { fileMenu, trackMenu, type TrackMenuShortcut } from '$lib/trackMenu'
-  import type { ConvertPreset, Track } from '$lib/types'
+  import type { TrackActions } from '$lib/modes/types'
+  import type { Track } from '$lib/types'
   import type { HTMLAttributes } from 'svelte/elements'
-  import type { CueSort } from '../../../../preload/autoCue'
   import BrowserTable from './browser/BrowserTable.svelte'
-  import ConfirmDialog from './ConfirmDialog.svelte'
-  import ContextMenu from './ContextMenu.svelte'
-  import WaveformThumb from './WaveformThumb.svelte'
+  import CueStars from './CueStars.svelte'
+  import DragGhost from './DragGhost.svelte'
+  import OnDeckIcon from './OnDeckIcon.svelte'
   import RatingStars from './RatingStars.svelte'
-  import RowIcon from './RowIcon.svelte'
+  import RowArtwork from './RowArtwork.svelte'
+  import TrackContextMenu from './TrackContextMenu.svelte'
+  import WaveformThumb from './WaveformThumb.svelte'
 
   let {
     onselect,
     onactivate,
-    onedit,
-    onautorelocate,
-    onremove,
-    onanalyse,
-    onconvert
+    actions
   }: {
     onselect: (track: Track) => void
     onactivate: (track: Track) => void
-    onedit: (tracks: Track[]) => void
-    onautorelocate: (tracks: Track[]) => void
-    onremove: (tracks: Track[]) => void
-    onanalyse: (tracks: Track[]) => void
-    onconvert: (tracks: Track[], preset: ConvertPreset) => void
+    actions: TrackActions
   } = $props()
 
   const { library, decks, keybinds, autoCue } = getApp()
-  const playingByDeckTrack = $derived.by(() => {
-    const tracks: Record<string, boolean> = {}
-    for (const player of decks.shown) {
-      const id = player.track?.id
-      if (id) tracks[id] = tracks[id] || player.playing
-    }
-    return tracks
-  })
   const masterHeardKey = $derived.by(() => {
     const master = decks.mixMaster
     return master?.track?.key && decks.mixPrefs.keyCutoff ? heardKey(master.track.key, master.tempo) : ''
@@ -85,14 +57,10 @@
   const rowHeight = $derived(stacked ? stackedRowHeight(library.browserRowHeight) : library.browserRowHeight)
   const fontSize = $derived(rowFontSize(library.browserRowHeight))
   const columns = $derived(trackColumns({ stacked, groupedByDuplicate: duplicateView, numbered, rowHeight, fontSize }))
-  const layout = new ColumnLayout({
-    storageKey: BROWSER_COLUMNS_KEY,
-    columns: COLUMNS,
-    shownByDefault: SHOWN_BY_DEFAULT,
-    currentColumns: () => columns
-  })
+  const layout = trackColumnLayout(() => columns)
 
   let table = $state<ReturnType<typeof BrowserTable<Track, SortKey>>>()
+  let trackContextMenu = $state<ReturnType<typeof TrackContextMenu>>()
   const mountedTracks = $derived(table?.mountedRows() ?? [])
   const mountedCollectedIds = $derived(
     mountedTracks.filter((track) => track.collected !== false).map((track) => track.id)
@@ -150,12 +118,6 @@
     library.probeVisible(mountedCollectedIds)
   })
 
-  const CUE_STARS = [
-    { key: 'memory' as const, color: '#ff3b3b', label: 'Memory cue' },
-    { key: 'hot' as const, color: '#2ee56b', label: 'Hot cue' },
-    { key: 'phrase' as const, color: '#c084fc', label: 'Phrase analysis' }
-  ]
-
   let pendingCollapse: string | null = null
 
   function rowMousedown(e: MouseEvent, track: Track): void {
@@ -172,88 +134,14 @@
     pendingCollapse = null
   }
 
-  let rowMenu = $state<MenuRequest | null>(null)
-  let deletingFiles = $state<Track[] | null>(null)
-  let clearingCues = $state<{ tracks: Track[]; sorts: CueSort[] } | null>(null)
-
-  async function clearCues(tracks: Track[], sorts: CueSort[]): Promise<void> {
-    try {
-      const cleared = await api.clearCues(
-        tracks.map((track) => track.id),
-        sorts
-      )
-      for (const { id, cues } of cleared) {
-        browserPreviews.noteCues(id, cues)
-        decks.refreshTrack(id)
-      }
-      if (cleared.length > 1) library.notify(`Cleared ${cueSortsName(sorts)} from ${cleared.length} tracks`)
-    } catch (err) {
-      library.notify(ipcErrorMessage(err), 'error')
-    }
-  }
-  const trashName = window.api.platform === 'win32' ? 'Recycle Bin' : 'Trash'
-
-  async function trashFiles(tracks: Track[]): Promise<void> {
-    const paths = tracks.map((track) => track.path).filter(Boolean)
-    const failed = await window.api.trash(paths)
-    const gone = new Set(failed)
-    library.dropFiles(paths.filter((path) => !gone.has(path)))
-    if (failed.length) {
-      const files = failed.length === 1 ? 'one file' : `${failed.length} files`
-      library.notify(`Couldn’t move ${files} to the ${trashName}`, 'error')
-    }
-  }
-
-  function shortcut(id: TrackMenuShortcut): string | undefined {
-    const chord = keybinds.bindings[id][0]
-    return chord ? chordLabel(chord) : undefined
-  }
-
   function rowContextMenu(e: MouseEvent, track: Track): void {
     e.preventDefault()
     pendingCollapse = null
     if (!library.selection.has(track.id)) onselect(track)
-    const selected = library.selectedTracks
-    const loose = selected.filter((item) => item.collected === false)
-    const owned = selected.filter((item) => item.collected !== false)
-    if (owned.length) void library.loadPlaylistContents()
-    const exportZip = (): void => void library.exportTracksZip(library.sourceTitle, selected)
-    // Read lazily, so playlist membership icons appear once the contents load.
-    rowMenu = menuAt(e, loose.length && !owned.length ? 'File' : 'Track', () =>
-      tidy([
-        ...(owned.length
-          ? trackMenu(library, decks, owned, {
-              edit: onedit,
-              autoRelocate: onautorelocate,
-              remove: onremove,
-              analyse: onanalyse,
-              autoCue: (tracks, sort) => void autoCue.run(tracks, sort),
-              clearCues: (tracks, sorts) => (clearingCues = { tracks, sorts }),
-              convert: onconvert,
-              exportZip,
-              shortcut
-            })
-          : []),
-        owned.length && loose.length && { kind: 'separator' },
-        ...(loose.length
-          ? fileMenu(
-              library,
-              decks,
-              loose,
-              {
-                importFiles: (paths, playlistId) => void library.importFiles(paths, playlistId),
-                deleteFiles: (files) => (deletingFiles = files),
-                exportZip: owned.length ? undefined : exportZip
-              },
-              owned.length === 0
-            )
-          : [])
-      ])
-    )
+    trackContextMenu?.open(e, library.selectedTracks)
   }
 
-  let ghost = $state<HTMLDivElement>()
-  let ghostLabel = $state('')
+  let ghost = $state<ReturnType<typeof DragGhost>>()
   let dropIndex = $state<number | null>(null)
   const dragged = $derived(new Set(library.dragging ?? []))
 
@@ -276,9 +164,7 @@
     if (!transfer) return
     transfer.effectAllowed = 'copyMove'
     transfer.setData(TRACK_DRAG_TYPE, JSON.stringify(ids))
-    ghostLabel = ids.length === 1 ? track.title : `${ids.length} tracks`
-    flushSync()
-    if (ghost) transfer.setDragImage(ghost, -12, -8)
+    ghost?.showFor(transfer, ids.length === 1 ? track.title : `${ids.length} tracks`)
   }
 
   function dragEnd(): void {
@@ -380,11 +266,9 @@
 
 {#snippet cell(column: Column<SortKey>, track: Track, index: number)}
   {#if column.id === 'index'}
-    {#if track.id in playingByDeckTrack}
-      <RowIcon
-        name="audio-lines"
-        class={['ml-auto size-[1.12em] text-accent', playingByDeckTrack[track.id] && 'animate-pulse']}
-      />
+    {@const playing = decks.shownTrackPlaying.get(track.id)}
+    {#if playing !== undefined}
+      <OnDeckIcon {playing} />
     {:else}
       {@const group = duplicateView ? library.positions.get(track.id) : undefined}
       <span class={track.missing ? 'text-warn/70' : 'text-faint'} title={group ? `Group ${group}` : undefined}>
@@ -396,28 +280,11 @@
       <span class="block h-[1.28em] w-[3px] rounded-full" style:background={TRACK_COLORS[track.color].hex}></span>
     {/if}
   {:else if column.id === 'art'}
-    {@const fill = !stacked}
-    {#if track.hasArtwork}
-      <img
-        src={artworkUrl(track.id, fill || rowHeight > 40 ? 'm' : 's')}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        draggable="false"
-        class={fill
-          ? 'absolute inset-0 size-full object-cover object-top'
-          : 'aspect-square h-full shrink-0 bg-raised object-cover'}
-      />
-    {:else}
-      <span
-        class={[
-          'grid place-items-center bg-raised text-faint',
-          fill ? 'absolute inset-0' : 'aspect-square h-full shrink-0'
-        ]}
-      >
-        <RowIcon name="music" class="size-[1.12em]" />
-      </span>
-    {/if}
+    {@const fillsCell = !stacked}
+    <RowArtwork
+      src={track.hasArtwork ? artworkUrl(track.id, fillsCell || rowHeight > 40 ? 'm' : 's') : null}
+      {fillsCell}
+    />
   {:else if column.id === 'title' && stacked}
     <span class="flex min-w-0 flex-col leading-[1.2]">
       <span class="flex min-w-0">
@@ -456,30 +323,7 @@
     {@const row = browserPreviews.preview(track.id)}
     <WaveformThumb {track} wave={row?.wave ?? null} cues={row?.cues ?? []} />
   {:else if column.id === 'cue'}
-    {#if track.collected === false}
-      <span class="text-faint" title="Not in the collection" aria-label="Not in the collection">
-        <RowIcon name="x" class="size-[1.12em]" />
-      </span>
-    {:else}
-      {@const preview = browserPreviews.preview(track.id)}
-      {@const labels = CUE_STARS.filter((star) => preview?.[star.key]).map((star) => star.label)}
-      {#if labels.length}
-        <!-- In a narrow column the stars shrink their boxes and overlap; the last one always shows whole. -->
-        <span
-          class="flex max-w-full min-w-0 items-center gap-0.5"
-          aria-label={labels.join(', ')}
-          title={labels.join(', ')}
-        >
-          {#each CUE_STARS as star (star.key)}
-            {#if preview?.[star.key]}
-              <span class="inline-flex min-w-[0.36em] shrink last:shrink-0" style:color={star.color} aria-hidden="true">
-                <RowIcon name="star" class="size-[1.12em] shrink-0 fill-current" strokeWidth={0} />
-              </span>
-            {/if}
-          {/each}
-        </span>
-      {/if}
-    {/if}
+    <CueStars collected={track.collected !== false} preview={browserPreviews.preview(track.id)} />
   {:else if column.id === 'rating'}
     <RatingStars value={track.rating} starClass="size-[0.96em]" class="gap-px" />
   {:else if column.id === 'compat'}
@@ -540,44 +384,9 @@
     </div>
   {/if}
 
-  {#if rowMenu}
-    <ContextMenu menu={rowMenu} onclose={() => (rowMenu = null)} />
-  {/if}
+  <TrackContextMenu bind:this={trackContextMenu} {actions} />
 
-  {#if clearingCues}
-    {@const { tracks, sorts } = clearingCues}
-    {@const name = cueSortsName(sorts)}
-    <ConfirmDialog
-      title={`Clear ${name}`}
-      message={`Delete all ${name} from ${tracks.length === 1 ? `“${tracks[0].title}”` : `${tracks.length} tracks`}? This can’t be undone.`}
-      confirmLabel={`Clear ${name}`}
-      danger
-      onconfirm={() => void clearCues(tracks, sorts)}
-      onclose={() => (clearingCues = null)}
-    />
-  {/if}
-
-  {#if deletingFiles}
-    {@const files = deletingFiles}
-    <ConfirmDialog
-      title={files.length === 1 ? 'Delete file' : 'Delete files'}
-      message={files.length === 1
-        ? `Move “${files[0].title}” to the ${trashName}? This file is not in the collection.`
-        : `Move ${files.length} files to the ${trashName}? They are not in the collection.`}
-      confirmLabel={`Move to ${trashName}`}
-      danger
-      onconfirm={() => void trashFiles(files)}
-      onclose={() => (deletingFiles = null)}
-    />
-  {/if}
-
-  <div
-    bind:this={ghost}
-    class="pointer-events-none fixed -top-20 left-0 max-w-64 truncate rounded-md border border-line bg-raised px-2.5 py-1 text-[12px] font-medium text-fg"
-    aria-hidden="true"
-  >
-    {ghostLabel}
-  </div>
+  <DragGhost bind:this={ghost} />
 
   {#if shownTip}
     {@const tipped = library.byId.get(shownTip.id)}

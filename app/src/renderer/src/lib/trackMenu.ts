@@ -93,6 +93,32 @@ function playlistItems(
   })
 }
 
+export function addToPlaylistEntry(
+  library: Library,
+  {
+    disabled,
+    iconFor,
+    add,
+    addToNew
+  }: {
+    disabled: boolean
+    iconFor: (playlistId: string) => typeof Check | undefined
+    add: (playlistId: string) => void
+    addToNew: () => void
+  }
+): MenuEntry {
+  return {
+    label: 'Add to playlist',
+    icon: ListPlus,
+    disabled,
+    items: tidy([
+      { label: 'New playlist', icon: Plus, onselect: addToNew },
+      SEPARATOR,
+      ...playlistItems(library.playlistTree, iconFor, add)
+    ])
+  }
+}
+
 function tagItems(library: Library, tracks: Track[]): MenuEntry[] {
   const ids = tracks.map((t) => t.id)
   const item = (node: TreeNode): MenuEntry => {
@@ -149,20 +175,13 @@ export function trackMenu(library: Library, decks: Decks, tracks: Track[], actio
       onselect: () => void library.updateFromFiles(onDisk)
     },
     !device && SEPARATOR,
-    !device && {
-      label: 'Add to playlist',
-      icon: ListPlus,
-      disabled: locked,
-      items: tidy([
-        { label: 'New playlist', icon: Plus, onselect: () => void library.createPlaylist('root', false, ids) },
-        SEPARATOR,
-        ...playlistItems(
-          library.playlistTree,
-          (id) => membershipIcon(library, id, ids),
-          (id) => void library.addToPlaylist(id, ids)
-        )
-      ])
-    },
+    !device &&
+      addToPlaylistEntry(library, {
+        disabled: locked,
+        iconFor: (id) => membershipIcon(library, id, ids),
+        add: (id) => void library.addToPlaylist(id, ids),
+        addToNew: () => void library.createPlaylist('root', false, ids)
+      }),
     !device &&
       playlist?.kind === 'playlist' && {
         label: 'Remove from playlist',
@@ -285,28 +304,15 @@ export function fileMenu(
       disabled: locked || !paths.length,
       onselect: () => actions.importFiles(paths, null)
     },
-    {
-      label: 'Add to playlist',
-      icon: ListPlus,
+    addToPlaylistEntry(library, {
       disabled: locked || !paths.length,
-      items: tidy([
-        {
-          label: 'New playlist',
-          icon: Plus,
-          onselect: () => {
-            void library.importFiles(paths).then((result) => {
-              if (result?.ids.length) void library.createPlaylist('root', false, result.ids)
-            })
-          }
-        },
-        SEPARATOR,
-        ...playlistItems(
-          library.playlistTree,
-          () => MEMBERSHIP_ICONS.none,
-          (id) => actions.importFiles(paths, id)
-        )
-      ])
-    },
+      iconFor: () => MEMBERSHIP_ICONS.none,
+      add: (id) => actions.importFiles(paths, id),
+      addToNew: () =>
+        void library.importFiles(paths).then((result) => {
+          if (result?.ids.length) void library.createPlaylist('root', false, result.ids)
+        })
+    }),
     single && {
       label: REVEAL_LABEL,
       icon: FolderSearch,

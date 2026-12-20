@@ -2,8 +2,8 @@
   import type { BrowserWave } from '$lib/browserPreview.svelte'
   import { getApp } from '$lib/context'
   import type { Cue, Track } from '$lib/types'
-  import { drawRgbOverview, drawStackedBands } from '$lib/waveform/analysis'
-  import { drawAtHeightScale, setupCanvas } from '$lib/waveform/canvas'
+  import { drawBrowserWave } from '$lib/waveform/browserWave'
+  import { setupCanvas } from '$lib/waveform/canvas'
   import { drawCueMarks } from '$lib/waveform/cueMarks'
   import WaveformMarks from './WaveformMarks.svelte'
 
@@ -33,26 +33,11 @@
     }
   }
 
-  function rgbColors(wave: BrowserWave): Uint8Array | undefined {
-    const seconds = track.duration
-    const { rgbLength, bands, bandLength } = wave
-    const timedBands = seconds > 0 ? bands : undefined
-    return decks.prefs.waveform.rgbColors(wave.colors, rgbLength / seconds, rgbLength, timedBands, bandLength / seconds)
-  }
-
   function paint(canvas: HTMLCanvasElement): void {
     if (!width || !height || !wave) return
     const ctx = setupCanvas(canvas, width, height)
     ctx.clearRect(0, 0, canvas.width, canvas.height)
-    const { mode, heightScales } = decks.prefs.waveform
-    const bands = mode === '3band' ? wave.bands : null
-    const colors = rgbColors(wave)
-    const pw = canvas.width
-    drawAtHeightScale(ctx, canvas.height, heightScales.overview, 'bottom', (ph) => {
-      if (bands) drawStackedBands(ctx, bands, pw, ph)
-      else if (wave.heights && colors) drawRgbOverview(ctx, wave.heights, colors, wave.rgbLength, pw, ph)
-      else if (wave.bands) drawStackedBands(ctx, wave.bands, pw, ph)
-    })
+    drawBrowserWave(ctx, wave, decks.prefs.waveform, track.duration)
     if (!live) drawCueMarks(ctx, cues, span, width, height, window.devicePixelRatio || 1)
   }
 

@@ -1,5 +1,7 @@
 import {
+  BROWSER_COLUMNS_KEY,
   COLUMN_LAYOUT_VERSION,
+  COLUMNS,
   defaultColumnPrefs,
   gridMinWidth,
   gridTemplate,
@@ -10,11 +12,13 @@ import {
   readColumnPrefs,
   resetColumnWidth,
   resizeColumn,
+  SHOWN_BY_DEFAULT,
   stretches,
   toggleColumn,
   type Column,
   type ColumnPrefs
 } from './browserColumns'
+import type { SortKey } from './library/sort'
 import { getState, setState } from './settings'
 
 export type ColumnLayoutOptions<Sort extends string> = {
@@ -111,4 +115,14 @@ export class ColumnLayout<Sort extends string = string> {
   private save(): void {
     setState(this.storageKey, JSON.stringify({ layout: COLUMN_LAYOUT_VERSION, ...this.prefs }))
   }
+}
+
+/** Every view of tracks shares one order, set of widths and choice of hidden columns. */
+export function trackColumnLayout(currentColumns: () => Column<SortKey>[]): ColumnLayout<SortKey> {
+  return new ColumnLayout({
+    storageKey: BROWSER_COLUMNS_KEY,
+    columns: COLUMNS,
+    shownByDefault: SHOWN_BY_DEFAULT,
+    currentColumns
+  })
 }

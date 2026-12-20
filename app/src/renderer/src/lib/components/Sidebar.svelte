@@ -177,6 +177,16 @@
     expandKey = null
   }
 
+  function addsTracks(e: DragEvent): boolean {
+    return !library.dragging && (isFileDrag(e) || !!library.incoming)
+  }
+
+  function addDropped(e: DragEvent, playlistId: string | null): void {
+    e.preventDefault()
+    if (library.incoming) library.incoming.addTo(playlistId)
+    else void library.importFiles(droppedPaths(e), playlistId)
+  }
+
   function dragOver(e: DragEvent, type: SourceType, node: TreeNode): void {
     if (isPlaylistTreeDrag(e)) {
       if (type !== 'playlist' || !library.writable) return
@@ -191,14 +201,14 @@
       treeDrop = { key, placement: target.placement }
       return
     }
-    const files = !library.dragging && isFileDrag(e)
-    if (!library.dragging && !files) return
+    const adds = addsTracks(e)
+    if (!library.dragging && !adds) return
     const key = `${type}:${node.id}`
     if (node.kind === 'folder' && !expanded.has(key)) expandSoon(key, () => expanded.add(key))
-    if (files ? type !== 'playlist' || node.kind !== 'playlist' : !accepts(type, node)) return
+    if (adds ? type !== 'playlist' || node.kind !== 'playlist' : !accepts(type, node)) return
     if (!library.writable) {
       library.notify(
-        files
+        adds
           ? 'Unlock editing to import tracks'
           : `Unlock editing to add tracks to ${type === 'tag' ? 'tags' : 'playlists'}`
       )
@@ -210,7 +220,7 @@
   }
 
   function collectionDragOver(e: DragEvent): void {
-    if (library.dragging || !isFileDrag(e)) return
+    if (!addsTracks(e)) return
     if (!library.writable) {
       library.notify('Unlock editing to import tracks')
       return
@@ -222,9 +232,8 @@
 
   function collectionDrop(e: DragEvent): void {
     dropKey = null
-    if (library.dragging || !isFileDrag(e) || !library.writable) return
-    e.preventDefault()
-    void library.importFiles(droppedPaths(e))
+    if (!addsTracks(e) || !library.writable) return
+    addDropped(e, null)
   }
 
   function cuePaletteMenu(e: MouseEvent): void {
@@ -293,10 +302,9 @@
       void library.movePlaylistTree(draggedId, target.parent, target.index)
       return
     }
-    if (!library.dragging && isFileDrag(e)) {
+    if (addsTracks(e)) {
       if (type !== 'playlist' || node.kind !== 'playlist' || !library.writable) return
-      e.preventDefault()
-      void library.importFiles(droppedPaths(e), node.id)
+      addDropped(e, node.id)
       return
     }
     const ids = library.dragging
@@ -609,7 +617,7 @@
       add={type === 'playlist' ? { label: 'New playlist or folder', onclick: sectionMenu } : undefined}
       onheadercontextmenu={type === 'playlist' ? sectionMenu : undefined}
       onheaderdragover={(e) => {
-        if ((library.dragging || isFileDrag(e)) && collapsedSections.has(id)) {
+        if ((library.dragging || addsTracks(e)) && collapsedSections.has(id)) {
           expandSoon(sectionKey, () => collapsedSections.delete(id))
         }
       }}

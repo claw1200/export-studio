@@ -124,8 +124,9 @@
     table?.ensureVisible(next)
   }
 
-  $effect(() =>
-    keybinds.register({
+  $effect(() => {
+    if (pluginItem) return undefined
+    return keybinds.register({
       'library.next': () => stepFromSelected(1, select),
       'library.previous': () => stepFromSelected(-1, select),
       'library.extendDown': () => stepFromSelected(1, extendSelection),
@@ -134,7 +135,7 @@
         if (library.selected) activate(library.selected)
       }
     })
-  )
+  })
 </script>
 
 <svelte:window onpointermove={onPanelMove} onpointerup={endPanelResize} onpointercancel={endPanelResize} />
@@ -176,7 +177,7 @@
   <main class="min-w-0 flex-1 bg-bg">
     {#if pluginItem}
       {#key pluginItem}
-        <pluginItem.view itemId={pluginItem.id} />
+        <pluginItem.view itemId={pluginItem.id} onactivate={(track) => onactivate?.(track)} />
       {/key}
     {:else}
       <TrackTable
@@ -194,7 +195,11 @@
   {#if inspectorOpen}
     <div class="relative h-full shrink-0" style:width="{inspectorWidth}px">
       {@render panelHandle('inspector', 'left')}
-      <Inspector onedit={actions.edit} />
+      {#if pluginItem?.inspector}
+        <pluginItem.inspector itemId={pluginItem.id} />
+      {:else}
+        <Inspector onedit={actions.edit} />
+      {/if}
     </div>
   {/if}
 </div>

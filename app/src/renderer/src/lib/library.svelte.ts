@@ -54,6 +54,9 @@ export interface SyncOptions {
 }
 
 export const TRACK_DRAG_TYPE = 'application/x-exportstudio-tracks'
+
+/** Tracks dragged in from outside the library, which a drop on the collection or a playlist adds. */
+export type IncomingTracks = { addTo: (playlistId: string | null) => void }
 export const PLAYLIST_TREE_DRAG_TYPE = 'application/x-exportstudio-playlist-tree'
 
 /**
@@ -240,6 +243,7 @@ export class Library {
   convertProgress = $state.raw<{ done: number; total: number } | null>(null)
   renamingId = $state<string | null>(null)
   dragging = $state.raw<string[] | null>(null)
+  incoming = $state.raw<IncomingTracks | null>(null)
   /** The row a drag of `dragging` was started on: what a deck loads when they are dropped on it. */
   dragAnchor: string | null = null
   private noticeTimer: ReturnType<typeof setTimeout> | undefined
@@ -273,6 +277,7 @@ export class Library {
   })
   private looseTracks = $derived(this.fileEntries.flatMap((entry) => (entry.loose ? [entry.loose] : [])))
   byId = $derived(new Map([...this.tracks, ...this.deviceTracks, ...this.looseTracks].map((t) => [t.id, t])))
+  private byPath = $derived(new Map(this.tracks.filter((t) => t.path).map((t) => [pathKey(t.path), t])))
   playlistById = $derived(new Map(this.playlists.map((p) => [p.id, p])))
   playlistTree = $derived(buildTree(this.playlists))
   historyTree = $derived(buildTree(this.histories))
@@ -423,6 +428,10 @@ export class Library {
         void this.refreshContents()
       }
     })
+  }
+
+  collectedAt(path: string): Track | undefined {
+    return this.byPath.get(pathKey(path))
   }
 
   async load(reload = false): Promise<void> {
@@ -928,9 +937,8 @@ export class Library {
       return this.zipSources(duplicateGroups(this.tracks, view.rules).flat(), [])
     }
     const paths = await window.api.expandPaths([view.directory])
-    const collected = this.tracksByPath()
     return paths
-      .filter((path) => view.showInCollection || !collected.has(pathKey(path)))
+      .filter((path) => view.showInCollection || !this.collectedAt(path))
       .map((path) => ({ path, folders: [] }))
   }
 
@@ -1358,14 +1366,6 @@ export class Library {
     else this.sort = null
   }
 
-  private tracksByPath(): Map<string, Track> {
-    const out = new Map<string, Track>()
-    for (const track of this.tracks) {
-      if (track.path) out.set(pathKey(track.path), track)
-    }
-    return out
-  }
-
   private tracksMatching(filters: TrackViewFilters): Track[] {
     return this.tracks.filter((track) => matchesTrack(track, filters, this.playlistMembers.has(track.id)))
   }
@@ -1375,10 +1375,9 @@ export class Library {
     if (!view) return []
     if (view.type === 'tracks') return this.tracksMatching(view.filters)
     if (view.type === 'duplicates') return this.listedDuplicates?.tracks ?? []
-    const byPath = this.tracksByPath()
     const out: Track[] = []
     for (const entry of this.fileEntries) {
-      const match = byPath.get(pathKey(entry.path))
+      const match = this.collectedAt(entry.path)
       if (match) {
         if (view.showInCollection) out.push(match)
       } else if (entry.loose) out.push(entry.loose)
@@ -1488,12 +1487,10 @@ export class Library {
     try {
       const files = await window.api.expandPaths([directory])
       if (token !== this.sourceToken) return
-      const byPath = this.tracksByPath()
       const entries: FileEntry[] = []
       const pending: string[] = []
       for (const path of files) {
-        const match = byPath.get(pathKey(path))
-        if (match) {
+        if (this.collectedAt(path)) {
           if (showInCollection) entries.push({ path, loose: null })
         } else {
           entries.push({ path, loose: null })
@@ -1540,9 +1537,8 @@ export class Library {
     const view = this.viewById.get(this.source.id)
     if (view?.type !== 'files') return
     const token = this.sourceToken
-    const byPath = this.tracksByPath()
     const missing = this.fileEntries
-      .filter((entry) => !entry.loose && !byPath.has(pathKey(entry.path)))
+      .filter((entry) => !entry.loose && !this.collectedAt(entry.path))
       .map((entry) => entry.path)
     if (missing.length) await this.readLoosePaths(missing, token)
   }

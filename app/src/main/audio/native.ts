@@ -236,8 +236,12 @@ export function nativeBuild(): string {
   return `${size}:${mtimeMs}`
 }
 
+let loaded: NativeModule | undefined
+
 export function loadNative(): NativeModule {
+  if (loaded) return loaded
   const module = { exports: {} as NativeModule }
   process.dlopen(module, addonPath())
-  return module.exports
+  loaded = module.exports
+  return loaded
 }
