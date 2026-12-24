@@ -169,8 +169,8 @@ describe('column layout', () => {
 })
 
 describe('trackColumns', () => {
-  const standard = { stacked: false, groupedByDuplicate: false, numbered: true, rowHeight: 32, fontSize: 12.5 }
-  const stacked = { ...standard, stacked: true, rowHeight: 48 }
+  const standard = { alternativeStyle: false, groupedByDuplicate: false, numbered: true, rowHeight: 32, fontSize: 12.5 }
+  const stacked = { ...standard, alternativeStyle: true, rowHeight: 48 }
   const prefs = defaultColumnPrefs(COLUMNS, SHOWN_BY_DEFAULT)
   type Columns = ReturnType<typeof trackColumns>
   const byId = (columns: Columns, id: string): Columns[number] => columns.find((column) => column.id === id)!

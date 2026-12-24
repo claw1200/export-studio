@@ -57,7 +57,9 @@
   const numbered = $derived(library.positions.size > 0)
   const rowHeight = $derived(stacked ? stackedRowHeight(library.browserRowHeight) : library.browserRowHeight)
   const fontSize = $derived(rowFontSize(library.browserRowHeight))
-  const columns = $derived(trackColumns({ stacked, groupedByDuplicate: duplicateView, numbered, rowHeight, fontSize }))
+  const columns = $derived(
+    trackColumns({ alternativeStyle: stacked, groupedByDuplicate: duplicateView, numbered, rowHeight, fontSize })
+  )
   const layout = trackColumnLayout(() => columns)
 
   let table = $state<ReturnType<typeof BrowserTable<Track, SortKey>>>()

@@ -1,12 +1,16 @@
 import { ipcMain, type WebContents } from 'electron'
 import { callResultOf } from '../shared/callResult'
+import { requireUniqueIds } from '../shared/uniqueIds'
 import type { MainPlugin, SendEvent } from './mainPlugin'
 
-const plugins = new Map(
-  Object.values(import.meta.glob<MainPlugin>('../../plugins/*/main/index.ts', { eager: true, import: 'default' })).map(
-    (plugin) => [plugin.id, plugin]
-  )
+const found = Object.values(
+  import.meta.glob<MainPlugin>('../../plugins/*/main/index.ts', { eager: true, import: 'default' })
 )
+requireUniqueIds(
+  'plugin',
+  found.map((plugin) => plugin.id)
+)
+const plugins = new Map(found.map((plugin) => [plugin.id, plugin]))
 
 function methodOf(pluginId: string, name: string): MainPlugin['methods'][string] {
   const plugin = plugins.get(pluginId)

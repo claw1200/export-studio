@@ -1,4 +1,11 @@
-import { allSelected, extendedTo, type RowSelection, selectedOnly, withToggled } from './library/selection'
+import {
+  allSelected,
+  extendedTo,
+  NOTHING_SELECTED,
+  type RowSelection,
+  selectedOnly,
+  withToggled
+} from './library/selection'
 import { api } from './api'
 import {
   clampRowHeight,
@@ -1283,12 +1290,6 @@ export class Library {
     if (this.selectedId && ids.has(this.selectedId)) this.selectedId = null
   }
 
-  private clearSelection(): void {
-    this.selectedId = null
-    this.selection = new Set()
-    this.anchorId = null
-  }
-
   private resetForNewSource(): void {
     this.query = ''
     this.sort = null
@@ -1299,7 +1300,7 @@ export class Library {
     const token = ++this.sourceToken
     if (!this.isSource(source)) this.resetForNewSource()
     this.source = source
-    if (source.type === 'plugin') this.clearSelection()
+    if (source.type === 'plugin') this.rowSelection = NOTHING_SELECTED
     if (
       source.type === 'collection' ||
       source.type === 'tag' ||

@@ -72,7 +72,7 @@ export default definePlugin({
 
 ```ts
 // plugins/notes/main/index.ts
-import { defineMainPlugin } from '../../../src/main/mainPlugin'
+import { defineMainPlugin } from '$main/mainPlugin'
 
 export default defineMainPlugin({
   id: 'notes',

@@ -132,7 +132,7 @@
         {/if}
       </div>
 
-      <TrackStats bpm={track.bpm} musicalKey={track.key} duration={track.duration} />
+      <TrackStats class="mt-3" bpm={track.bpm} musicalKey={track.key} duration={track.duration} />
     </div>
 
     <dl

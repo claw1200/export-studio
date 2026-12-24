@@ -1,9 +1,8 @@
 import type { BrowserWave } from '$lib/browserPreview.svelte'
+import type { Seconds } from '$lib/deck/clock'
 import type { WaveformPrefs } from '$lib/deck/display.svelte'
 import { drawRgbOverview, drawStackedBands } from './analysis'
 import { drawAtHeightScale } from './canvas'
-
-type Seconds = number
 
 function rgbColors(prefs: WaveformPrefs, wave: BrowserWave, duration: Seconds): Uint8Array | undefined {
   const { rgbLength, bands, bandLength } = wave

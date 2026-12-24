@@ -1,9 +1,14 @@
 <script lang="ts">
+  import type { ClassValue } from 'svelte/elements'
+  import type { Seconds } from '$lib/deck/clock'
   import { formatBpm, formatDuration, keyColor } from '$lib/format'
 
-  type Seconds = number
-
-  let { bpm, musicalKey, duration }: { bpm: number; musicalKey: string; duration: Seconds } = $props()
+  let {
+    bpm,
+    musicalKey,
+    duration,
+    class: className
+  }: { bpm: number; musicalKey: string; duration: Seconds; class?: ClassValue } = $props()
 </script>
 
 {#snippet stat(value: string, label: string, color: string | null = null)}
@@ -13,7 +18,7 @@
   </div>
 {/snippet}
 
-<div class="tabular mt-3 grid grid-cols-3 gap-1.5 text-center">
+<div class={['tabular grid grid-cols-3 gap-1.5 text-center', className]}>
   {@render stat(formatBpm(bpm), 'BPM')}
   {@render stat(musicalKey, 'Key', keyColor(musicalKey))}
   {@render stat(formatDuration(duration), 'Time')}

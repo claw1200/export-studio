@@ -138,8 +138,7 @@ export const SHOWN_BY_DEFAULT = [
 const GROUP_COLUMN_WIDTH = 72
 
 export type TrackTableStyle = {
-  /** The alternative style, with the artist under the title and a square cover beside them. */
-  stacked: boolean
+  alternativeStyle: boolean
   groupedByDuplicate: boolean
   numbered: boolean
   rowHeight: number
@@ -147,7 +146,7 @@ export type TrackTableStyle = {
 }
 
 export function trackColumns(style: TrackTableStyle): Column<SortKey>[] {
-  return COLUMNS.filter((column) => !(style.stacked && column.id === 'artist')).map((column) => ({
+  return COLUMNS.filter((column) => !(style.alternativeStyle && column.id === 'artist')).map((column) => ({
     ...column,
     min: minColumnWidth(column, style.fontSize),
     ...styleChanges(column, style)
@@ -156,7 +155,7 @@ export function trackColumns(style: TrackTableStyle): Column<SortKey>[] {
 
 function styleChanges(
   column: Column<SortKey>,
-  { stacked, groupedByDuplicate, numbered, rowHeight }: TrackTableStyle
+  { alternativeStyle, groupedByDuplicate, numbered, rowHeight }: TrackTableStyle
 ): Partial<Column<SortKey>> {
   switch (column.id) {
     case 'index':
@@ -167,12 +166,12 @@ function styleChanges(
     case 'art': {
       const squareCoverWidth = Math.min(column.max, rowHeight + CELL_PADDING)
       const croppedCoverMin = Math.min(column.max, rowHeight * 2)
-      return stacked
+      return alternativeStyle
         ? { label: '', fixed: true, width: squareCoverWidth, cellClass: 'h-full' }
         : { min: croppedCoverMin }
     }
     case 'title':
-      return stacked ? { label: 'Title / Artist', headingStartsOver: 'art' } : {}
+      return alternativeStyle ? { label: 'Title / Artist', headingStartsOver: 'art' } : {}
     default:
       return {}
   }
