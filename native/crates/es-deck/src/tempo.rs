@@ -15,6 +15,25 @@ use crate::reader::Feed;
 pub const MIN_TEMPO: f64 = 0.5;
 pub const MAX_TEMPO: f64 = 2.0;
 
+pub type Seconds = f64;
+
+/// The stretcher's analysis window. A short one keeps drum hits crisp; a long one keeps
+/// sustained pads and bass from warbling. Signalsmith's own default is 120 ms every 30 ms.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StretchWindow {
+    pub length: Seconds,
+    pub hop: Seconds,
+}
+
+impl StretchWindow {
+    pub const MASTER_TEMPO: Self = Self { length: 0.06, hop: 0.015 };
+
+    pub fn build(self, channels: u32, sample_rate: u32) -> Stretch {
+        let frames = |duration: Seconds| (duration * f64::from(sample_rate)).round() as usize;
+        Stretch::new(channels, frames(self.length), frames(self.hop))
+    }
+}
+
 /// The value at `t` (0 to 1) between `p[1]` and `p[2]`, by Catmull-Rom interpolation.
 pub(crate) fn catmull_rom(p: [f32; 4], t: f32) -> f32 {
     p[1] + 0.5
@@ -116,7 +135,7 @@ pub struct Stretcher {
 impl Stretcher {
     /// Builds and warms a stereo stretcher for `sample_rate`. Not for the audio callback.
     pub fn new(sample_rate: u32) -> Self {
-        let stretch = Stretch::preset_default(2, sample_rate);
+        let stretch = StretchWindow::MASTER_TEMPO.build(2, sample_rate);
         let input_latency = stretch.input_latency();
         let output_latency = stretch.output_latency();
         let most_input = input_latency
