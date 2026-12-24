@@ -42,6 +42,16 @@ export class Decks {
     return this.shownPlayers
   }
 
+  /** Each track on a shown deck, and whether a deck holding it is playing. */
+  readonly shownTrackPlaying: ReadonlyMap<string, boolean> = $derived.by(() => {
+    const playing = new Map<string, boolean>()
+    for (const player of this.shownPlayers) {
+      const id = player.track?.id
+      if (id) playing.set(id, playing.get(id) || player.playing)
+    }
+    return playing
+  })
+
   claim(key: string): Player {
     const existing = this.byKey.get(key)
     if (existing) return existing

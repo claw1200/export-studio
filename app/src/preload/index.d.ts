@@ -2,6 +2,7 @@ import type { AnalysisJob, AnalysisProgress, MenuCommand, SectionStart } from '.
 import type { AutoCueProgress, AutoCueRequest, CueSort } from './autoCue'
 import type { AudioApi } from './audio'
 import type { EngineCallArgs } from './engine'
+import type { PluginsApi } from './plugins'
 import type { PersistedFile, PersistedSnapshot } from '../shared/persistedFiles'
 import type { Update } from '../shared/updates'
 import type { ZipProgress, ZipResult, ZipSource } from '../shared/zip'
@@ -60,5 +61,6 @@ declare global {
   interface Window {
     api: Api
     audio: AudioApi
+    plugins: PluginsApi
   }
 }

@@ -1,22 +1,15 @@
 <script lang="ts">
   import { DEVICE_TRACKS_READ_ONLY, isDeviceTrack } from '$lib/trackIds'
-  import { Music, FolderSearch, Repeat, AlertTriangle, X, Pencil } from '@lucide/svelte'
+  import { FolderSearch, Repeat, AlertTriangle, X, Pencil } from '@lucide/svelte'
   import { getApp } from '$lib/context'
   import { api, artworkUrl } from '$lib/api'
-  import {
-    cueColor,
-    formatBpm,
-    formatClock,
-    formatDuration,
-    formatSize,
-    hotCueLetter,
-    keyColor,
-    TRACK_COLORS
-  } from '$lib/format'
+  import { cueColor, formatClock, formatSize, hotCueLetter, TRACK_COLORS } from '$lib/format'
   import { watchDetail } from '$lib/deck/session.svelte'
   import type { Cue, EditableField, Track, TrackDetail } from '$lib/types'
+  import ArtworkFrame from './ArtworkFrame.svelte'
   import EditableText from './EditableText.svelte'
   import RatingStars from './RatingStars.svelte'
+  import TrackStats from './TrackStats.svelte'
 
   let { onedit }: { onedit: (tracks: Track[]) => void } = $props()
 
@@ -109,13 +102,7 @@
   {/if}
   {#if track}
     <div class="p-4">
-      <div class="aspect-square w-full overflow-hidden rounded-lg bg-raised shadow-xl shadow-black/40">
-        {#if track.hasArtwork}
-          <img src={artworkUrl(track.id, '')} alt="" class="size-full object-cover" draggable="false" />
-        {:else}
-          <div class="grid size-full place-items-center text-faint"><Music class="size-10" /></div>
-        {/if}
-      </div>
+      <ArtworkFrame src={track.hasArtwork ? artworkUrl(track.id, '') : null} />
       <div class="mt-4 flex items-start gap-2">
         <div class="min-w-0 flex-1">
           <h2 class="text-[16px] leading-snug font-semibold text-fg">
@@ -145,20 +132,7 @@
         {/if}
       </div>
 
-      <div class="tabular mt-3 grid grid-cols-3 gap-1.5 text-center">
-        <div class="rounded-md bg-surface py-2">
-          <div class="text-[15px] font-semibold text-fg">{formatBpm(track.bpm) || '–'}</div>
-          <div class="text-[10px] tracking-wider text-faint uppercase">BPM</div>
-        </div>
-        <div class="rounded-md bg-surface py-2">
-          <div class="text-[15px] font-semibold" style:color={keyColor(track.key) ?? 'inherit'}>{track.key || '–'}</div>
-          <div class="text-[10px] tracking-wider text-faint uppercase">Key</div>
-        </div>
-        <div class="rounded-md bg-surface py-2">
-          <div class="text-[15px] font-semibold text-fg">{formatDuration(track.duration)}</div>
-          <div class="text-[10px] tracking-wider text-faint uppercase">Time</div>
-        </div>
-      </div>
+      <TrackStats class="mt-3" bpm={track.bpm} musicalKey={track.key} duration={track.duration} />
     </div>
 
     <dl

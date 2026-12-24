@@ -15,8 +15,8 @@ export function clearWaveCache(): void {
   cache.clear()
 }
 
-function looseKey(trackId: string, bands: boolean, quality: number): string {
-  return `${trackId}\0${bands ? 1 : 0}\0${quality}`
+function looseKey(trackId: string, quality: number): string {
+  return `${trackId}\0${quality}`
 }
 
 /** Analyses the loaded track in the engine, keeping only the newest request. */
@@ -36,15 +36,15 @@ export class WaveLoader {
     this.analyse(request, trackId, bands, FULL_QUALITY, trackId)
   }
 
-  /** A file that is not in the collection, scanned at `quality`. */
-  loadLoose(trackId: string, bands: boolean, quality: number): void {
+  /** A file that is not in the collection, scanned at `quality`. With bands, so every waveform mode can draw it. */
+  loadLoose(trackId: string, quality: number): void {
     const request = ++this.request
     const scanQuality = Math.min(FULL_QUALITY, Math.max(COARSEST_LOOSE_QUALITY, Math.round(quality)))
-    const key = looseKey(trackId, bands, scanQuality)
+    const key = looseKey(trackId, scanQuality)
     const cached = cache.get(key) ?? null
     this.prepared = true
     this.samples = cached
-    if (!cached) this.analyse(request, trackId, bands, scanQuality, key)
+    if (!cached) this.analyse(request, trackId, true, scanQuality, key)
   }
 
   clear(): void {

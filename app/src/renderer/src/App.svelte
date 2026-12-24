@@ -11,6 +11,7 @@
   import { MODES, modeById } from '$lib/modes/registry'
   import type { TrackActions } from '$lib/modes/types'
   import { Keybinds } from '$lib/keybinds.svelte'
+  import { enabledPluginItem } from '$lib/plugins/registry'
   import { isFileDrag } from '$lib/library/drop'
   import { getState, setState } from '$lib/settings'
   import type { ConvertPreset, Cue, Track } from '$lib/types'
@@ -25,7 +26,7 @@
   import type { AnalysisSettings } from '$lib/analysis.svelte'
   import type { SettingsSection } from '$lib/components/settings/sections'
 
-  const library = new Library()
+  const library = new Library((source) => enabledPluginItem(source)?.title ?? '')
   const decks = new Decks()
   const keybinds = new Keybinds()
   const analysis = new Analysis()

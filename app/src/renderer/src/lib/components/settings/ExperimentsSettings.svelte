@@ -8,7 +8,8 @@
   let { title }: { title: string } = $props()
 
   const experimentSettings = allSettings().filter((setting) => setting.tab === 'experiments')
-  const defaults = allOf(...experimentSettings.map(storedSetting))
+  const storedElsewhere = EXPERIMENTS.flatMap((experiment) => experiment.stored ?? [])
+  const defaults = allOf(...experimentSettings.map(storedSetting), ...storedElsewhere)
 </script>
 
 <SettingsPage {title} {defaults}>

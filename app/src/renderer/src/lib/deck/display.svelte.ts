@@ -338,7 +338,7 @@ export class WaveformDisplay {
       return
     }
     if (this.isLoose()) {
-      this.waves.loadLoose(id, this.prefs.needsBands, this.quality)
+      this.waves.loadLoose(id, this.quality)
       return
     }
     if (this.quality <= 0 && !this.prefs.rgbColorsFromAudio) this.waves.clear()

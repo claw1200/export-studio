@@ -3,11 +3,11 @@ import type { AudioApi, DeckEvent, Tick } from './audio'
 import type { AnalysisJob, AnalysisProgress, MenuCommand, SectionStart } from './analysis'
 import type { AutoCueProgress, AutoCueRequest, CueSort } from './autoCue'
 import type { EngineCallArgs } from './engine'
+import type { PluginsApi } from './plugins'
+import { type CallResult, resultOrThrow } from '../shared/callResult'
 import type { PersistedFile, PersistedSnapshot } from '../shared/persistedFiles'
 import type { Update } from '../shared/updates'
 import type { ZipProgress, ZipResult, ZipSource } from '../shared/zip'
-
-type CallResult = { ok: true; result: unknown } | { ok: false; error: { message: string; type: string } }
 
 const api = {
   platform: process.platform,
@@ -17,9 +17,7 @@ const api = {
 
   async call<T = unknown>(...args: EngineCallArgs): Promise<T> {
     const [method, params] = args
-    const res = (await ipcRenderer.invoke('engine:call', method, params)) as CallResult
-    if (!res.ok) throw Object.assign(new Error(res.error.message), { type: res.error.type })
-    return res.result as T
+    return invokeForResult<T>('engine:call', method, params)
   },
 
   onEvent(listener: (event: string, data: unknown) => void): () => void {
@@ -137,6 +135,10 @@ const api = {
   }
 }
 
+async function invokeForResult<T>(channel: string, ...args: unknown[]): Promise<T> {
+  return resultOrThrow<T>((await ipcRenderer.invoke(channel, ...args)) as CallResult)
+}
+
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
   const handler = (_: Electron.IpcRendererEvent, value: T): void => listener(value)
   ipcRenderer.on(channel, handler)
@@ -158,5 +160,17 @@ const audio: AudioApi = {
   analyse: (trackId, bands, quality = 100) => ipcRenderer.invoke('wave:analyse', trackId, bands, quality)
 }
 
+const plugins: PluginsApi = {
+  call: (pluginId, method, ...args) => invokeForResult('plugin:call', pluginId, method, ...args),
+  onEvent(pluginId, listener) {
+    const handler = (_: Electron.IpcRendererEvent, senderId: string, event: unknown): void => {
+      if (senderId === pluginId) listener(event)
+    }
+    ipcRenderer.on('plugin:event', handler)
+    return () => ipcRenderer.removeListener('plugin:event', handler)
+  }
+}
+
 contextBridge.exposeInMainWorld('api', api)
 contextBridge.exposeInMainWorld('audio', audio)
+contextBridge.exposeInMainWorld('plugins', plugins)

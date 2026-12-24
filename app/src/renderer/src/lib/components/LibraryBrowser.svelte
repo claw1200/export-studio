@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getApp } from '$lib/context'
   import type { TrackActions } from '$lib/modes/types'
+  import { enabledPluginItem } from '$lib/plugins/registry'
   import { getState, setState } from '$lib/settings'
   import type { Track } from '$lib/types'
   import Sidebar from './Sidebar.svelte'
@@ -92,6 +93,12 @@
     setState(widthKey(side), String(widthOf(side)))
   }
 
+  const pluginItem = $derived(library.source.type === 'plugin' ? enabledPluginItem(library.source) : undefined)
+
+  $effect(() => {
+    if (library.source.type === 'plugin' && !pluginItem) void library.setSource({ type: 'collection' })
+  })
+
   let table = $state<ReturnType<typeof TrackTable>>()
 
   function select(track: Track): void {
@@ -117,8 +124,9 @@
     table?.ensureVisible(next)
   }
 
-  $effect(() =>
-    keybinds.register({
+  $effect(() => {
+    if (pluginItem) return undefined
+    return keybinds.register({
       'library.next': () => stepFromSelected(1, select),
       'library.previous': () => stepFromSelected(-1, select),
       'library.extendDown': () => stepFromSelected(1, extendSelection),
@@ -127,7 +135,7 @@
         if (library.selected) activate(library.selected)
       }
     })
-  )
+  })
 </script>
 
 <svelte:window onpointermove={onPanelMove} onpointerup={endPanelResize} onpointercancel={endPanelResize} />
@@ -167,21 +175,22 @@
     {@render panelHandle('sidebar', 'right')}
   </div>
   <main class="min-w-0 flex-1 bg-bg">
-    <TrackTable
-      bind:this={table}
-      onselect={select}
-      onactivate={activate}
-      onedit={actions.edit}
-      onautorelocate={actions.autoRelocate}
-      onremove={actions.remove}
-      onanalyse={actions.analyse}
-      onconvert={actions.convert}
-    />
+    {#if pluginItem}
+      {#key pluginItem}
+        <pluginItem.view itemId={pluginItem.id} {actions} onactivate={(track) => onactivate?.(track)} />
+      {/key}
+    {:else}
+      <TrackTable bind:this={table} onselect={select} onactivate={activate} {actions} />
+    {/if}
   </main>
   {#if inspectorOpen}
     <div class="relative h-full shrink-0" style:width="{inspectorWidth}px">
       {@render panelHandle('inspector', 'left')}
-      <Inspector onedit={actions.edit} />
+      {#if pluginItem?.inspector}
+        <pluginItem.inspector itemId={pluginItem.id} />
+      {:else}
+        <Inspector onedit={actions.edit} />
+      {/if}
     </div>
   {/if}
 </div>

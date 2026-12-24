@@ -364,6 +364,8 @@ export type View =
   | { id: string; name: string; type: 'files'; directory: string; showInCollection: boolean }
   | { id: string; name: string; type: 'duplicates'; rules: DuplicateRules }
 
+export type PluginSource = { type: 'plugin'; pluginId: string; itemId: string }
+
 export type Source =
   | { type: 'collection' }
   | { type: 'playlist'; id: string }
@@ -372,3 +374,4 @@ export type Source =
   | { type: 'device'; volumeId: string; playlistId: string | null; historyId?: string }
   | { type: 'view'; id: string }
   | { type: 'cuePalette' }
+  | PluginSource

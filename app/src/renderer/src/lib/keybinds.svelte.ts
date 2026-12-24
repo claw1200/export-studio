@@ -11,6 +11,7 @@ import {
   type LayerModifier,
   withoutModifier
 } from './keymap'
+import { HandlerStack } from './handlerStack'
 import { whenSettingChanges } from './settingChanges.svelte'
 import { defineSetting } from './settings'
 
@@ -83,8 +84,8 @@ export class Keybinds {
     for (const id of ACTION_IDS) for (const chord of this.bindings[id]) if (!map.has(chord)) map.set(chord, id)
     return map
   })
-  private handlers = new Map<ActionId, ActionHandler>()
-  private modified = new Map<ActionId, ActionHandler>()
+  private handlers = new HandlerStack<ActionId, ActionHandler>()
+  private modified = new HandlerStack<ActionId, ActionHandler>()
   /** The handler each held key went down on, so its release reaches the same one. */
   private held = new Map<string, ActionHandler>()
   private swallowed = new Set<string>()
@@ -103,17 +104,13 @@ export class Keybinds {
   }
 
   register(handlers: Partial<Record<ActionId, ActionHandler>>, layer: KeyLayer = 'plain'): () => void {
-    const map = layer === 'modified' ? this.modified : this.handlers
-    const entries = Object.entries(handlers) as [ActionId, ActionHandler][]
-    for (const [id, handler] of entries) map.set(id, handler)
-    return () => {
-      for (const [id, handler] of entries) if (map.get(id) === handler) map.delete(id)
-    }
+    const stack = layer === 'modified' ? this.modified : this.handlers
+    return stack.register(handlers)
   }
 
   /** The action and handler a chord reaches: the modified layer first, then the chord's own action. */
   private resolve(chord: string): [ActionId, ActionHandler] | null {
-    const unmodified = this.modified.size ? withoutModifier(chord, this.layerModifier) : null
+    const unmodified = this.modified.isEmpty ? null : withoutModifier(chord, this.layerModifier)
     if (unmodified) {
       const id = this.actionFor(unmodified)
       const handler = id && this.modified.get(id)

@@ -5,7 +5,9 @@
     "src/renderer/src/**/*",
     "src/renderer/src/**/*.svelte",
     "src/preload/*.d.ts",
-    "src/shared/**/*"
+    "src/shared/**/*",
+    "plugins/*/renderer/**/*",
+    "plugins/*/shared/**/*"
   ],
   "compilerOptions": {
     "verbatimModuleSyntax": true,
