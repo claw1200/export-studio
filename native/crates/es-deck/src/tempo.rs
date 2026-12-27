@@ -17,8 +17,6 @@ pub const MAX_TEMPO: f64 = 2.0;
 
 pub type Seconds = f64;
 
-/// The stretcher's analysis window. A short one keeps drum hits crisp; a long one keeps
-/// sustained pads and bass from warbling. Signalsmith's own default is 120 ms every 30 ms.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StretchWindow {
     pub length: Seconds,
