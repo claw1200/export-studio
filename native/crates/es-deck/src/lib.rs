@@ -34,7 +34,7 @@ pub use fade::FADE_FRAMES;
 pub use isolator::{Bands, MAX_BAND_GAIN};
 pub use normalise::Decibels;
 pub use sink::{connected_outputs, ConnectedOutput, CpalSink, NullSink, OutputDevice, Render, Sink};
-pub use tempo::{MAX_TEMPO, MIN_TEMPO};
+pub use tempo::{Seconds, StretchWindow, MAX_TEMPO, MIN_TEMPO};
 
 use clock::{DeckClock, KeepTime};
 use metronome::{Clicker, Clicks, Metronome, NOTHING_HEARD};
